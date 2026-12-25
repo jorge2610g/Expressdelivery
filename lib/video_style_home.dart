@@ -82,6 +82,7 @@ import 'express_journey_dialog.dart';
 import 'location_picker.dart';
 import 'location_service.dart';
 import 'vector_basemap.dart';
+import 'map_camera_glide.dart';
 import 'map_provider.dart';
 import 'push_notifications.dart';
 import 'express_diagnostics_hub.dart';
@@ -1245,6 +1246,40 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   String? _panelMode;
   double? _panelHeight;
 
+  // Último alto real del panel de búsqueda: sirve para centrar la recogida
+  // al publicar, antes de que el panel exista.
+  double? _searchPanelHeight;
+
+  late final MapCameraGlide _glide = MapCameraGlide(
+    vsync: this,
+    camera: () => mapController.camera,
+    move: (center, zoom) {
+      try {
+        mapController.move(center, zoom);
+      } catch (_) {}
+    },
+  );
+  late final RouteFitScheduler _routeFit = RouteFitScheduler(
+    waiting: () => routing || (quoting && routeConfirmed),
+    apply: _applyRouteFit,
+  );
+  double _routeFitFraction = .50;
+
+  void _glideTo(LatLng center, double zoom,
+      {double tolerance = mapGlideSamePixels}) {
+    if (!mounted) return;
+    try {
+      _glide.moveTo(
+        center,
+        zoom,
+        animate: !MediaQuery.disableAnimationsOf(context),
+        tolerance: tolerance,
+      );
+    } catch (_) {
+      // El mapa aún no está listo.
+    }
+  }
+
   void _onPanelResized(String mode, double height) {
     final prev = _panelMode == mode ? _panelHeight : null;
     if (prev != null && (height - prev).abs() < 2) return;
@@ -1254,20 +1289,31 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       case 'active':
         _fitActiveTrip();
       case 'chooser':
-        // El primer encuadre ya viene de confirmar la ruta.
-        if (prev != null) {
-          _routeFitExtraBottom = 0;
-          _fitRouteCamera(refine: false);
-        }
+        // Se une al encuadre de confirmar la ruta o de la tarifa.
+        _fitRouteCamera(panelFraction: _rideChooserSheetFraction(context));
       default:
         final ride = cachedData?.openRide;
-        // Mientras se publica el panel está vacío: el primer alto real centra.
+        if (height > 40) _searchPanelHeight = height;
         if (prev != null && prev > 40) {
-          shiftMapForPanelChange(mapController, height - prev);
-        } else if (ride != null) {
+          _shiftForPanelChange(height - prev);
+        } else if (ride != null && searchDriver == null) {
           _focusSearchCamera(ride);
         }
     }
+  }
+
+  /// Como [shiftMapForPanelChange], pero deslizando.
+  void _shiftForPanelChange(double deltaHeight) {
+    try {
+      final camera = mapController.camera;
+      final aim =
+          _glide.target ?? (center: camera.center, zoom: camera.zoom);
+      _glideTo(
+        mapCenterWithOffset(
+            camera, aim.center, aim.zoom, Offset(0, -deltaHeight / 2)),
+        aim.zoom,
+      );
+    } catch (_) {}
   }
 
   final ScrollController _tripPanelScroll = ScrollController();
@@ -1300,7 +1346,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       );
       if (fit == null) return;
       try {
-        mapController.fitCamera(fit);
+        final target = fit.fit(mapController.camera);
+        _glideTo(target.center, target.zoom);
       } catch (_) {}
     });
   }
@@ -1379,7 +1426,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   Map<String, dynamic>? searchDriver;
   String? _searchRideId;
   final List<LatLng> searchPassed = <LatLng>[];
-  Timer? _searchCameraTimer;
 
   LatLng? _searchPoint(Map<String, dynamic>? driver) {
     final lat = asDouble(driver?['latitude']);
@@ -1435,35 +1481,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           ),
           maxZoom: 16.2,
         ).fit(mapController.camera);
-        _animateSearchCamera(target.center, target.zoom);
+        _glideTo(target.center, target.zoom);
       } catch (_) {}
-    });
-  }
-
-  void _animateSearchCamera(LatLng center, double zoom) {
-    _searchCameraTimer?.cancel();
-    final from = mapController.camera;
-    final startedAt = DateTime.now();
-    const total = Duration(milliseconds: 700);
-    _searchCameraTimer = Timer.periodic(const Duration(milliseconds: 16), (t) {
-      if (!mounted) {
-        t.cancel();
-        return;
-      }
-      final raw =
-          DateTime.now().difference(startedAt).inMilliseconds / total.inMilliseconds;
-      final k = raw.clamp(0.0, 1.0);
-      final e = 1 - math.pow(1 - k, 3).toDouble();
-      try {
-        mapController.move(
-          LatLng(
-            from.center.latitude + (center.latitude - from.center.latitude) * e,
-            from.center.longitude + (center.longitude - from.center.longitude) * e,
-          ),
-          from.zoom + (zoom - from.zoom) * e,
-        );
-      } catch (_) {}
-      if (k >= 1) t.cancel();
     });
   }
 
@@ -1526,6 +1545,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   List<LatLng> passengerActiveRoadRoute = const [];
   bool passengerActiveRoadRouteLoading = false;
   List<LatLng> roadRoute = const [];
+  // Extremos para los que se pidió [roadRoute].
+  ({LatLng from, LatLng to})? _roadRouteEnds;
 
   // Los marcadores cercanos no deben parpadear si una consulta puntual tarda,
   // falla o devuelve vacío mientras el backend se actualiza. Conservamos la
@@ -1594,6 +1615,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         () => _expressConnectivityProbe(widget.service);
     ExpressConnectivityMonitor.instance.addListener(_onConnectivityChanged);
     super.initState();
+    // El deslizamiento nace aquí: en dispose ya no se puede crear su Ticker.
+    _glide;
     unawaited(reportAndroidExits());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -3277,13 +3300,19 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   /// Centra [point] en el área del mapa que se ve por encima del panel inferior,
   /// bajo la barra de estado y la cabecera (no en el centro de la pantalla completa).
-  void _centerPassengerMap(LatLng point, double zoom) {
+  void _centerPassengerMap(
+    LatLng point,
+    double zoom, {
+    bool glide = false,
+    double tolerance = mapGlideSamePixels,
+  }) {
     if (!mounted) return;
     final size = MediaQuery.sizeOf(context);
-    final occluded = _panelMode == 'search' &&
-            _panelHeight != null &&
-            cachedData?.openRide != null
-        ? _panelHeight!
+    final searching = creating || cachedData?.openRide != null;
+    final occluded = searching
+        ? (_panelMode == 'search' && (_panelHeight ?? 0) > 40
+            ? _panelHeight!
+            : _searchPanelHeight ?? size.height * .30)
         : sheetController.isAttached
         ? sheetController.size * size.height
         : _rideChooserSheetFraction(context) * size.height;
@@ -3293,9 +3322,23 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       bottomOccludedHeight: occluded,
     );
     try {
-      mapController.move(point, zoom, offset: offset);
+      if (glide) {
+        _glideTo(
+          mapCenterWithOffset(mapController.camera, point, zoom, offset),
+          zoom,
+          tolerance: tolerance,
+        );
+      } else {
+        _glide.cancel();
+        mapController.move(point, zoom, offset: offset);
+      }
     } catch (_) {}
   }
+
+  /// La recogida, donde se verá durante la búsqueda. Una diferencia chica
+  /// (el alto real del panel contra el estimado) no mueve la cámara.
+  void _focusPickup(LatLng point) =>
+      _centerPassengerMap(point, 14.6, glide: true, tolerance: 40);
 
   Map<String, dynamic> _retainNewerPassengerDriverLocation(
     Map<String, dynamic> incoming,
@@ -3419,15 +3462,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       if (!mounted) return;
       // During driver search the pickup + radar + nearby vehicles are the
       // important context. Keep them above the compact bottom sheet.
-      _centerPassengerMap(LatLng(lat, lng), 14.6);
+      _focusPickup(LatLng(lat, lng));
     });
   }
-
-  /// Márgenes de la cámara. Con la tarjeta asentada se usa su alto real y el
-  /// alto real del área del mapa (ambos del controlador de la tarjeta).
-  // Margen inferior extra que se suma cuando, ya asentada la tarjeta, la ruta
-  // todavía queda pegada a ella (se mide en pantalla y se corrige una vez).
-  double _routeFitExtraBottom = 0;
 
   /// Dónde empieza la tarjeta dentro del mapa (null si aún no se puede medir).
   double? _panelTopInMap() {
@@ -3447,65 +3484,44 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     return top;
   }
 
-  /// Comprueba en pantalla que ningún punto de la ruta queda bajo (o pegado a)
-  /// la tarjeta; si ocurre, vuelve a encuadrar con más margen inferior.
-  void _ensureRouteAbovePanel(List<LatLng> points) {
-    if (!mounted || _routeFitExtraBottom > 0) return;
-    final panelTop = _panelTopInMap();
-    if (panelTop == null || points.isEmpty) return;
-    try {
-      final camera = mapController.camera;
-      var maxY = double.negativeInfinity;
-      for (final point in points) {
-        final y = camera.latLngToScreenOffset(point).dy;
-        if (y > maxY) maxY = y;
-      }
-      // 64 px: medio pin (~25) más aire visible sobre la tarjeta.
-      final excess = maxY - (panelTop - 64);
-      if (excess > 4) {
-        _routeFitExtraBottom = excess;
-        _fitRouteCamera(refine: false);
-      }
-    } catch (_) {}
-  }
-
-  EdgeInsets _routeFitPaddingNow(double panelFraction, {required bool settled}) {
+  /// Márgenes de la cámara, con el alto real de la tarjeta si ya se conoce.
+  /// [extraBottom] sube la ruta cuando todavía quedaría pegada a ella.
+  EdgeInsets _routeFitPaddingNow(double panelFraction,
+      {double extraBottom = 0}) {
     var screenHeight = MediaQuery.sizeOf(context).height;
     double? panelHeight;
-    if (settled) {
-      // Medida directa: dónde empieza la tarjeta dentro del área del mapa.
-      final panelBox =
-          _passengerPanelKey.currentContext?.findRenderObject() as RenderBox?;
-      final mapBox = context.findRenderObject() as RenderBox?;
-      if (panelBox != null &&
-          mapBox != null &&
-          panelBox.attached &&
-          panelBox.hasSize &&
-          mapBox.hasSize) {
-        final mapTop = mapBox.localToGlobal(Offset.zero).dy;
-        final panelTop = panelBox.localToGlobal(Offset.zero).dy;
-        final covered = expressPanelCoverage(
-          mapHeight: mapBox.size.height,
-          panelTopInMap: panelTop - mapTop,
-        );
-        if (covered != null) {
-          screenHeight = mapBox.size.height;
-          panelHeight = covered;
-        }
+    // Medida directa: dónde empieza la tarjeta dentro del área del mapa.
+    final panelBox =
+        _passengerPanelKey.currentContext?.findRenderObject() as RenderBox?;
+    final mapBox = context.findRenderObject() as RenderBox?;
+    if (panelBox != null &&
+        mapBox != null &&
+        panelBox.attached &&
+        panelBox.hasSize &&
+        mapBox.hasSize) {
+      final mapTop = mapBox.localToGlobal(Offset.zero).dy;
+      final panelTop = panelBox.localToGlobal(Offset.zero).dy;
+      final covered = expressPanelCoverage(
+        mapHeight: mapBox.size.height,
+        panelTopInMap: panelTop - mapTop,
+      );
+      if (covered != null) {
+        screenHeight = mapBox.size.height;
+        panelHeight = covered;
       }
-      if (panelHeight == null &&
-          _panelMode == 'chooser' &&
-          routeConfirmed &&
-          !sheetController.isAttached) {
-        panelHeight = _panelHeight;
-      }
-      if (panelHeight == null && sheetController.isAttached) {
-        final size = sheetController.size;
-        final pixels = sheetController.pixels;
-        if (size > 0 && pixels > 0) {
-          screenHeight = pixels / size;
-          panelHeight = pixels;
-        }
+    }
+    if (panelHeight == null &&
+        _panelMode == 'chooser' &&
+        routeConfirmed &&
+        !sheetController.isAttached) {
+      panelHeight = _panelHeight;
+    }
+    if (panelHeight == null && sheetController.isAttached) {
+      final size = sheetController.size;
+      final pixels = sheetController.pixels;
+      if (size > 0 && pixels > 0) {
+        screenHeight = pixels / size;
+        panelHeight = pixels;
       }
     }
     final base = expressRouteFitPadding(
@@ -3514,9 +3530,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       panelFraction: panelFraction,
       panelHeight: panelHeight,
     );
-    if (_routeFitExtraBottom <= 0) return base;
+    if (extraBottom <= 0) return base;
     // Con el margen extra, el superior cede para no dejar la ruta sin mapa.
-    final bottom = base.bottom + _routeFitExtraBottom;
+    final bottom = base.bottom + extraBottom;
     final visible = screenHeight - base.top - bottom;
     final top = visible < 150
         ? (screenHeight - bottom - 150).clamp(56.0, base.top).toDouble()
@@ -3524,59 +3540,56 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     return EdgeInsets.fromLTRB(base.left, top, base.right, bottom);
   }
 
-  void _fitRouteCamera({double panelFraction = .50, bool refine = true}) {
-    final from = pickup;
-    final to = destination;
-    if (from == null || to == null) return;
+  /// Pide encuadrar la ruta. Los pedidos seguidos se unen en un solo
+  /// movimiento. Al publicar ya no se encuadra: la cámara va a la recogida.
+  void _fitRouteCamera({double panelFraction = .50}) {
+    if (pickup == null || destination == null || creating) return;
+    _routeFitFraction = panelFraction;
+    _routeFit.request();
+  }
 
+  void _applyRouteFit() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || creating) return;
+      final from = pickup;
+      final to = destination;
+      if (from == null || to == null) return;
 
-      final points = roadRoute.length >= 2
+      final a = LatLng(from.latitude, from.longitude);
+      final b = LatLng(to.latitude, to.longitude);
+      // La ruta vieja que sigue dibujada no manda el encuadre.
+      final points = roadRoute.length >= 2 &&
+              sameRouteEnds(_roadRouteEnds, a, b)
           ? roadRoute
-          : <LatLng>[
-              LatLng(from.latitude, from.longitude),
-              LatLng(to.latitude, to.longitude),
-            ];
-
-      var minLat = points.first.latitude;
-      var maxLat = points.first.latitude;
-      var minLng = points.first.longitude;
-      var maxLng = points.first.longitude;
-      for (final point in points.skip(1)) {
-        if (point.latitude < minLat) minLat = point.latitude;
-        if (point.latitude > maxLat) maxLat = point.latitude;
-        if (point.longitude < minLng) minLng = point.longitude;
-        if (point.longitude > maxLng) maxLng = point.longitude;
-      }
-
-      mapController.fitCamera(
-        CameraFit.bounds(
-          bounds: LatLngBounds(
-            LatLng(minLat, minLng),
-            LatLng(maxLat, maxLng),
-          ),
-          // El margen inferior sale del alto real de la tarjeta; el superior
-          // deja libre la píldora de demanda sin comerse el mapa visible.
-          padding: _routeFitPaddingNow(panelFraction, settled: !refine),
-        ),
-      );
-      // La tarjeta se anima hasta su alto final: una vez asentada se vuelve a
-      // centrar con su alto REAL (no el estimado), para que la ruta nunca
-      // quede debajo de ella.
-      if (refine) {
-        _routeFitExtraBottom = 0;
-        Future<void>.delayed(const Duration(milliseconds: 420), () {
-          if (!mounted) return;
-          if (pickup == null || destination == null) return;
-          _fitRouteCamera(panelFraction: panelFraction, refine: false);
-        });
-      } else {
-        // Medición final: la ruta debe verse completa por encima de la tarjeta.
-        WidgetsBinding.instance
-            .addPostFrameCallback((_) => _ensureRouteAbovePanel(points));
-      }
+          : <LatLng>[a, b];
+      final bounds = LatLngBounds.fromPoints(points);
+      try {
+        // El margen inferior sale del alto real de la tarjeta; el superior
+        // deja libre la píldora de demanda sin comerse el mapa visible.
+        MapCamera fitWith(double extraBottom) => CameraFit.bounds(
+              bounds: bounds,
+              padding: _routeFitPaddingNow(_routeFitFraction,
+                  extraBottom: extraBottom),
+            ).fit(mapController.camera);
+        var target = fitWith(0);
+        // La ruta nunca queda bajo (o pegada a) la tarjeta. Se comprueba
+        // sobre la cámara de destino, antes de moverse.
+        final panelTop = _panelTopInMap();
+        if (panelTop != null) {
+          var maxY = double.negativeInfinity;
+          for (final point in points) {
+            final y = target.latLngToScreenOffset(point).dy;
+            if (y > maxY) maxY = y;
+          }
+          // 64 px: medio pin (~25) más aire visible sobre la tarjeta.
+          final excess = maxY - (panelTop - 64);
+          if (excess > 4) target = fitWith(excess);
+        }
+        _glideTo(target.center, target.zoom);
+      } catch (_) {}
     });
+    // Sin un cambio pendiente en pantalla no habría otro cuadro.
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _reportPassengerFlowState(bool active) {
@@ -3759,7 +3772,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     0.0001 &&
                 (cam.center.longitude - cachedPoint.longitude).abs() < 0.0001 &&
                 (cam.zoom - passengerMapZoom).abs() < 0.01;
-            if (!alreadyThere) mapController.move(cachedPoint, passengerMapZoom);
+            if (!alreadyThere) {
+              _glide.cancel();
+              mapController.move(cachedPoint, passengerMapZoom);
+            }
           }
 
           // Even with an initialZone, resolve the currency/services once from
@@ -4258,9 +4274,22 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final from = LatLng(a.latitude, a.longitude);
     final to = LatLng(b.latitude, b.longitude);
 
-    _fitRouteCamera(
-      panelFraction: _routeConfirmationSheetFraction(context),
-    );
+    // La ruta dibujada sirve si los extremos son prácticamente los mismos: no
+    // se borra ni se vuelve a pedir, solo se actualiza la tarifa.
+    // Con otra petición en curso, la distancia es la estimada de esa: se pide
+    // de nuevo para no cotizar con ella.
+    if (!routing &&
+        roadRoute.length >= 2 &&
+        routeDistanceKm != null &&
+        routeDurationMinutes != null &&
+        sameRouteEnds(_roadRouteEnds, from, to)) {
+      setState(() => fareManuallyEdited = false);
+      if (routeConfirmed) {
+        _fitRouteCamera(panelFraction: _rideChooserSheetFraction(context));
+        await _refreshFareQuote();
+      }
+      return;
+    }
 
     final directMeters = const Distance().as(
       LengthUnit.Meter,
@@ -4276,7 +4305,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       fareManuallyEdited = false;
       routeDistanceKm = fallbackKm;
       routeDurationMinutes = fallbackMinutes;
-      roadRoute = const <LatLng>[];
+      // La ruta anterior sigue dibujada hasta que llegue la nueva.
     });
 
     try {
@@ -4287,6 +4316,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
       if (mounted) {
         setState(() {
+          _roadRouteEnds = (from: from, to: to);
           roadRoute = route.provider == 'direct' || route.points.length < 2
               ? const <LatLng>[]
               : route.points;
@@ -4300,13 +4330,18 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         });
       }
 
-      _fitRouteCamera(
-        panelFraction: routeConfirmed
-            ? _rideChooserSheetFraction(context)
-            : _routeConfirmationSheetFraction(context),
-      );
+      // Abriendo la ruta, el encuadre lo hace la confirmación que sigue, ya
+      // con la tarjeta de precios: así es un solo movimiento.
+      if (mounted && (routeConfirmed || !_openingRoute)) {
+        _fitRouteCamera(
+          panelFraction: routeConfirmed
+              ? _rideChooserSheetFraction(context)
+              : _routeConfirmationSheetFraction(context),
+        );
+      }
     } catch (_) {
       // Keep the fare estimate but do not draw a misleading straight route.
+      if (mounted) setState(() => roadRoute = const <LatLng>[]);
     } finally {
       if (mounted) {
         setState(() => routing = false);
@@ -6132,6 +6167,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       pickup = from;
       creating = true;
     });
+    // Un solo movimiento, directo al encuadre de la búsqueda.
+    _routeFit.cancel();
+    _focusPickup(LatLng(from.latitude, from.longitude));
 
     // Al volver de confirmar la recogida no regresamos visualmente al selector
     // de categoría. La UI entra de inmediato en "Buscando conductores" mientras
@@ -6336,10 +6374,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         parcelKind = parcelCards.first['service_key']?.toString();
       });
 
-      mapController.move(
-        LatLng(from.latitude, from.longitude),
-        14.2,
-      );
+      _focusPickup(LatLng(from.latitude, from.longitude));
       _movePassengerSheet(.36);
 
       // La escucha debe arrancar en el mismo instante en que nace la solicitud.
@@ -6416,7 +6451,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         ),
       );
     } finally {
-      if (mounted) setState(() => creating = false);
+      if (mounted) {
+        setState(() => creating = false);
+        // Si no se publicó, se vuelve al selector con la ruta encuadrada.
+        if (routeConfirmed && destination != null) {
+          _fitRouteCamera(panelFraction: _rideChooserSheetFraction(context));
+        }
+      }
     }
   }
 
@@ -6948,7 +6989,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     _tripActions.dispose();
     WidgetsBinding.instance.removeObserver(this);
     searchRenewalWatch?.cancel();
-    _searchCameraTimer?.cancel();
+    _routeFit.cancel();
+    _glide.dispose();
     timer?.cancel();
     passengerOfferRealtimeDebounce?.cancel();
     zoneServiceCatalogDebounce?.cancel();
@@ -7871,8 +7913,15 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                               InteractiveFlag.flingAnimation
                           : InteractiveFlag.none,
                     ),
+                    // El dedo manda: se corta el movimiento automático.
+                    onPointerDown: (_, __) {
+                      if (data?.activeTrip != null) _glide.cancel();
+                    },
                     onPositionChanged: (camera, hasGesture) {
-                      if (hasGesture) passengerMapUserMovedAt = DateTime.now();
+                      if (hasGesture) {
+                        _glide.cancel();
+                        passengerMapUserMovedAt = DateTime.now();
+                      }
                       if ((camera.zoom - passengerMapZoom).abs() < .15) return;
                       setState(() => passengerMapZoom = camera.zoom);
                     },
@@ -7959,24 +8008,39 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                   effectivePassengerOffers.isEmpty &&
                   !hasActivePassengerService &&
                   !effectivePassengerFlowMinimized &&
-                  (compactSearching || submittingRide))
+                  // Mientras se publica no hay panel: si naciera vacío,
+                  // AnimatedSize lo haría crecer recortado desde el centro.
+                  compactSearching)
                 Align(
+                  key: const ValueKey('passenger-search-panel'),
                   alignment: Alignment.bottomCenter,
-                  child: AnimatedSize(
-                    duration: const Duration(milliseconds: 240),
-                    curve: Curves.easeInOutCubic,
-                    alignment: Alignment.bottomCenter,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: MediaQuery.sizeOf(context).height -
-                            MediaQuery.paddingOf(context).top -
-                            72,
-                      ),
-                      child: _MeasureSize(
-                        enabled: true,
-                        onChange: (size) =>
-                            _onPanelResized('search', size.height),
-                        child: _buildPassengerBottomPanel(null, data),
+                  // Entra entero desde abajo.
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(begin: 1, end: 0),
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 260),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, hidden, child) => FractionalTranslation(
+                      translation: Offset(0, hidden),
+                      child: child,
+                    ),
+                    child: AnimatedSize(
+                      duration: const Duration(milliseconds: 240),
+                      curve: Curves.easeInOutCubic,
+                      alignment: Alignment.bottomCenter,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: MediaQuery.sizeOf(context).height -
+                              MediaQuery.paddingOf(context).top -
+                              72,
+                        ),
+                        child: _MeasureSize(
+                          enabled: true,
+                          onChange: (size) =>
+                              _onPanelResized('search', size.height),
+                          child: _buildPassengerBottomPanel(null, data),
+                        ),
                       ),
                     ),
                   ),

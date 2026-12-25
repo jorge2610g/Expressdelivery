@@ -18,6 +18,7 @@ Este documento dice **qué** hay que pasar de la maqueta a la app y **cómo**, p
 8. **Antes de tocar una pantalla se hace su inventario:** todo lo que hoy tiene en el código. Se le muestra al propietario para que decida qué se queda (regla del 2026-12-21).
 9. **Medidas.** La maqueta mide en píxeles CSS de un teléfono de 390 × 844. En Flutter se usan los mismos números como píxeles lógicos.
 10. **Mapa.** En la maqueta el mapa es un dibujo; en la app es el mapa real. En «Fija tu destino» el mapa **siempre** se tiene que poder arrastrar: se comprueba en cada cambio.
+11. **Mapa en ruta y búsqueda (propietario, 2026-12-25).** Un solo movimiento de cámara por paso, suave; la ruta no se borra mientras el origen y el destino sigan siendo los mismos; la tarjeta entra completa desde abajo, nunca recortada. Nunca se ve fondo vacío alrededor del mapa. En la app: `lib/map_camera_glide.dart` y `lib/map_camera_lag.dart`.
 
 ## 1. Qué NO se pasa a la app (solo existe en la maqueta)
 

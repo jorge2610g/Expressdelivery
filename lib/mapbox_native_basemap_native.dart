@@ -63,6 +63,8 @@ class _ExpressMapboxNativeBasemapState extends State<ExpressMapboxNativeBasemap>
   /// El mapa nativo va por detrás de flutter_map (ver map_camera_lag.dart):
   /// mientras hay movimiento, cada cuadro se redibuja su transformación.
   final _history = MapCameraHistory();
+  // Tamaño visible del mapa, del último layout.
+  Size? _view;
   final _frame = ValueNotifier<int>(0);
   late final Ticker _ticker;
   late final Stopwatch _clock = Stopwatch()..start();
@@ -120,7 +122,7 @@ class _ExpressMapboxNativeBasemapState extends State<ExpressMapboxNativeBasemap>
     if (_history.isEmpty) {
       _history.record(t - const Duration(milliseconds: 16), _sample(previous));
     }
-    _history.record(t, _sample(widget));
+    _history.record(t, _sample(widget), view: _view);
     if (!_ticker.isActive) _ticker.start();
   }
 
@@ -141,9 +143,14 @@ class _ExpressMapboxNativeBasemapState extends State<ExpressMapboxNativeBasemap>
   }
 
   Matrix4 _compensation(Size view) {
+    _view = view;
     final shown = _history.isEmpty ? null : _history.shownAt(_frameTime);
     if (shown == null) return Matrix4.identity();
-    return lagCompensation(shown, _sample(widget), view) ?? Matrix4.identity();
+    return coverView(
+      lagCompensation(shown, _sample(widget), view) ?? Matrix4.identity(),
+      view,
+      _overscan,
+    );
   }
 
   /// Modo oscuro: la misma paleta azul marino/grafito que pinta la web sobre
