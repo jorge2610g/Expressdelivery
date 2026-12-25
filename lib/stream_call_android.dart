@@ -121,99 +121,102 @@ class StreamCallAndroid with WidgetsBindingObserver {
     final session = _session;
     if (session != null && session.callID == callID) await session.hangUp();
   }
+}
 
-  static const offeredKey = 'express_call_lock_screen_offered';
-  static const _blue = Color(0xFF0B57D0);
-  static const _floating = MethodChannel('express/floating_offers');
+const callLockScreenOffersKey = 'express_call_lock_screen_offers';
+const _floating = MethodChannel('express/floating_offers');
+const _blue = Color(0xFF0B57D0);
 
-  /// Android 14 o más: una sola vez por teléfono, al terminar una llamada con
-  /// Express a la vista y desbloqueado, se ofrece el permiso de pantalla completa.
-  Future<void> offerLockScreen(BuildContext context) async {
-    if (!_android) return;
-    final life = WidgetsBinding.instance.lifecycleState;
-    if (life != null && life != AppLifecycleState.resumed) return;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (prefs.getBool(offeredKey) ?? false) return;
-      if (await _invoke('isDeviceLocked') != false) return;
-      if (await _floating.invokeMethod<bool>('canShowOnLockScreen') != false) {
-        return;
-      }
-      if (!context.mounted) return;
-      await prefs.setBool(offeredKey, true);
-      if (!context.mounted) return;
-      final allow = await showModalBottomSheet<bool>(
-        context: context,
-        showDragHandle: true,
-        isScrollControlled: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        builder: (sheet) => SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'Ver las llamadas con el teléfono bloqueado',
-                  style: TextStyle(
-                    fontSize: 22,
-                    height: 1.25,
-                    fontWeight: FontWeight.w900,
+/// Android 14 o más sin el permiso de pantalla completa: explica para qué sirve.
+/// A lo sumo dos veces por teléfono. Devuelve true si la hoja llegó a salir.
+Future<bool> offerCallLockScreen(BuildContext context) async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+  final life = WidgetsBinding.instance.lifecycleState;
+  if (life != null && life != AppLifecycleState.resumed) return false;
+  var shown = false;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final offers = prefs.getInt(callLockScreenOffersKey) ?? 0;
+    if (offers >= 2) return false;
+    if (await _floating.invokeMethod<bool>('canShowOnLockScreen') != false) {
+      return false;
+    }
+    if (!context.mounted) return false;
+    await prefs.setInt(callLockScreenOffersKey, offers + 1);
+    if (!context.mounted) return false;
+    shown = true;
+    final allow = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Ver las llamadas con el teléfono bloqueado',
+                style: TextStyle(
+                  fontSize: 22,
+                  height: 1.25,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Permite que Express encienda la pantalla para contestar sin '
+                'desbloquear el teléfono.',
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 1.45,
+                  color: Theme.of(sheet).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: _blue,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(56),
+                  textStyle: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  'Permite que Express encienda la pantalla para contestar sin '
-                  'desbloquear el teléfono.',
-                  style: TextStyle(
-                    fontSize: 15,
-                    height: 1.45,
-                    color: Theme.of(sheet).colorScheme.onSurfaceVariant,
+                onPressed: () => Navigator.pop(sheet, true),
+                child: const Text('Permitir'),
+              ),
+              const SizedBox(height: 12),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: _blue,
+                  minimumSize: const Size.fromHeight(48),
+                  textStyle: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _blue,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size.fromHeight(56),
-                    textStyle: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  onPressed: () => Navigator.pop(sheet, true),
-                  child: const Text('Permitir'),
-                ),
-                const SizedBox(height: 12),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: _blue,
-                    minimumSize: const Size.fromHeight(48),
-                    textStyle: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  onPressed: () => Navigator.pop(sheet, false),
-                  child: const Text('Ahora no'),
-                ),
-              ],
-            ),
+                onPressed: () => Navigator.pop(sheet, false),
+                child: const Text('Ahora no'),
+              ),
+            ],
           ),
         ),
-      );
-      if (allow == true) {
-        await _floating.invokeMethod<void>('openLockScreenSettings');
-      }
-    } catch (error) {
-      debugPrint(
-        'Llamada: sin oferta de pantalla completa (${error.runtimeType})',
-      );
+      ),
+    );
+    if (allow == true) {
+      await _floating.invokeMethod<void>('openLockScreenSettings');
     }
+  } catch (error) {
+    debugPrint(
+      'Llamada: sin oferta de pantalla completa (${error.runtimeType})',
+    );
   }
+  return shown;
 }

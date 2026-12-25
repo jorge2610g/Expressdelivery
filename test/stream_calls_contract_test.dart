@@ -168,7 +168,16 @@ void main() {
     expect(incoming, contains('override fun onBackPressed() = Unit'));
     expect(incoming, contains('CallDeclineReceiver::class.java'));
     expect(incoming, contains('openAppIntent(this, id, "accept")'));
-    expect(incoming, isNot(contains('requestDismissKeyguard')));
+    // Bloqueado y sin micrófono, primero se desbloquea; con él, se contesta ya.
+    expect(incoming, contains('keyguard?.isKeyguardLocked == true &&'));
+    expect(incoming,
+        contains('checkSelfPermission(Manifest.permission.RECORD_AUDIO) !='));
+    expect(incoming, contains('requestDismissKeyguard('));
+    expect(incoming,
+        contains('if (!isFinishing && callId == id) openExpress(id)'));
+    expect(incoming, isNot(contains('onDismissCancelled')));
+    // «Contestar» del aviso pasa por esta misma comprobación.
+    expect(incoming, contains('window.decorView.post { answer() }'));
     for (final text in ['Te está llamando', 'Rechazar', 'Contestar']) {
       expect(incoming, contains(text), reason: text);
     }

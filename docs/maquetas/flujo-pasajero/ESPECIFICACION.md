@@ -1019,15 +1019,16 @@ Los botones «Simular» no pasan a la app.
 - «Cargando más…» del Historial muestra dos filas de esqueleto, sin círculo.
 - Una pantalla nueva que carga datos debe usar `ExpressSkeleton`; la prueba `express_skeleton_test.dart` falla si vuelve el círculo centrado.
 
-### 4.30 Llamada con el teléfono bloqueado y en segundo plano (capturas `35` a `35d`)
+### 4.30 Llamada con el teléfono bloqueado y en segundo plano (capturas `35` a `35f`)
 
-La pantalla de llamada es la de la app (`lib/express_call_page.dart`), sin cambios de textos, colores ni botones. El conductor tiene los mismos estados (4k a 4n de su maqueta). En la maqueta, `generador/llamada.py`; la usan las dos.
+La pantalla de llamada es la de la app (`lib/express_call_page.dart`). El conductor tiene los mismos estados (4k a 4n de su maqueta). En la maqueta, `generador/llamada.py`; la usan las dos.
 
-- **Entrante con el teléfono bloqueado (`35`):** pantalla completa, con la hora y la fecha del teléfono arriba. «Rechazar» y «Contestar». Al contestar pasa a «En llamada» sin desbloquear (`35a`).
-- **Usando otra app (`35b`):** aviso de llamada de Android arriba, con el nombre, «Te está llamando por Express», «Rechazar» y «Contestar».
-- **En llamada con la app en segundo plano (`35c`):** aviso fijo con el nombre, el cronómetro y «Colgar». Tocarlo vuelve a la llamada.
-- **Permiso (`35d`):** hoja que sale una sola vez, al terminar una llamada, si falta el permiso. «Ver las llamadas con el teléfono bloqueado», «Permite que Express encienda la pantalla para contestar sin desbloquear el teléfono.», «Permitir» y «Ahora no».
-- Solo Android. «Simular: salir de la app» es de la maqueta y no va en la app.
+- **Permisos al empezar el viaje (`35`, `35a`):** una sola vez, sobre la pantalla del viaje. Primero el cuadro de Android «¿Permitir que Express te envíe notificaciones?» y después la hoja «Ver las llamadas con el teléfono bloqueado», «Permite que Express encienda la pantalla para contestar sin desbloquear el teléfono.», «Permitir» y «Ahora no». Cualquier respuesta deja seguir con el viaje.
+- **Entrante con el teléfono bloqueado (`35b`):** pantalla completa, con la hora y la fecha del teléfono arriba. «Rechazar» y «Contestar». Se contesta sin desbloquear y queda en «En llamada» con la hora arriba (`35d`).
+- **Micrófono (`35c`):** solo la primera vez que contesta o llama, cuadro de Android «¿Permitir que Express grabe audio?» («Mientras la app está en uso», «Solo esta vez», «No permitir») antes de «En llamada». Con «No permitir» vuelve a la llamada entrante. En la maqueta se ve al contestar desde el aviso o el bloqueo; no hay pantalla de «llamando».
+- **Usando otra app (`35e`):** aviso de llamada de Android arriba, con el nombre, «Te está llamando por Express», «Rechazar» y «Contestar».
+- **En llamada con la app en segundo plano (`35f`):** aviso fijo con el nombre, el cronómetro y «Colgar». Tocarlo vuelve a la llamada.
+- Solo Android. Los cuadros de permiso los dibuja el teléfono: su texto exacto puede cambiar según la versión. Los botones «Simular: …» son de la maqueta y no van en la app.
 
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 

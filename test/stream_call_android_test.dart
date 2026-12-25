@@ -7,7 +7,6 @@ import 'package:expressdelivery/stream_call_session.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class FakeEngine implements StreamCallEngine {
   final controller = StreamController<StreamCallSignal>.broadcast(sync: true);
@@ -36,18 +35,13 @@ class FakeEngine implements StreamCallEngine {
 
 void main() {
   const calls = MethodChannel('express/call_actions');
-  const floating = MethodChannel('express/floating_offers');
   final sent = <MethodCall>[];
-  final opened = <String>[];
   late FakeEngine engine;
   late Object? Function(MethodCall) answer;
-  var fullScreen = false;
 
   setUp(() {
     sent.clear();
-    opened.clear();
     engine = FakeEngine();
-    fullScreen = false;
     answer = (call) => call.method == 'isDeviceLocked' ? false : true;
     final messenger =
         TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
@@ -55,11 +49,6 @@ void main() {
       sent.add(call);
       return answer(call);
     });
-    messenger.setMockMethodCallHandler(floating, (call) async {
-      opened.add(call.method);
-      return call.method == 'canShowOnLockScreen' ? fullScreen : null;
-    });
-    SharedPreferences.setMockInitialValues({});
   });
 
   StreamCallSession session({bool incoming = false}) => StreamCallSession(
@@ -232,61 +221,4 @@ void main() {
       await call.hangUp();
     },
   );
-
-  testWidgets('el permiso de pantalla completa se ofrece una sola vez', (
-    tester,
-  ) async {
-    late BuildContext context;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (c) {
-            context = c;
-            return const Scaffold();
-          },
-        ),
-      ),
-    );
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    final android = StreamCallAndroid();
-
-    // Bloqueado: ni se ofrece ni se gasta la única vez.
-    answer = (_) => true;
-    await android.offerLockScreen(context);
-    await tester.pumpAndSettle();
-    expect(find.text('Permitir'), findsNothing);
-
-    answer = (_) => false;
-    unawaited(android.offerLockScreen(context));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Ver las llamadas con el teléfono bloqueado'),
-      findsOneWidget,
-    );
-    expect(find.text('Ahora no'), findsOneWidget);
-    expect(
-      find.text(
-        'Permite que Express encienda la pantalla para contestar sin '
-        'desbloquear el teléfono.',
-      ),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Permitir'));
-    await tester.pumpAndSettle();
-    expect(opened.last, 'openLockScreenSettings');
-
-    await android.offerLockScreen(context);
-    await tester.pumpAndSettle();
-    expect(find.text('Permitir'), findsNothing);
-  });
-
-  testWidgets('con el permiso ya dado no se ofrece', (tester) async {
-    fullScreen = true;
-    await tester.pumpWidget(const MaterialApp(home: Scaffold()));
-    await StreamCallAndroid().offerLockScreen(
-      tester.element(find.byType(Scaffold)),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Permitir'), findsNothing);
-  });
 }

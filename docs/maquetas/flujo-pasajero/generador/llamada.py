@@ -1,6 +1,8 @@
 """Llamada privada con el teléfono bloqueado y en segundo plano. La usan la maqueta del pasajero y la del conductor.
 
 La pantalla de llamada es la de la app (lib/express_call_page.dart): mismos textos, colores y medidas.
+Con el teléfono bloqueado se contesta sin desbloquear. Los permisos se piden cuando hacen falta: notificaciones y pantalla
+bloqueada al empezar el viaje, y el micrófono la primera vez que se contesta.
 proto.py inserta HTML, STEPS y JS. Aquí las llaves van normales, sin doblar.
 """
 from pedidos import B, I, IF, BT, SIM
@@ -11,6 +13,17 @@ def action(handler, icon, label, bg, fg='#FFFFFF', size=72):
     return BT(handler, 'width:72px;border:none;background:transparent;padding:0;display:flex;flex-direction:column;align-items:center;gap:10px;color:#FFFFFF;font-family:Roboto,sans-serif',
               f'<span style="width:{size}px;height:{size}px;border-radius:{size // 2}px;background:{bg};display:flex;align-items:center;justify-content:center"><span class="mi" aria-hidden="true" style="font-size:32px;color:{fg}">{icon}</span></span>'
               f'<span style="font-size:14px;line-height:1.25;font-weight:600;text-align:center">{label}</span>')
+
+# ---- Cuadros de permiso de Android (los dibuja el teléfono) ----
+def system(cond, icon, title, options):
+    return IF(cond, '<div style="position:absolute;inset:0;z-index:40;background:rgba(17,24,39,.55);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;font-family:Roboto,sans-serif">'
+        + f'<div role="dialog" aria-label="{title}" style="width:100%;background:#FFFFFF;color:{INK};border-radius:28px;padding:22px 18px 18px;display:flex;flex-direction:column;gap:8px">'
+        + f'<span class="mi" aria-hidden="true" style="align-self:center;font-size:30px;color:{B}">{icon}</span>'
+        + f'<span style="margin-bottom:8px;font-size:18px;line-height:1.35;text-align:center;text-wrap:balance">{title}</span>'
+        + ''.join(BT(h, 'min-height:48px;border:none;border-radius:14px;background:#E6EEFC;color:#0B3E91;font-size:15px;font-weight:700', t) for h, t in options)
+        + '</div></div>')
+NOTIF = system('callNotif', 'notifications', '¿Permitir que Express te envíe notificaciones?', [('callNotifDone', 'Permitir'), ('callNotifDone', 'No permitir')])
+MIC = system('callMic', 'mic', '¿Permitir que Express grabe audio?', [('callMicWhile', 'Mientras la app está en uso'), ('callMicOnce', 'Solo esta vez'), ('callMicNo', 'No permitir')])
 
 # ---- Pantalla de llamada («Noche»): entrante y en llamada ----
 SCREEN = IF('callScr', '<div role="dialog" aria-label="Llamada de voz de Express" style="position:absolute;inset:0;z-index:30;box-sizing:border-box;padding:0 24px 40px;background:linear-gradient(180deg,#0F1A33,#0A1020);color:#FFFFFF;font-family:Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:space-between">'
@@ -50,44 +63,50 @@ ONGOING = (f'<section aria-label="Llamada en curso" style="{_CARD};flex-directio
     + BT('callHang', f'flex:none;min-height:44px;padding:0 16px;border:none;border-radius:22px;background:{RED};color:#FFFFFF;font-size:14px;font-weight:800;display:flex;align-items:center;gap:6px', I('call_end', 20, '#FFFFFF') + 'Colgar') + '</section>')
 AWAY = IF('callAway', '<div style="position:absolute;inset:0;z-index:30;font-family:Roboto,sans-serif">' + _OTHER + _STATUS + IF('callPush', PUSH) + IF('callOng', ONGOING) + '</div>')
 
-# ---- Una sola vez, al terminar una llamada sin el permiso ----
+# ---- Una sola vez, al empezar el viaje ----
 ASK = IF('callAsk', '<div style="position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:flex-end;font-family:Roboto,sans-serif">'
-    + BT('callNo', 'position:absolute;inset:0;width:100%;border:none;padding:0;background:rgba(17,24,39,0.45)', '', 'aria-label="Cerrar"')
+    + BT('callAskDone', 'position:absolute;inset:0;width:100%;border:none;padding:0;background:rgba(17,24,39,0.45)', '', 'aria-label="Cerrar"')
     + f'<div role="dialog" aria-label="Ver las llamadas con el teléfono bloqueado" style="position:relative;background:#FFFFFF;color:{INK};border-radius:28px 28px 0 0;padding:10px 20px 22px;display:flex;flex-direction:column;gap:12px">'
     + '<span aria-hidden="true" style="width:40px;height:4px;border-radius:2px;background:#D1D5DB;align-self:center"></span>'
     + '<span style="font-size:22px;line-height:1.25;font-weight:900">Ver las llamadas con el teléfono bloqueado</span>'
     + f'<span style="font-size:15px;line-height:1.45;color:{MUT}">Permite que Express encienda la pantalla para contestar sin desbloquear el teléfono.</span>'
-    + BT('callYes', f'min-height:56px;border:none;border-radius:28px;background:{B};color:#FFFFFF;font-size:17px;font-weight:700', 'Permitir')
-    + BT('callNo', f'min-height:48px;border:none;border-radius:24px;background:transparent;color:{B};font-size:16px;font-weight:800', 'Ahora no')
+    + BT('callAskDone', f'min-height:56px;border:none;border-radius:28px;background:{B};color:#FFFFFF;font-size:17px;font-weight:700', 'Permitir')
+    + BT('callAskDone', f'min-height:48px;border:none;border-radius:24px;background:transparent;color:{B};font-size:16px;font-weight:800', 'Ahora no')
     + '</div></div>')
 
-HTML = SCREEN + AWAY + ASK
+HTML = SCREEN + AWAY + ASK + NOTIF + MIC
 
 def steps(n):
     """Pasos de la lista; n es el prefijo con que cada maqueta numera estas pantallas."""
-    return [('ll_lock', n[0] + 'Llamada entrante con el teléfono bloqueado'), ('ll_push', n[1] + 'Llamada entrante usando otra app'),
-            ('ll_fijo', n[2] + 'En llamada, con la app en segundo plano'), ('ll_hoja', n[3] + 'Permiso al terminar una llamada')]
+    return [('ll_perm', n[0] + 'Permisos al empezar el viaje'), ('ll_lock', n[1] + 'Llamada entrante con el teléfono bloqueado'),
+            ('ll_push', n[2] + 'Llamada entrante usando otra app'), ('ll_fijo', n[3] + 'En llamada, con la app en segundo plano')]
 
 # Cada maqueta define antes: st, set, v y callPeer (con quién se habla).
 JS = r"""
-    // ---- Llamada: call = lock (entrante bloqueado) | lockOn (contestada sin desbloquear) | push | on | ongoing | ask ----
-    const call = st.call || null;
+    // ---- Llamada: call = lock (entrante bloqueado) | lockOn (contestada sin desbloquear) | mic (pide el micrófono) | push | on | ongoing ----
+    // Al empezar el viaje (tripStart), una sola vez: notif (cuadro de Android) y después ask (hoja de la pantalla bloqueada).
+    const call = st.call || (st.tripStart && !st.callAsked ? 'notif' : null);
     if (!this.callI) this.callI = setInterval(() => { if (['lockOn', 'on', 'ongoing'].includes(this.state.call)) this.setState({ callTick: Date.now() }); }, 1000);
+    this.callN = (this.callN || 0) + 1;
     const callSecs = st.callAt ? Math.max(0, Math.floor((Date.now() - st.callAt) / 1000)) : 0;
     const callT = String(Math.floor(callSecs / 60)).padStart(2, '0') + ':' + String(callSecs % 60).padStart(2, '0');
-    const callLocked = call === 'lock' || call === 'lockOn', callTalking = call === 'lockOn' || call === 'on', callRinging = call === 'lock';
-    const callStart = (to) => set({ call: to, callAt: Date.now(), callMuted: false, callSpk: false });
-    // la hoja del permiso sale una sola vez; contestar desde el bloqueo significa que el permiso ya está
-    const callEnd = () => { const ask = call !== 'lockOn' && !st.callPerm && !st.callAsked; set({ call: ask ? 'ask' : null, callAsked: ask || !!st.callAsked }); };
+    const callMicLock = call === 'mic' && st.micFrom === 'lock', callRinging = call === 'lock' || call === 'mic', callTalking = call === 'lockOn' || call === 'on';
+    const callLocked = call === 'lock' || call === 'lockOn' || callMicLock;
+    const callStart = (to) => set({ call: to, callAt: Date.now(), callMuted: false, callSpk: false }), callStop = () => set({ call: null });
+    // el micrófono se pide solo la primera vez que se contesta
+    const callAnswer = (from) => st.micOk ? callStart(from === 'lock' ? 'lockOn' : 'on') : set({ call: 'mic', micFrom: from });
+    const callGrant = (keep) => { set({ micOk: keep }); callStart(st.micFrom === 'lock' ? 'lockOn' : 'on'); };
     Object.assign(v, { callName: callPeer, callIni: callPeer.slice(0, 1).toUpperCase(), callT, callClock: callTalking ? callT : '', callStatus: callTalking ? 'En llamada' : 'Te está llamando',
       callScr: callRinging || callTalking, callLocked, callRinging, callTalking, callCanLeave: call === 'on',
       callTopSt: 'margin-top:' + (callLocked ? 26 : 56) + 'px;font-size:12px;font-weight:700;letter-spacing:2px;color:#7388B3',
       callMicOn: !st.callMuted, callMicOff: !!st.callMuted, callSpkOn: !!st.callSpk, callSpkOff: !st.callSpk,
-      callAway: call === 'push' || call === 'ongoing', callPush: call === 'push', callOng: call === 'ongoing', callAsk: call === 'ask',
-      callAccept: () => callStart(call === 'lock' ? 'lockOn' : 'on'), callReject: () => set({ call: null }), callHang: callEnd,
+      callAway: call === 'push' || call === 'ongoing', callPush: call === 'push', callOng: call === 'ongoing',
+      callNotif: call === 'notif', callAsk: call === 'ask', callMic: call === 'mic',
+      callNotifDone: () => set({ call: 'ask', callAsked: true, tripStart: false }), callAskDone: () => set({ call: null, callAsked: true, tripStart: false }),
+      callAccept: () => callAnswer(call === 'push' ? 'push' : 'lock'), callMicWhile: () => callGrant(true), callMicOnce: () => callGrant(false), callMicNo: () => set({ call: st.micFrom }),
+      callReject: callStop, callHang: callStop,
       callMute: () => set({ callMuted: !st.callMuted }), callSpeaker: () => set({ callSpk: !st.callSpk }),
-      callLeave: () => set({ call: 'ongoing' }), callBack: () => set({ call: 'on' }),
-      callYes: () => set({ call: null, callPerm: true }), callNo: () => set({ call: null }) });
-    const callJumps = { ll_lock: { call: 'lock' }, ll_push: { call: 'push' }, ll_fijo: { call: 'ongoing', callAt: Date.now() - 42000, callMuted: false, callSpk: false }, ll_hoja: { call: 'ask', callAsked: true, callPerm: false } };
-    const callCur = !call ? null : { lock: 'll_lock', lockOn: 'll_lock', push: 'll_push', on: 'll_fijo', ongoing: 'll_fijo', ask: 'll_hoja' }[call];
+      callLeave: () => set({ call: 'ongoing' }), callBack: () => set({ call: 'on' }) });
+    const callJumps = { ll_perm: { call: 'notif' }, ll_lock: { call: 'lock' }, ll_push: { call: 'push', micOk: false }, ll_fijo: { call: 'ongoing', callAt: Date.now() - 42000, callMuted: false, callSpk: false } };
+    const callCur = !call ? null : { notif: 'll_perm', ask: 'll_perm', lock: 'll_lock', lockOn: 'll_lock', mic: st.micFrom === 'lock' ? 'll_lock' : 'll_push', push: 'll_push', on: 'll_fijo', ongoing: 'll_fijo' }[call];
 """

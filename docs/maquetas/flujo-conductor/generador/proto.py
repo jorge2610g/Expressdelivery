@@ -69,7 +69,7 @@ JS = '''class Component extends DCLogic {
     const st = this.state, set = (p) => this.setState(p), v = {};
 ''' + inicio.JS + solicitudes.JS + servicio.JS + fuera.JS + paginas.JS + adicionales.JS + '''
     const callPeer = 'Camila R.';
-''' + llamada.JS + '''    base.call = null;
+''' + llamada.JS + '''    base.call = null; base.tripStart = false;
     // la llamada sale encima del viaje en curso
     for (const k of Object.keys(callJumps)) jumps[k] = { ...jumps.ride_go, ...callJumps[k] };
     const cur = callCur || adiCur || pgCur || outCur || svCur || (st.dn && st.toast ? st.dn + '_done' : null) || (st.list ? (st.req ? 'list' : 'empty') : st.wait ? 'wait' : job ? (st.job === 'offer2' ? 'offer' : st.ask != null && st.job === 'offer' ? 'counter' : st.job) : homeCur);

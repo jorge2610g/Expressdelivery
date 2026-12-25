@@ -1,8 +1,11 @@
 package com.express.usuario1
 
+import android.Manifest
 import android.app.Activity
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -27,11 +30,14 @@ import java.lang.ref.WeakReference
  *
  * Es nativa (sin Flutter): sale al instante y el contenido de la app nunca se ve sobre el
  * bloqueo. Copia la fase entrante de `ExpressCallPage`. El tono lo pone el aviso.
- * «Contestar» abre Express sin pedir desbloquear; «Rechazar» usa [CallDeclineReceiver].
+ * «Contestar» abre Express sin pedir desbloquear; la primera vez, sin permiso de micrófono,
+ * pide desbloquear para que Express pueda preguntarlo. «Rechazar» usa [CallDeclineReceiver].
  */
 class IncomingCallActivity : Activity() {
     private var callId: String? = null
     private var answered = false
+    // «Contestar» del aviso: se atiende cuando la pantalla ya está a la vista.
+    private var acceptPending = false
     private val handler = Handler(Looper.getMainLooper())
     private val close = Runnable { closeScreen() }
 
@@ -68,11 +74,40 @@ class IncomingCallActivity : Activity() {
         handler.removeCallbacks(close)
         handler.postDelayed(close, remaining)
         setContentView(buildContent(intent?.getStringExtra(EXTRA_NAME).orEmpty()))
-        if (intent?.getStringExtra(EXTRA_ACTION) == "accept") answer()
+        acceptPending = intent?.getStringExtra(EXTRA_ACTION) == "accept"
+    }
+
+    // Antes de estar a la vista, Android no deja pedir el desbloqueo.
+    override fun onPostResume() {
+        super.onPostResume()
+        if (!acceptPending) return
+        acceptPending = false
+        window.decorView.post { answer() }
     }
 
     private fun answer() {
         val id = callId ?: return
+        if (answered) return
+        val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            keyguard?.isKeyguardLocked == true &&
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+        ) {
+            // Si cancela, la pantalla sigue (y el tono) hasta que venza.
+            keyguard.requestDismissKeyguard(
+                this,
+                object : KeyguardManager.KeyguardDismissCallback() {
+                    override fun onDismissSucceeded() {
+                        if (!isFinishing && callId == id) openExpress(id)
+                    }
+                },
+            )
+            return
+        }
+        openExpress(id)
+    }
+
+    private fun openExpress(id: String) {
         if (answered) return
         answered = true
         CallNotifier.cancel(this, id)

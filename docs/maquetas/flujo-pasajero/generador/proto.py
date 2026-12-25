@@ -83,7 +83,7 @@ def placeholder(title, text):
 <p style="margin:0;font-size:26px;font-weight:800">{title}</p>
 <div style="border:1px dashed #9CA3AF;border-radius:16px;padding:18px;font-size:14px;line-height:1.5;color:#374151">{text}</div></div>'''
 
-STEPS=[*arranque.STEPS,('home','1. Inicio'),('homeone','1b. Inicio con un solo servicio activo'),('homesoon','1k. Restaurante y Súper «Muy pronto»'),('marketduo','1m. Ciudad solo con Restaurante y Súper'),*en_curso.STEPS,('map','2. Fija tu destino en el mapa'),('plan','3. Escribir la dirección (hoja que sube)'),('route','4. Tu ruta y pedir'),('routemulti','4b. Tu ruta con varios servicios'),('routeoffer','4c. Tu ruta solo con precio ofertado (sin cupones)'),('routefirst','4d. Cupón de primer viaje puesto solo'),('routefree','4e. Viaje gratis con cupón (sin billetera)'),('pickup','5. Punto de partida (hasta 200 m)'),('searching','6. Buscando conductor'),('offers','7. Ofertas de conductores'),('assigned','8. Conductor en camino'),('arrived','9. Tu conductor llegó (PIN)'),('ontrip','10. En viaje'),('done','11. Llegaste: total y calificar'),*llamada.steps(['Llamada 1. ','Llamada 2. ','Llamada 3. ','Llamada 4. ']),('schedule','Programar («Ahora»)'),('scheduled','Viaje programado (después de confirmar)'),('e_map','Envío 1. Dónde se entrega'),('e_route','Envío 2. Vehículo y precio'),('e_parcel','Envío 3. Datos del paquete'),('e_pickup','Envío 4. Punto de recogida'),('e_searching','Envío 5. Buscando repartidor'),('e_offers','Envío 6. Ofertas de repartidores'),('e_assigned','Envío 7. Repartidor camino a recoger'),('e_arrived','Envío 8. Repartidor en la recogida'),('e_ontrip','Envío 9. Paquete en camino'),('e_done','Envío 10. Entregado y calificar'),*pedidos.STEPS,('wallet','Billetera'),('history','Historial'),('historyone','Historial con un solo servicio activo'),('profile','Perfil'),*pagos.STEPS,*perfil.STEPS,*cuenta.STEPS,*registro.STEPS,*vehdoc.STEPS,*esqueletos.STEPS,*lugares.STEPS,*beneficios.STEPS,*soporte.STEPS]
+STEPS=[*arranque.STEPS,('home','1. Inicio'),('homeone','1b. Inicio con un solo servicio activo'),('homesoon','1k. Restaurante y Súper «Muy pronto»'),('marketduo','1m. Ciudad solo con Restaurante y Súper'),*en_curso.STEPS,('map','2. Fija tu destino en el mapa'),('plan','3. Escribir la dirección (hoja que sube)'),('route','4. Tu ruta y pedir'),('routemulti','4b. Tu ruta con varios servicios'),('routeoffer','4c. Tu ruta solo con precio ofertado (sin cupones)'),('routefirst','4d. Cupón de primer viaje puesto solo'),('routefree','4e. Viaje gratis con cupón (sin billetera)'),('pickup','5. Punto de partida (hasta 200 m)'),('searching','6. Buscando conductor'),('offers','7. Ofertas de conductores'),('assigned','8. Conductor en camino'),('arrived','9. Tu conductor llegó (PIN)'),('ontrip','10. En viaje'),('done','11. Llegaste: total y calificar'),*llamada.steps(['','Llamada 1. ','Llamada 2. ','Llamada 3. ']),('schedule','Programar («Ahora»)'),('scheduled','Viaje programado (después de confirmar)'),('e_map','Envío 1. Dónde se entrega'),('e_route','Envío 2. Vehículo y precio'),('e_parcel','Envío 3. Datos del paquete'),('e_pickup','Envío 4. Punto de recogida'),('e_searching','Envío 5. Buscando repartidor'),('e_offers','Envío 6. Ofertas de repartidores'),('e_assigned','Envío 7. Repartidor camino a recoger'),('e_arrived','Envío 8. Repartidor en la recogida'),('e_ontrip','Envío 9. Paquete en camino'),('e_done','Envío 10. Entregado y calificar'),*pedidos.STEPS,('wallet','Billetera'),('history','Historial'),('historyone','Historial con un solo servicio activo'),('profile','Perfil'),*pagos.STEPS,*perfil.STEPS,*cuenta.STEPS,*registro.STEPS,*vehdoc.STEPS,*esqueletos.STEPS,*lugares.STEPS,*beneficios.STEPS,*soporte.STEPS]
 steps_html=''.join(f'<button type="button" onClick="{{{{jump_{k}}}}}" style="{{{{stepStyle_{k}}}}}">{l}</button>' for k,l in STEPS)
 
 html=f'''<!doctype html>
@@ -731,7 +731,7 @@ class Component extends DCLogic {{
       isScheduled: st.screen === 'scheduled', schedReserved: !!st.reserved, schedNotReserved: !st.reserved,
       schedFull: SFULL[st.when] || '', schedShort: SSHORT[st.when] || '',
       schedRoute: (st.origin || 'Tu ubicación') + ' → ' + (st.dest || 'Mall Zofri'),
-      simReserve: () => set({{ reserved: true }}), simActivate: () => set({{ screen: 'assigned', reserved: false, when: 'Ahora', tripOpen: false, ack: false }}),
+      simReserve: () => set({{ reserved: true }}), simActivate: () => set({{ tripStart: true, screen: 'assigned', reserved: false, when: 'Ahora', tripOpen: false, ack: false }}),
       cancelScheduled: () => set({{ screen: 'home', reserved: false, when: 'Ahora' }}),
       origin: st.origin || 'Elige el origen', dest: st.dest || 'Elige el destino',
       originInput: st.focus === 'origin' ? st.query : st.origin,
@@ -876,7 +876,7 @@ class Component extends DCLogic {{
         umbStyle: 'align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; margin-top: 10px; padding: 5px 10px; border-radius: 99px; font-size: 12px; font-weight: 800; ' + (o.umb ? 'background: #E6EEFC; color: {BLUE};' : 'background: #F1F3F6; color: #111827;'),
         umbIcon: o.umb ? 'beach_access' : 'two_wheeler', umbIconStyle: 'font-size: 15px; color: ' + (o.umb ? '{BLUE}' : '#111827'),
         umbText: o.umb ? 'Moto con sombrilla' : 'Moto sin sombrilla',
-        accept: () => set({{ screen: 'assigned', plus: !delivery && !st.night && o.umb, drv: o.id, tripOpen: false, ack: false }}),
+        accept: () => set({{ tripStart: true, screen: 'assigned', plus: !delivery && !st.night && o.umb, drv: o.id, tripOpen: false, ack: false }}),
         reject: () => {{ const r = [...(st.rejected || []), o.id]; set(r.length >= OFFERS.length ? {{ rejected: r, screen: 'searching' }} : {{ rejected: r }}); }} }})),
       umbHours: !st.night && !delivery, toggleNight: () => set({{ night: !st.night }}),
       nightSimLabel: st.night ? 'Simular: de día (6:00 a 18:00) ›' : 'Simular: de noche (después de las 18:00) ›',
@@ -1102,7 +1102,7 @@ class Component extends DCLogic {{
       
     }});
     const callPeer = DRV.name;
-{llamada.JS}    for (const k of Object.keys(jumps)) jumps[k] = {{ call: null, ...jumps[k] }};
+{llamada.JS}    for (const k of Object.keys(jumps)) jumps[k] = {{ call: null, tripStart: false, ...jumps[k] }};
     // la llamada sale encima de la pantalla del viaje en camino
     for (const k of Object.keys(callJumps)) jumps[k] = {{ ...jumps.assigned, ...callJumps[k] }};
     if (callCur) current = callCur;

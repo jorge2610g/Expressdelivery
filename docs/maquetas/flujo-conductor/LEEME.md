@@ -99,7 +99,7 @@ Si el panel rechaza o pide de nuevo una foto (perfil, documento o vehículo), el
 - **«Ventana flotante»:** la ventana de ajustes de hoy pasa a pantalla, con los mismos permisos.
 - En la web y en iPhone no existe burbuja ni tarjeta flotante. Todo esto exige una versión nueva de Android; no llega por la web.
 
-**Llamadas (4k a 4n).** La pantalla de llamada es la de la app (`lib/express_call_page.dart`). Con el teléfono bloqueado entra a pantalla completa con la hora arriba y «Contestar» abre «En llamada» sin desbloquear; usando otra app sale el aviso de Android con «Rechazar» y «Contestar»; en llamada con la app en segundo plano queda un aviso fijo con el cronómetro y «Colgar» (tocarlo vuelve a la llamada). Al terminar una llamada, si falta el permiso, sale una sola vez «Ver las llamadas con el teléfono bloqueado» («Permitir» / «Ahora no»). Capturas `04-llamada-*`. En `../flujo-pasajero/generador/llamada.py`.
+**Llamadas (4k a 4n).** Al empezar el viaje, una sola vez: cuadro de Android de notificaciones y hoja «Ver las llamadas con el teléfono bloqueado». La pantalla de llamada es la de la app (`lib/express_call_page.dart`). Con el teléfono bloqueado entra a pantalla completa con la hora arriba y se contesta sin desbloquear; la primera vez que contesta, Android pide el micrófono. Usando otra app sale el aviso con «Rechazar» y «Contestar»; en llamada con la app en segundo plano queda un aviso fijo con el cronómetro y «Colgar» (tocarlo vuelve a la llamada). Capturas `04-llamada-*`. En `../flujo-pasajero/generador/llamada.py`.
 
 ## Pantallas 5 a 10: Historial, Ganancias, Billetera, Perfil, Trabajo y Menú
 

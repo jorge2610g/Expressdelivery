@@ -179,7 +179,6 @@ class ExpressStreamNativeCall {
     _session = session;
     session.done.then((_) {
       if (identical(_session, session)) _session = null;
-      unawaited(_offerLockScreen());
     });
     _android.watch(session);
     final navigator = _navigator;
@@ -191,15 +190,6 @@ class ExpressStreamNativeCall {
       );
     }
     return session;
-  }
-
-  Future<void> _offerLockScreen() async {
-    // Se deja ir la pantalla de llamada; al cerrar sesión no se ofrece.
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    final context = _navigator?.currentState?.overlay?.context;
-    if (_session != null || _client == null) return;
-    if (context == null || !context.mounted) return;
-    await _android.offerLockScreen(context);
   }
 
   /// «Colgar» del aviso fijo de Android.
