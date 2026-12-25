@@ -13941,9 +13941,17 @@ class _DriverMapHomeState extends State<DriverMapHome>
     setState(() => restaurantSteps.add('${d['id']}:$step'));
   }
 
+  // Foto de entrega de cada pedido: ya pedida, y el envío que quedó pendiente.
+  final Set<String> orderDeliveryPhotoTaken = <String>{};
+  final Map<String, Future<void> Function()> orderDeliveryPhotoPending = {};
+
   /// Devuelve `true` solo si el servidor aceptó el retiro.
   Future<bool> _restaurantPickedUp(Map<String, dynamic> delivery) async {
     final id = delivery['id'].toString();
+    // Foto de la recogida antes de avanzar.
+    final photo = await captureDriverOrderPhoto(
+        context, widget.service, id, ShipmentPhotoStage.pickup);
+    if (!mounted || !photo.proceed) return false;
     try {
       await widget.service.advanceDelivery(id, 'picked_up');
     } catch (e) {
@@ -13963,10 +13971,28 @@ class _DriverMapHomeState extends State<DriverMapHome>
     return true;
   }
 
+  /// Foto de la entrega antes de pedir el código. No se vuelve a pedir si el
+  /// código falla o no se logra cerrar. `false` = no avanzar.
+  Future<bool> _restaurantDeliveryPhoto(Map<String, dynamic> delivery) async {
+    final id = delivery['id'].toString();
+    if (orderDeliveryPhotoTaken.contains(id)) return true;
+    final photo = await captureDriverOrderPhoto(
+        context, widget.service, id, ShipmentPhotoStage.delivery);
+    if (!mounted || !photo.proceed) return false;
+    orderDeliveryPhotoTaken.add(id);
+    final sendLater = photo.sendLater;
+    if (sendLater != null) orderDeliveryPhotoPending[id] = sendLater;
+    return true;
+  }
+
   /// Se llama cuando el servidor ya confirmó la entrega con el código del
   /// cliente (`marketplace_driver_deliver_with_code_v1`, desde la tarjeta).
   Future<void> _restaurantDelivered(Map<String, dynamic> delivery) async {
     final id = delivery['id'].toString();
+    // Sin red al entregar: la foto se vuelve a enviar sin frenar el cierre.
+    final sendPhotoLater = orderDeliveryPhotoPending.remove(id);
+    if (sendPhotoLater != null) unawaited(retryShipmentPhoto(sendPhotoLater));
+    orderDeliveryPhotoTaken.remove(id);
     if (!mounted) return;
     restaurantSteps.removeWhere((k) => k.startsWith('$id:'));
     _refreshDriverHome();
@@ -16052,6 +16078,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                             restaurantStepOf: _restaurantStepOf,
                             onRestaurantStep: _restaurantMarkStep,
                             onRestaurantPickedUp: _restaurantPickedUp,
+                            onRestaurantDeliveryPhoto: _restaurantDeliveryPhoto,
                             onRestaurantDelivered: _restaurantDelivered,
                             onCancelTrip: _cancelDriverTrip,
                             onCancelDelivery: _cancelDriverDelivery,
@@ -16416,6 +16443,7 @@ class _DriverBottomPanel extends StatelessWidget {
   final int Function(Map<String, dynamic>)? restaurantStepOf;
   final void Function(Map<String, dynamic>, String)? onRestaurantStep;
   final Future<bool> Function(Map<String, dynamic>)? onRestaurantPickedUp;
+  final Future<bool> Function(Map<String, dynamic>)? onRestaurantDeliveryPhoto;
   final Future<void> Function(Map<String, dynamic>)? onRestaurantDelivered;
   final ValueChanged<Map<String, dynamic>> onCancelTrip;
   final ValueChanged<Map<String, dynamic>> onCancelDelivery;
@@ -16438,6 +16466,7 @@ class _DriverBottomPanel extends StatelessWidget {
     this.restaurantStepOf,
     this.onRestaurantStep,
     this.onRestaurantPickedUp,
+    this.onRestaurantDeliveryPhoto,
     this.onRestaurantDelivered,
     required this.onCancelTrip,
     required this.onCancelDelivery,
@@ -16532,6 +16561,7 @@ class _DriverBottomPanel extends StatelessWidget {
             restaurantStepOf != null &&
             onRestaurantStep != null &&
             onRestaurantPickedUp != null &&
+            onRestaurantDeliveryPhoto != null &&
             onRestaurantDelivered != null)
           Flexible(child: _DriverOrderTripCard(
             key: ValueKey('restaurant-sheet-${data.activeDelivery!['id']}-'
@@ -16559,6 +16589,8 @@ class _DriverBottomPanel extends StatelessWidget {
             onArrivedCustomer: () =>
                 onRestaurantStep!(data.activeDelivery!, 'customer'),
             onPickedUp: () => onRestaurantPickedUp!(data.activeDelivery!),
+            onDeliveryPhoto: () =>
+                onRestaurantDeliveryPhoto!(data.activeDelivery!),
             onDelivered: () => onRestaurantDelivered!(data.activeDelivery!),
             onCancel: data.activeDelivery!['status'] == 'accepted'
                 ? () => onCancelDelivery(data.activeDelivery!)
@@ -23569,6 +23601,7 @@ class _DriverOrderTripCard extends StatefulWidget {
   final VoidCallback onArrivedLocal;
   final VoidCallback onArrivedCustomer;
   final Future<bool> Function() onPickedUp;
+  final Future<bool> Function() onDeliveryPhoto;
   final Future<void> Function() onDelivered;
   final VoidCallback? onCancel;
 
@@ -23586,6 +23619,7 @@ class _DriverOrderTripCard extends StatefulWidget {
     required this.onArrivedLocal,
     required this.onArrivedCustomer,
     required this.onPickedUp,
+    required this.onDeliveryPhoto,
     required this.onDelivered,
     this.onCancel,
   });
@@ -23797,6 +23831,7 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
           }),
       3 => widget.onArrivedCustomer,
       _ => () => _run(() async {
+            if (!await widget.onDeliveryPhoto() || !context.mounted) return;
             // Pide el código del cliente: con el código correcto se entrega solo.
             final label = restaurantOrderLabel(d);
             final delivered = await showMarketDeliveryCodeDialog(

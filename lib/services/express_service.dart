@@ -2521,10 +2521,7 @@ class ExpressService {
   /// [stage] es `pickup` o `delivery`.
   Future<void> saveShipmentPhoto(
       String tripId, String stage, Uint8List bytes) async {
-    final path = '$userId/shipment-proof/'
-        '$tripId-$stage-${DateTime.now().microsecondsSinceEpoch}.jpg';
-    await supabase.storage.from('parcel-evidence').uploadBinary(path, bytes,
-        fileOptions: const FileOptions(upsert: false, contentType: 'image/jpeg'));
+    final path = await _uploadProofPhoto('shipment-proof', tripId, stage, bytes);
     await supabase.rpc('driver_shipment_photo_v1', params: {
       'p_trip_id': tripId,
       'p_stage': stage,
@@ -2540,6 +2537,36 @@ class ExpressService {
       'p_stage': stage,
       'p_skip_reason': reason,
     });
+  }
+
+  /// Lo mismo para un pedido de restaurante o súper.
+  Future<void> saveOrderPhoto(
+      String deliveryId, String stage, Uint8List bytes) async {
+    final path = await _uploadProofPhoto('order-proof', deliveryId, stage, bytes);
+    await supabase.rpc('driver_order_photo_v1', params: {
+      'p_delivery_id': deliveryId,
+      'p_stage': stage,
+      'p_path': path,
+    });
+  }
+
+  Future<void> skipOrderPhoto(
+      String deliveryId, String stage, String reason) async {
+    await supabase.rpc('driver_order_photo_v1', params: {
+      'p_delivery_id': deliveryId,
+      'p_stage': stage,
+      'p_skip_reason': reason,
+    });
+  }
+
+  /// Sube la foto a la carpeta propia del bucket privado y devuelve su ruta.
+  Future<String> _uploadProofPhoto(
+      String folder, String id, String stage, Uint8List bytes) async {
+    final path = '$userId/$folder/'
+        '$id-$stage-${DateTime.now().microsecondsSinceEpoch}.jpg';
+    await supabase.storage.from('parcel-evidence').uploadBinary(path, bytes,
+        fileOptions: const FileOptions(upsert: false, contentType: 'image/jpeg'));
+    return path;
   }
 
   Future<void> startTripWithPin({

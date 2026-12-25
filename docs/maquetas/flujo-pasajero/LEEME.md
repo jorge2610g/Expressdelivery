@@ -40,6 +40,6 @@ Los archivos `.dc.html` necesitan el lienzo de diseño de Claude para verse; abi
 4. Rehacer las capturas que cambiaron y actualizar `ESPECIFICACION.md`.
 5. Guardar aquí, en un PR, el `proto.py` y la maqueta tal como quedó en el artifact (si la página guardó cambios propios, se copian del artifact).
 
-**Foto de la entrega (propietario, 2026-12-24):** al terminar un envío y en su detalle del Historial se muestra la foto con la que se entregó (no la de recogida); sin foto no deja hueco. En la app: `lib/delivery_photo_card.dart`.
+**Foto de la entrega (propietario, 2026-12-24):** al terminar un envío y en su detalle del Historial se muestra la foto con la que se entregó (no la de recogida); sin foto no deja hueco. Lo mismo en un pedido de restaurante o súper entregado (Pedido 8) y al abrirlo desde el Historial, con «Así se entregó tu pedido» al verla grande. En la app: `lib/delivery_photo_card.dart`.
 
 Regla del propietario (2026-12-21): cada cambio de la maqueta se guarda también en este repositorio.

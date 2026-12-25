@@ -2096,7 +2096,7 @@ class CourierDetailsDialog extends StatelessWidget {
           line('Delivery', expressMoney(fee, r['currency'])),
           line('Pedido hecho', when),
           if (path.isNotEmpty)
-            _DeliveryProof(
+            DeliveryProof(
                 path: path,
                 when: photo['at'] == null ? '' : courierLocalTime(photo['at']),
                 url: proofUrl ?? ShippingDeps().proofUrl)
@@ -2111,18 +2111,20 @@ class CourierDetailsDialog extends StatelessWidget {
   }
 }
 
-/// Foto de la entrega en los detalles; al tocarla se ve grande.
-class _DeliveryProof extends StatefulWidget {
-  const _DeliveryProof({required this.path, required this.when, required this.url});
+/// Foto de la entrega en los detalles; al tocarla se ve grande. También la usa el detalle
+/// de un pedido entregado.
+class DeliveryProof extends StatefulWidget {
+  const DeliveryProof(
+      {super.key, required this.path, required this.when, required this.url});
   final String path;
   final String when;
   final Future<String?> Function(String path) url;
 
   @override
-  State<_DeliveryProof> createState() => _DeliveryProofState();
+  State<DeliveryProof> createState() => _DeliveryProofState();
 }
 
-class _DeliveryProofState extends State<_DeliveryProof> {
+class _DeliveryProofState extends State<DeliveryProof> {
   // Se firma una sola vez mientras la ventana está abierta.
   late final Future<String?> _url = widget.url(widget.path);
 

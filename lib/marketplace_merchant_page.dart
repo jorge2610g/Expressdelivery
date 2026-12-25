@@ -14,6 +14,8 @@ import 'marketplace_merchant_settlements.dart';
 import 'marketplace_merchant_catalogue.dart';
 import 'marketplace_order_chat.dart';
 import 'marketplace_settlement_cards.dart';
+import 'restaurant_courier_page.dart' show DeliveryProof, courierLocalTime;
+import 'shipping_data.dart' show ShippingDeps;
 import 'restaurant_order_alarm.dart';
 import 'restaurant_printer.dart';
 import 'restaurant_receipt.dart';
@@ -772,6 +774,11 @@ class MarketplaceMerchantOrderPage extends StatefulWidget {
   /// Solo para capturas/pruebas: respuesta de `marketplace_order_release_state_v1`.
   final Map<String, dynamic>? debugRelease;
 
+  /// Solo para capturas/pruebas: respuesta de `marketplace_order_delivery_photo_v1` y
+  /// enlace temporal de la foto.
+  final Map<String, dynamic>? debugPhoto;
+  final Future<String?> Function(String path)? proofUrl;
+
   const MarketplaceMerchantOrderPage({
     super.key,
     required this.service,
@@ -784,6 +791,8 @@ class MarketplaceMerchantOrderPage extends StatefulWidget {
     this.debugPayments,
     this.debugSettlement,
     this.debugRelease,
+    this.debugPhoto,
+    this.proofUrl,
   });
 
   @override
@@ -805,6 +814,21 @@ class _MarketplaceMerchantOrderPageState
 
   /// ¿Se puede cambiar la forma de pago? Vacío = no.
   Map<String, dynamic> _release = const {};
+
+  /// Foto de la entrega (o el motivo de que no haya) de un pedido entregado.
+  Map<String, dynamic> _photo = const {};
+
+  Future<void> _fetchPhoto() async {
+    if (widget.debugPhoto != null) {
+      _photo = widget.debugPhoto!;
+    } else if (widget.debugDetail == null) {
+      try {
+        final raw = await supabase.rpc('marketplace_order_delivery_photo_v1',
+            params: {'p_order_id': widget.orderId});
+        if (raw is Map) _photo = Map<String, dynamic>.from(raw);
+      } catch (_) {} // Sin foto el pedido se ve igual.
+    }
+  }
 
   bool get _payOn => _pay['feature_enabled'] == true;
   List<Map<String, dynamic>> _payList(String key) => _pay[key] is List
@@ -840,6 +864,8 @@ class _MarketplaceMerchantOrderPageState
       _release =
           await widget.service.marketplaceOrderReleaseState(widget.orderId);
     }
+    final order = detail['order'];
+    if (order is Map && order['status'] == 'delivered') await _fetchPhoto();
     return detail;
   }
 
@@ -1571,6 +1597,25 @@ class _MarketplaceMerchantOrderPageState
     );
   }
 
+  /// Foto con la que se entregó (la de recogida no llega aquí) o el motivo.
+  List<Widget> _proofSection() {
+    final path = _photo['path']?.toString() ?? '';
+    final skipped = _photo['skip_reason']?.toString() ?? '';
+    if (path.isEmpty && skipped.isEmpty) return const [];
+    return [
+      const SizedBox(height: 14),
+      _section(
+        child: path.isEmpty
+            ? Text('Sin foto: $skipped')
+            : DeliveryProof(
+                key: ValueKey(path),
+                path: path,
+                when: _photo['at'] == null ? '' : courierLocalTime(_photo['at']),
+                url: widget.proofUrl ?? ShippingDeps().proofUrl),
+      ),
+    ];
+  }
+
   Widget _actionButton({
     required String label,
     required IconData icon,
@@ -2140,6 +2185,7 @@ class _MarketplaceMerchantOrderPageState
                         _customerCard(contact, orderChatTexts(messages).length),
                         const SizedBox(height: 14),
                         deliveryCard,
+                        if (status == 'delivered') ..._proofSection(),
                         const SizedBox(height: 14),
                         moneyCard,
                         if (settlementCard != null) ...[

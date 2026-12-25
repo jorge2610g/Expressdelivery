@@ -38,6 +38,7 @@ import 'market_qr_payment_page.dart';
 import 'marketplace_checkout_page.dart';
 import 'marketplace_chat_attachments.dart';
 import 'delivery_customer_coupons_page.dart';
+import 'delivery_photo_card.dart';
 import 'delivery_route_mini_map.dart';
 import 'passenger_ads.dart';
 import 'passenger_in_progress.dart';
@@ -6838,6 +6839,8 @@ class _DeliveryOrderTrackingPageState
             if (done) {
               final sheetChildren = <Widget>[
                 _trackingActiveCard(order, merchant, driver, status),
+                if (status == 'delivered')
+                  DeliveryPhotoCard.order(widget.orderId),
                 if (status == 'cancelled' && order['cancelled_by'] == 'customer')
                   Container(
                     width: double.infinity,
