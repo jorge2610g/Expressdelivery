@@ -1,0 +1,294 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Sesión cerrada desde el servidor: aunque el JWT siga vigente, REST y las
+/// funciones responden 401 `session_closed`. La app sale sola a la entrada.
+const String kSessionClosedNotice = 'Tu sesión se cerró. Vuelve a entrar.';
+const String kSessionClosedCallNotice =
+    'Tu sesión se cerró. Vuelve a entrar para llamar.';
+
+bool isSessionClosedError(Object? error) =>
+    error.toString().contains('session_closed');
+
+typedef SessionClosedStep = Future<void> Function();
+
+/// Cliente HTTP de Supabase que reconoce el 401 `session_closed`.
+class SessionClosedHttpClient extends http.BaseClient {
+  SessionClosedHttpClient(this._inner, {SessionClosedGuard? guard})
+      : _guard = guard;
+
+  static const int _maxBody = 64 * 1024;
+
+  final http.Client _inner;
+  final SessionClosedGuard? _guard;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final response = await _inner.send(request);
+    final path = request.url.path;
+    if (response.statusCode != 401 ||
+        !(path.startsWith('/rest/v1/') ||
+            path.startsWith('/functions/v1/'))) {
+      return response;
+    }
+
+    final chunks = <List<int>>[];
+    var length = 0;
+    final rest = StreamIterator<List<int>>(response.stream);
+    var complete = true;
+    while (await rest.moveNext()) {
+      chunks.add(rest.current);
+      length += rest.current.length;
+      if (length > _maxBody) {
+        complete = false;
+        break;
+      }
+    }
+
+    if (complete && _saysSessionClosed(chunks)) {
+      final authorization = request.headers['Authorization'] ?? '';
+      if (authorization.startsWith('Bearer ')) {
+        // El error no llega a quien pidió hasta que la pantalla ya salió:
+        // así no alcanza a enseñar su aviso o diálogo de error.
+        await (_guard ?? SessionClosedGuard.instance)
+            .report(authorization.substring(7));
+      }
+    }
+
+    Stream<List<int>> replay() async* {
+      yield* Stream<List<int>>.fromIterable(chunks);
+      if (complete) return;
+      while (await rest.moveNext()) {
+        yield rest.current;
+      }
+    }
+
+    return http.StreamedResponse(
+      replay(),
+      response.statusCode,
+      contentLength: response.contentLength,
+      request: response.request,
+      headers: response.headers,
+      isRedirect: response.isRedirect,
+      persistentConnection: response.persistentConnection,
+      reasonPhrase: response.reasonPhrase,
+    );
+  }
+
+  static bool _saysSessionClosed(List<List<int>> chunks) {
+    try {
+      final body = jsonDecode(
+        utf8.decode(chunks.expand((chunk) => chunk).toList()),
+      );
+      return body is Map &&
+          (body['message'] == 'session_closed' ||
+              body['code'] == 'session_closed');
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  void close() => _inner.close();
+}
+
+/// Cierra la sesión local y vuelve a la primera pantalla, una sola vez.
+///
+/// Además pregunta `session_alive_v1` al arrancar, al volver a primer plano y
+/// cada [heartbeat], para que una app quieta también se entere.
+class SessionClosedGuard with WidgetsBindingObserver {
+  SessionClosedGuard({
+    String? Function()? currentToken,
+    Future<void> Function()? localSignOut,
+    Future<void> Function()? ping,
+    Stream<void> Function()? expired,
+    this.stepTimeout = const Duration(seconds: 2),
+    this.heartbeat = const Duration(seconds: 30),
+  })  : _currentToken = currentToken ?? _supabaseToken,
+        _localSignOut = localSignOut ?? _supabaseSignOut,
+        _ping = ping ?? _supabasePing,
+        _expired = expired ?? _supabaseExpired;
+
+  static final SessionClosedGuard instance = SessionClosedGuard();
+
+  final String? Function() _currentToken;
+  final Future<void> Function() _localSignOut;
+  final Future<void> Function() _ping;
+  final Stream<void> Function() _expired;
+  final Duration stepTimeout;
+  final Duration heartbeat;
+
+  GlobalKey<NavigatorState>? _navigatorKey;
+  GlobalKey<ScaffoldMessengerState>? _messengerKey;
+  List<SessionClosedStep> _beforeSignOut = const [];
+  List<SessionClosedStep> _afterSignOut = const [];
+  StreamSubscription<void>? _expiredSubscription;
+  Timer? _timer;
+  Timer? _popupSweep;
+  Timer? _noticeSweep;
+  String? _closingToken;
+  Future<void>? _screenOut;
+  bool _foreground = true;
+  bool _attached = false;
+
+  static String? _supabaseToken() =>
+      Supabase.instance.client.auth.currentSession?.accessToken;
+
+  static Future<void> _supabaseSignOut() =>
+      Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
+
+  static Future<void> _supabasePing() async {
+    await Supabase.instance.client.rpc('session_alive_v1');
+  }
+
+  // Si el token se renueva justo cuando la sesión ya no existe, Supabase sale
+  // solo: igual hay que cerrar lo que esté abierto encima y avisar.
+  static Stream<void> _supabaseExpired() =>
+      Supabase.instance.client.auth.onAuthStateChange.where(
+        (state) =>
+            state.event == AuthChangeEvent.signedOut &&
+            state.signOutReason == SignOutReason.sessionExpired,
+      );
+
+  /// Cada entrypoint registra sus claves y sus pasos de cierre.
+  void attach({
+    required GlobalKey<NavigatorState> navigatorKey,
+    required GlobalKey<ScaffoldMessengerState> messengerKey,
+    List<SessionClosedStep> beforeSignOut = const [],
+    List<SessionClosedStep> afterSignOut = const [],
+  }) {
+    detach();
+    _attached = true;
+    _navigatorKey = navigatorKey;
+    _messengerKey = messengerKey;
+    _beforeSignOut = beforeSignOut;
+    _afterSignOut = afterSignOut;
+    WidgetsBinding.instance.addObserver(this);
+    _expiredSubscription = _expired().listen(
+      (_) {
+        if (_screenOut == null) _leave();
+      },
+      onError: (Object _) {},
+    );
+    _timer = Timer.periodic(heartbeat, (_) => unawaited(_checkAlive()));
+    // Al arrancar con sesión guardada se pregunta enseguida, sin esperar.
+    unawaited(_checkAlive());
+  }
+
+  void detach() {
+    if (!_attached) return;
+    _attached = false;
+    WidgetsBinding.instance.removeObserver(this);
+    _expiredSubscription?.cancel();
+    _expiredSubscription = null;
+    _timer?.cancel();
+    _timer = null;
+    _popupSweep?.cancel();
+    _noticeSweep?.cancel();
+    _navigatorKey = null;
+    _messengerKey = null;
+    _beforeSignOut = const [];
+    _afterSignOut = const [];
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // `inactive` sigue a la vista (p. ej. la web sin foco).
+    final resumed = state == AppLifecycleState.resumed;
+    _foreground = resumed || state == AppLifecycleState.inactive;
+    if (resumed) unawaited(_checkAlive());
+  }
+
+  Future<void> _checkAlive() async {
+    if (!_foreground || _screenOut != null) return;
+    try {
+      if (_currentToken() == null) return;
+      await _ping();
+    } catch (_) {
+      // Sin red o sin la función: el 401 lo reconoce el cliente HTTP.
+    }
+  }
+
+  /// Aviso de `session_closed` para la petición que llevaba [token]. Termina
+  /// cuando la pantalla ya salió; la limpieza sigue por detrás.
+  Future<void> report(String token) {
+    final leaving = _screenOut;
+    if (leaving != null) {
+      return token == _closingToken ? leaving : Future<void>.value();
+    }
+    // Un 401 rezagado de la sesión anterior no echa a quien ya volvió a entrar.
+    if (token != _currentToken()) return Future<void>.value();
+
+    _closingToken = token;
+    final screenOut = Completer<void>();
+    _screenOut = screenOut.future;
+
+    // Los pasos arrancan juntos mientras la sesión aún existe (leen ahí su
+    // token), pero ninguno retrasa la salida local.
+    final cleanup = [for (final step in _beforeSignOut) _safely(step)];
+    final signOut = _safely(_localSignOut);
+    cleanup.addAll([for (final step in _afterSignOut) _safely(step)]);
+    _leave();
+    unawaited(_finish(screenOut, signOut, cleanup));
+    return screenOut.future;
+  }
+
+  Future<void> _finish(
+    Completer<void> screenOut,
+    Future<void> signOut,
+    List<Future<void>> cleanup,
+  ) async {
+    try {
+      // La sesión local se borra al instante; no se espera al servidor.
+      await signOut.timeout(const Duration(milliseconds: 500), onTimeout: () {});
+      // Un cuadro más: la pantalla de dentro ya no está montada.
+      await WidgetsBinding.instance.endOfFrame
+          .timeout(const Duration(milliseconds: 300), onTimeout: () {});
+    } finally {
+      screenOut.complete();
+      await Future.wait([signOut, ...cleanup]);
+      _screenOut = null;
+      _closingToken = null;
+    }
+  }
+
+  /// Un paso que falla o se cuelga no impide el cierre.
+  Future<void> _safely(SessionClosedStep step) async {
+    try {
+      await step().timeout(stepTimeout);
+    } catch (error) {
+      debugPrint('Express session close step failed: $error');
+    }
+  }
+
+  void _leave() {
+    _navigatorKey?.currentState?.popUntil((route) => route.isFirst);
+    try {
+      _messengerKey?.currentState
+        ?..clearSnackBars()
+        ..removeCurrentSnackBar()
+        ..showSnackBar(const SnackBar(
+          content: Text(kSessionClosedNotice),
+          duration: Duration(seconds: 4),
+        ));
+    } catch (error) {
+      debugPrint('Express session closed notice failed: $error');
+    }
+    // Errores de peticiones que ya iban en camino: se cierran sus diálogos y
+    // sus avisos quedan en cola detrás del nuestro, que se descartan.
+    _popupSweep?.cancel();
+    _popupSweep = Timer(const Duration(seconds: 1), () {
+      _navigatorKey?.currentState?.popUntil(
+        (route) => route.isFirst || route is! PopupRoute,
+      );
+    });
+    _noticeSweep?.cancel();
+    _noticeSweep = Timer(const Duration(milliseconds: 3800), () {
+      _messengerKey?.currentState?.clearSnackBars();
+    });
+  }
+}

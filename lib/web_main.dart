@@ -4,6 +4,7 @@ import 'sales_advisor.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'design/express_tokens.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -17,6 +18,7 @@ import 'account_memory_reset.dart';
 import 'core/account_device_cache.dart';
 import 'core/runtime_access.dart';
 import 'core/runtime_channel.dart';
+import 'core/session_closed_guard.dart';
 import 'core/supabase_client.dart';
 import 'express_motion.dart';
 import 'push_notifications.dart';
@@ -116,6 +118,7 @@ Future<void> main() async {
     await Supabase.initialize(
       url: supabaseUrl,
       publishableKey: supabasePublishableKey,
+      httpClient: SessionClosedHttpClient(http.Client()),
       authOptions: initialStoreSlug != null
           ? localStoreAuthOptions
           : const FlutterAuthClientOptions(),
@@ -185,6 +188,8 @@ class _ExpressWebAppState extends State<ExpressWebApp> {
   StreamSubscription<AuthState>? _authSubscription;
   late bool _passwordRecoveryMode;
   late bool _driverRegistrationMode;
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
   static bool _uriIndicatesPasswordRecovery() {
     final uri = Uri.base;
@@ -209,6 +214,18 @@ class _ExpressWebAppState extends State<ExpressWebApp> {
     }
 
     if (widget.startupError == null) {
+      SessionClosedGuard.instance.attach(
+        navigatorKey: _navigatorKey,
+        messengerKey: _messengerKey,
+        // Lo mismo que [_signOut] y [_exitExperience].
+        beforeSignOut: [
+          if (widget.initialStoreSlug == null) stopPushBeforeSignOut,
+          SalesPortalIntent.clear,
+        ],
+        afterSignOut: [
+          () async => ExpressRuntimeChannel.resetForSignedOutUser(),
+        ],
+      );
       _authSubscription = supabase.auth.onAuthStateChange.listen((state) {
         if (!mounted) return;
         if (state.event == AuthChangeEvent.passwordRecovery) {
@@ -232,6 +249,7 @@ class _ExpressWebAppState extends State<ExpressWebApp> {
 
   @override
   void dispose() {
+    SessionClosedGuard.instance.detach();
     _authSubscription?.cancel();
     super.dispose();
   }
@@ -260,6 +278,8 @@ class _ExpressWebAppState extends State<ExpressWebApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigatorKey,
+      scaffoldMessengerKey: _messengerKey,
       debugShowCheckedModeBanner: false,
       title: 'Express · Viajes',
       theme: ExpressTheme.light().copyWith(

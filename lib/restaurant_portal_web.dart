@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/runtime_channel.dart';
+import 'core/session_closed_guard.dart';
 import 'core/runtime_access.dart';
 import 'design/express_tokens.dart';
 import 'push_notifications.dart';
@@ -29,6 +31,7 @@ Future<void> main() async {
   await Supabase.initialize(
     url: supabaseUrl,
     publishableKey: supabasePublishableKey,
+    httpClient: SessionClosedHttpClient(http.Client()),
     // Sesión y code verifier PKCE propios: la web principal (mismo origen) no los comparte.
     authOptions: FlutterAuthClientOptions(
       // Implícito: el enlace de «¿Olvidaste tu contraseña?» funciona aunque el correo se abra
@@ -80,10 +83,20 @@ class ExpressRestaurantPortal extends StatefulWidget {
 class _RestaurantPortalState extends State<ExpressRestaurantPortal> {
   StreamSubscription<AuthState>? _sub;
   final _navKey = GlobalKey<NavigatorState>();
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   bool _loggedIn = supabase.auth.currentSession != null;
   @override
   void initState() {
     super.initState();
+    SessionClosedGuard.instance.attach(
+      navigatorKey: _navKey,
+      messengerKey: _messengerKey,
+      // Lo mismo que el cierre del panel del comercio.
+      beforeSignOut: const [stopPushBeforeSignOut],
+      afterSignOut: [
+        () async => ExpressRuntimeChannel.resetForSignedOutUser(),
+      ],
+    );
     _sub = supabase.auth.onAuthStateChange.listen((event) {
       if (mounted)
         setState(() => _loggedIn = supabase.auth.currentSession != null);
@@ -101,6 +114,7 @@ class _RestaurantPortalState extends State<ExpressRestaurantPortal> {
 
   @override
   void dispose() {
+    SessionClosedGuard.instance.detach();
     _sub?.cancel();
     super.dispose();
   }
@@ -108,6 +122,7 @@ class _RestaurantPortalState extends State<ExpressRestaurantPortal> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     navigatorKey: _navKey,
+    scaffoldMessengerKey: _messengerKey,
     debugShowCheckedModeBanner: false,
     title: 'Express Aliados',
     // Misma paleta que la app (azul de marca sobre blanco); sin modo oscuro.
