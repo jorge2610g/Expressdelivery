@@ -6,6 +6,9 @@
 String expressVoiceCallMessage(Object error) {
   final raw = error.toString();
   final normalized = raw.toLowerCase();
+  if (normalized.contains('voice_microphone_denied')) {
+    return 'Para hablar en una llamada, permite el acceso al micrófono en el navegador e inténtalo otra vez.';
+  }
   if (normalized.contains('call_cooldown') ||
       (normalized.contains('429') &&
        normalized.contains('volver a llamar'))) {

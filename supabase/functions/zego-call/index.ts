@@ -21,6 +21,12 @@ const tokenTtlSeconds = 6 * 60 * 60;
 const callInviteTimeoutSeconds = 30;
 const maxCallSeconds = 5 * 60;
 
+// Stream (getstream.io Video): solo web y solo con el interruptor stream_calls_enabled.
+const streamApiBase = 'https://video.stream-io-api.com/api/v2';
+const streamTimeoutMs = 8000;
+// Quien recibe debe haberse conectado a Stream hace poco para que le suene.
+const streamPeerFreshMs = 6 * 60 * 60 * 1000;
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -173,6 +179,125 @@ async function generateToken04(
   packed.set(encrypted, encryptedLengthOffset + 2);
 
   return '04' + bytesToBase64(packed);
+}
+
+function streamApiKey() {
+  return (Deno.env.get('STREAM_API_KEY') ?? '').trim();
+}
+
+function streamConfigured() {
+  return streamApiKey() !== '' &&
+    (Deno.env.get('STREAM_API_SECRET') ?? '').trim() !== '';
+}
+
+function base64Url(bytes: Uint8Array) {
+  return bytesToBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function streamJwt(payload: Record<string, unknown>) {
+  const encoder = new TextEncoder();
+  const part = (value: unknown) => base64Url(encoder.encode(JSON.stringify(value)));
+  const data = `${part({alg: 'HS256', typ: 'JWT'})}.${part(payload)}`;
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode((Deno.env.get('STREAM_API_SECRET') ?? '').trim()),
+    {name: 'HMAC', hash: 'SHA-256'},
+    false,
+    ['sign'],
+  );
+  const signature = new Uint8Array(
+    await crypto.subtle.sign('HMAC', key, encoder.encode(data)),
+  );
+  return `${data}.${base64Url(signature)}`;
+}
+
+async function streamUserToken(userId: string) {
+  const now = Math.floor(Date.now() / 1000);
+  return await streamJwt({
+    user_id: zegoUserId(userId),
+    iat: now - 60,
+    exp: now + tokenTtlSeconds,
+  });
+}
+
+async function streamPost(path: string, body: unknown) {
+  const serverToken = await streamJwt({
+    server: true,
+    iat: Math.floor(Date.now() / 1000) - 60,
+  });
+  const response = await fetch(
+    `${streamApiBase}${path}?api_key=${encodeURIComponent(streamApiKey())}`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: serverToken,
+        'stream-auth-type': 'jwt',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(streamTimeoutMs),
+    },
+  );
+  if (response.ok) {
+    await response.body?.cancel();
+  } else {
+    // Solo código y motivo en el registro; nunca la URL, que lleva la clave.
+    const detail = await response.json().catch(() => ({}));
+    console.warn('stream', path.split('/')[1], response.status, detail?.code,
+      String(detail?.message ?? '').slice(0, 300));
+    const e = new Error(`Stream respondió ${response.status}`);
+    (e as any).status = 502;
+    (e as any).code = 'stream_unavailable';
+    throw e;
+  }
+}
+
+// A Stream solo se le manda el id opaco y el primer nombre: nunca teléfono ni correo.
+async function upsertStreamUsers(users: Array<{id: string; name: string}>) {
+  await streamPost('/users', {
+    users: Object.fromEntries(users.map((u) => [u.id, {id: u.id, name: u.name}])),
+  });
+}
+
+async function resolveUseStream(
+  admin: ReturnType<typeof adminClient>,
+  body: any,
+  userId: string,
+) {
+  try {
+    if (!Array.isArray(body?.supports) || !body.supports.includes('stream')) return false;
+    if (body?.platform !== 'web' || !streamConfigured()) return false;
+    const {data, error} = await admin.rpc('feature_switch_enabled_v1', {
+      p_key: 'stream_calls_enabled',
+      p_user: userId,
+    });
+    return !error && data === true;
+  } catch (_) {
+    return false;
+  }
+}
+
+// Anotar la sesión nunca rompe la llamada. Para ZEGO solo se actualiza la fila
+// existente (no se escribe una fila por cada persona que no usa Stream).
+async function noteVoiceSession(
+  admin: ReturnType<typeof adminClient>,
+  userId: string,
+  provider: 'zegocloud' | 'stream',
+  platform: unknown,
+) {
+  try {
+    const row = {
+      provider,
+      platform: platform === 'web' ? 'web' : null,
+      last_seen_at: new Date().toISOString(),
+    };
+    const {error} = provider === 'stream'
+      ? await admin.from('voice_call_sessions').upsert({user_id: userId, ...row})
+      : await admin.from('voice_call_sessions').update(row).eq('user_id', userId);
+    if (error) console.warn('voice_call_sessions', error.code);
+  } catch (_) {
+    console.warn('voice_call_sessions no disponible');
+  }
 }
 
 async function userSummary(
@@ -371,17 +496,41 @@ Deno.serve(async (req: Request) => {
 
     const me = await userSummary(admin, user.id);
 
+    const useStream = (action === 'bootstrap' || action === 'prepare') &&
+      await resolveUseStream(admin, body, user.id);
+
     if (action === 'bootstrap') {
+      if (useStream) {
+        const userName = safeDisplayName(me.full_name);
+        await upsertStreamUsers([{id: zegoUserId(user.id), name: userName}]);
+        const token = await streamUserToken(user.id);
+        await noteVoiceSession(admin, user.id, 'stream', body?.platform);
+        return json({
+          ok: true,
+          provider: 'stream',
+          configured: true,
+          apiKey: streamApiKey(),
+          token,
+          userID: zegoUserId(user.id),
+          userName,
+          inviteTimeoutSeconds: callInviteTimeoutSeconds,
+          maxCallSeconds,
+          tokenExpiresInSeconds: tokenTtlSeconds,
+        });
+      }
+      await noteVoiceSession(admin, user.id, 'zegocloud', body?.platform);
       const cfg = publicConfig();
       if (!cfg.configured) {
         return json({
           ok: true,
+          provider: 'zegocloud',
           ...cfg,
         });
       }
       const token = await issueToken(user.id);
       return json({
         ok: true,
+        provider: 'zegocloud',
         ...cfg,
         userID: zegoUserId(user.id),
         userName: safeDisplayName(me.full_name),
@@ -435,7 +584,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === 'prepare') {
-      if (!configured()) {
+      if (!useStream && !configured()) {
         return json({
           ok: false,
           code: 'zego_not_configured',
@@ -475,9 +624,39 @@ Deno.serve(async (req: Request) => {
         userSummary(admin, user.id),
       ]);
 
-      // Validate ZEGO token generation BEFORE logging a new call. Token
+      if (useStream) {
+        // Si la otra persona no está conectada por Stream no le sonaría: no se crea nada.
+        const {data: session, error: sessionError} = await admin
+          .from('voice_call_sessions')
+          .select('provider,last_seen_at')
+          .eq('user_id', peerId)
+          .maybeSingle();
+        if (sessionError) throw sessionError;
+        if (session?.provider !== 'stream' ||
+          Date.now() - Date.parse(session.last_seen_at) > streamPeerFreshMs) {
+          return json({
+            ok: false,
+            code: 'peer_calls_unavailable',
+            message: 'La otra persona no puede recibir la llamada por internet ahora.',
+          }, 409);
+        }
+      }
+      const callerLabel = String(freshMe.full_name ?? '').trim()
+        ? safeDisplayName(freshMe.full_name)
+        : (callerIsPassenger
+          ? (isDelivery ? 'Cliente' : 'Pasajero')
+          : (isDelivery ? 'Repartidor' : 'Conductor'));
+      const peerUserName = String(peer.full_name ?? '').trim()
+        ? safeDisplayName(peer.full_name)
+        : (callerIsPassenger
+          ? (isDelivery ? 'Repartidor Express' : 'Conductor Express')
+          : (isDelivery ? 'Cliente Express' : 'Pasajero Express'));
+
+      // Validate token generation BEFORE logging a new call. Token
       // failures must not create a phantom call or block a user's retry.
-      const token = await issueToken(user.id);
+      const token = useStream
+        ? await streamUserToken(user.id)
+        : await issueToken(user.id);
       const zCallId = callId();
       const {data: callRow, error: callError} = await admin
         .from('private_voice_calls')
@@ -489,7 +668,7 @@ Deno.serve(async (req: Request) => {
           caller_id: user.id,
           callee_id: peerId,
           caller_role: callerRole,
-          provider: 'zegocloud',
+          provider: useStream ? 'stream' : 'zegocloud',
           status: 'initiated',
           metadata: {
             privacy: 'phone_numbers_hidden',
@@ -501,24 +680,89 @@ Deno.serve(async (req: Request) => {
         .single();
       if (callError) throw callError;
 
+      if (useStream) {
+        const callerId = zegoUserId(user.id);
+        const calleeId = zegoUserId(peerId);
+        try {
+          await upsertStreamUsers([
+            {id: callerId, name: safeDisplayName(freshMe.full_name)},
+            {id: calleeId, name: safeDisplayName(peer.full_name)},
+          ]);
+          // El timbre lo envía el servidor al crear la llamada.
+          await streamPost(`/video/call/default/${zCallId}`, {
+            ring: true,
+            video: false,
+            data: {
+              created_by_id: callerId,
+              video: false,
+              members: [{user_id: callerId}, {user_id: calleeId}],
+              custom: {app: 'express', callerName: callerLabel},
+              settings_override: {
+                audio: {
+                  default_device: 'earpiece',
+                  mic_default_on: true,
+                  speaker_default_on: false,
+                },
+                // Stream exige la resolución aunque el video esté apagado.
+                video: {
+                  enabled: false,
+                  camera_default_on: false,
+                  target_resolution: {width: 240, height: 240},
+                },
+                limits: {max_duration_seconds: maxCallSeconds},
+                ring: {
+                  auto_cancel_timeout_ms: callInviteTimeoutSeconds * 1000,
+                  incoming_call_timeout_ms: callInviteTimeoutSeconds * 1000,
+                  missed_call_timeout_ms: callInviteTimeoutSeconds * 1000,
+                },
+              },
+            },
+          });
+        } catch (_) {
+          const failedAt = new Date().toISOString();
+          await admin.from('private_voice_calls')
+            .update({status: 'failed', ended_at: failedAt, updated_at: failedAt})
+            .eq('id', callRow.id);
+          const e = new Error('Stream no disponible');
+          (e as any).status = 502;
+          (e as any).code = 'stream_unavailable';
+          throw e;
+        }
+        return json({
+          ok: true,
+          provider: 'stream',
+          configured: true,
+          apiKey: streamApiKey(),
+          token,
+          callType: 'default',
+          callID: zCallId,
+          callLogID: callRow.id,
+          userID: callerId,
+          userName: safeDisplayName(freshMe.full_name),
+          callerLabel,
+          peerUserID: calleeId,
+          peerUserName,
+          inviteTimeoutSeconds: callInviteTimeoutSeconds,
+          maxCallSeconds,
+          tokenExpiresInSeconds: tokenTtlSeconds,
+          privacy: {
+            phoneNumbersShared: false,
+            audioRecorded: false,
+          },
+        });
+      }
+
       return json({
         ok: true,
+        provider: 'zegocloud',
         ...publicConfig(),
         callLogID: callRow.id,
         callID: zCallId,
         userID: zegoUserId(user.id),
         userName: safeDisplayName(freshMe.full_name),
-        callerLabel: String(freshMe.full_name ?? '').trim()
-          ? safeDisplayName(freshMe.full_name)
-          : (callerIsPassenger
-            ? (isDelivery ? 'Cliente' : 'Pasajero')
-            : (isDelivery ? 'Repartidor' : 'Conductor')),
+        callerLabel,
         peerUserID: zegoUserId(peerId),
-        peerUserName: String(peer.full_name ?? '').trim()
-          ? safeDisplayName(peer.full_name)
-          : (callerIsPassenger
-            ? (isDelivery ? 'Repartidor Express' : 'Conductor Express')
-            : (isDelivery ? 'Cliente Express' : 'Pasajero Express')),
+        peerUserName,
         token,
         tokenExpiresInSeconds: tokenTtlSeconds,
         privacy: {

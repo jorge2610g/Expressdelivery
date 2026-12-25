@@ -8,6 +8,10 @@ on:
       - 'lib/private_voice_call.dart'
       - 'lib/voice_call_browser*.dart'
       - 'web/express_voice_call.js'
+      - 'web/express_stream_call.js'
+      - 'test/web_stream_call.test.cjs'
+      - 'test/stream_calls_contract_test.dart'
+      - 'supabase/migrations/20261229080000_llamadas_stream.sql'
       - 'web/index.html'
       - 'lib/mobile_main.dart'
       - 'lib/connected_experience.dart'
@@ -21,6 +25,10 @@ on:
       - 'lib/private_voice_call.dart'
       - 'lib/voice_call_browser*.dart'
       - 'web/express_voice_call.js'
+      - 'web/express_stream_call.js'
+      - 'test/web_stream_call.test.cjs'
+      - 'test/stream_calls_contract_test.dart'
+      - 'supabase/migrations/20261229080000_llamadas_stream.sql'
       - 'web/index.html'
       - 'test/voice_web_sdk_contract_test.dart'
       - 'lib/mobile_main.dart'
@@ -47,11 +55,13 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
       - name: Validate browser voice JavaScript syntax
-        run: node --check web/express_voice_call.js
+        run: |
+          node --check web/express_voice_call.js
+          node --check web/express_stream_call.js
       - name: Simulate browser telephone UI and keep ZEGO controls
-        run: node --test test/web_voice_phone_ui.test.cjs
+        run: node --test test/web_voice_phone_ui.test.cjs test/web_stream_call.test.cjs
       - name: Verify Chrome call SDK contract
-        run: flutter test test/voice_web_sdk_contract_test.dart
+        run: flutter test test/voice_web_sdk_contract_test.dart test/stream_calls_contract_test.dart
       - name: Analyze private call integration
         run: |
           flutter analyze --no-fatal-warnings --no-fatal-infos             lib/private_voice_call.dart             lib/mobile_main.dart             lib/connected_experience.dart

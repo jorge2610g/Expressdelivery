@@ -69,6 +69,12 @@ class ExpressPrivateVoiceCall {
   int _tripCallAttempt = 0;
   String? _activeCallLogID;
   String? _webCallLogID;
+  // Proveedor de la sesión web en curso: 'stream' o 'zegocloud'. Android: siempre ZEGO.
+  String? _webProvider;
+  DateTime? _streamSeenAt;
+  // El bootstrap de Stream anota que esta persona puede recibir; el servidor lo
+  // exige reciente (6 h), así que se renueva si hay un servicio en curso.
+  static const Duration _streamSeenRefresh = Duration(hours: 1);
 
   static const Duration _tripCallStepTimeout = Duration(seconds: 20);
   static const Duration _connectingCallUiTimeout = Duration(seconds: 20);
@@ -171,9 +177,14 @@ class ExpressPrivateVoiceCall {
   Future<void> ensureConnectedForService() async {
     final session = supabase.auth.currentSession;
     if (session == null || _memory.automaticRetryBlocked) return;
+    final streamSeen = _streamSeenAt;
+    final streamStale = _webProvider == 'stream' &&
+        (streamSeen == null ||
+            DateTime.now().difference(streamSeen) > _streamSeenRefresh);
     if (_initialized &&
         _initializedSupabaseUserId == session.user.id &&
-        (kIsWeb || _nativeSignalingConnected)) {
+        (kIsWeb || _nativeSignalingConnected) &&
+        !streamStale) {
       return;
     }
     await syncForSession();
@@ -566,7 +577,14 @@ class ExpressPrivateVoiceCall {
   /// Pide el token y conecta. Un token rechazado (6000105) se renueva una vez.
   Future<void> _connect(String supabaseUserId, {bool retried = false}) async {
     _signalingError = null;
-    final result = await _invoke(const {'action': 'bootstrap'});
+    final result =
+        await _invoke({'action': 'bootstrap', ..._webCallSupport});
+    if (kIsWeb &&
+        result['configured'] == true &&
+        result['provider'] == 'stream') {
+      await _connectWebStream(result, supabaseUserId);
+      return;
+    }
     final configured = result['configured'] == true;
     final appID = int.tryParse(result['appID']?.toString() ?? '');
     final token = result['token']?.toString() ?? '';
@@ -584,10 +602,11 @@ class ExpressPrivateVoiceCall {
     if (kIsWeb) {
       // Separate Web SDK, with the same signed Token04 identity from the
       // zego-call server. Never call the native Flutter ZEGO engine.
+      _leaveWebStream();
       browser_voice.setExpressBrowserVoiceEventHandler(_onWebCallEvent);
-    browser_voice.setExpressBrowserVoiceNameResolver(_resolveWebPeerName);
-    browser_voice.setExpressBrowserVoiceEndedChecker(_webCallEnded);
-    final ready = await browser_voice.initializeExpressBrowserVoice(
+      browser_voice.setExpressBrowserVoiceNameResolver(_resolveWebPeerName);
+      browser_voice.setExpressBrowserVoiceEndedChecker(_webCallEnded);
+      final ready = await browser_voice.initializeExpressBrowserVoice(
         appID: appID,
         token: token,
         userID: userID,
@@ -598,6 +617,7 @@ class ExpressPrivateVoiceCall {
       _initializedSupabaseUserId = supabaseUserId;
       _appID = appID;
       _zegoUserID = userID;
+      _webProvider = 'zegocloud';
       _scheduleTokenRefresh(result);
       _memory.connected();
       return;
@@ -680,6 +700,57 @@ class ExpressPrivateVoiceCall {
     _scheduleTokenRefresh(result);
   }
 
+  /// Lo que esta plataforma sabe usar además de ZEGO. Android no manda nada.
+  Map<String, dynamic> get _webCallSupport => kIsWeb
+      ? const {
+          'supports': ['stream'],
+          'platform': 'web',
+        }
+      : const {};
+
+  /// Conecta (o renueva el token de) la sesión de Stream del navegador.
+  Future<void> _connectWebStream(
+    Map<String, dynamic> result,
+    String supabaseUserId,
+  ) async {
+    final apiKey = result['apiKey']?.toString() ?? '';
+    final token = result['token']?.toString() ?? '';
+    final userID = result['userID']?.toString() ?? '';
+    if (apiKey.isEmpty || token.isEmpty || userID.isEmpty) {
+      throw StateError('La sesión privada de llamada está incompleta.');
+    }
+    if (_webProvider == 'zegocloud') browser_voice.releaseExpressBrowserVoice();
+    browser_voice.setExpressBrowserVoiceEventHandler(_onWebCallEvent);
+    browser_voice.setExpressBrowserVoiceNameResolver(_resolveWebPeerName);
+    browser_voice.setExpressBrowserVoiceEndedChecker(_webCallEnded);
+    _webProvider = 'stream';
+    final ready = await browser_voice
+        .initializeExpressStreamVoice(
+          apiKey: apiKey,
+          token: token,
+          userID: userID,
+          userName: callerDisplayName(result['userName']?.toString()),
+        )
+        .timeout(_tripCallStepTimeout);
+    if (!ready) throw StateError('Web voice SDK not ready');
+    _initialized = true;
+    _initializedSupabaseUserId = supabaseUserId;
+    _appID = null;
+    _zegoUserID = userID;
+    _streamSeenAt = DateTime.now();
+    _scheduleTokenRefresh(result);
+    _memory.connected();
+  }
+
+  /// El servidor volvió a ZEGO (interruptor apagado): se suelta Stream.
+  void _leaveWebStream() {
+    if (_webProvider != 'stream') return;
+    browser_voice.releaseExpressStreamVoice();
+    _initialized = false;
+    _streamSeenAt = null;
+    _webProvider = null;
+  }
+
   void _scheduleTokenRefresh(Map<String, dynamic> result) {
     _tokenRefreshTimer?.cancel();
     final ttl = int.tryParse(result['tokenExpiresInSeconds']?.toString() ?? '') ??
@@ -697,6 +768,9 @@ class ExpressPrivateVoiceCall {
     _tokenRefreshTimer = null;
     if (kIsWeb) {
       browser_voice.releaseExpressBrowserVoice();
+      browser_voice.releaseExpressStreamVoice();
+      _webProvider = null;
+      _streamSeenAt = null;
       _initialized = false;
       _initializedSupabaseUserId = null;
       _appID = null;
@@ -1177,8 +1251,38 @@ class ExpressPrivateVoiceCall {
       final result = await _invoke({
         'action': 'prepare',
         if (isDelivery) 'deliveryId': tripID else 'tripId': tripID,
+        ..._webCallSupport,
       }).timeout(_tripCallStepTimeout);
       if (!_isTripCallAttemptActive(attempt)) return;
+
+      if (kIsWeb && result['provider'] == 'stream') {
+        final callID = result['callID']?.toString() ?? '';
+        final callLogID = result['callLogID']?.toString() ?? '';
+        _activeCallLogID = callLogID.isEmpty ? null : callLogID;
+        if (callID.isEmpty) {
+          throw StateError('La sesión privada de llamada está incompleta.');
+        }
+        await _connectWebStream(result, service.userId);
+        if (!_isTripCallAttemptActive(attempt)) return;
+        // La pantalla de llamada del navegador toma el relevo: el navegador
+        // puede estar pidiendo el micrófono y no debe vencer el aviso.
+        _hideConnectingCallOverlay();
+        _webCallLogID = _activeCallLogID;
+        final started = await browser_voice
+            .startExpressStreamVoice(
+              callType: result['callType']?.toString() ?? 'default',
+              callID: callID,
+              peerUserName:
+                  result['peerUserName']?.toString() ?? 'Usuario Express',
+            )
+            .timeout(const Duration(seconds: 60));
+        if (!started) throw StateError('Web voice invitation rejected');
+        _startingTripCall = false;
+        _activeCallLogID = null;
+        if (context.mounted) _message(context, 'Llamada privada enviada.');
+        return;
+      }
+      if (kIsWeb) _leaveWebStream();
 
       final appID = int.tryParse(result['appID']?.toString() ?? '');
       final token = result['token']?.toString() ?? '';
@@ -1220,6 +1324,7 @@ class ExpressPrivateVoiceCall {
         _initializedSupabaseUserId = service.userId;
         _appID = appID;
         _zegoUserID = userID;
+        _webProvider = 'zegocloud';
         _scheduleTokenRefresh(result);
       } else if (!_initialized ||
           _appID != appID ||
@@ -1388,6 +1493,11 @@ class ExpressPrivateVoiceCall {
       _activeCallLogID = null;
       _hideConnectingCallOverlay();
       _startingTripCall = false;
+      if (callLogID != null && _webCallLogID == callLogID) _webCallLogID = null;
+      // La librería no respondió a tiempo: no debe quedar timbrando.
+      if (kIsWeb && _webProvider == 'stream' && error is TimeoutException) {
+        await uninitialize();
+      }
 
       if (callLogID != null && callLogID.isNotEmpty) {
         unawaited(
@@ -1403,7 +1513,7 @@ class ExpressPrivateVoiceCall {
           classifyVoiceFailure(error) == VoiceFailureKind.monthlyLimit;
       if (limit) {
         _noteMonthlyLimit(error);
-      } else {
+      } else if (!error.toString().contains('peer_calls_unavailable')) {
         unawaited(
           AppErrorReporter.capture(
             error,
@@ -1418,6 +1528,13 @@ class ExpressPrivateVoiceCall {
         );
       }
       if (!context.mounted) return;
+      // La otra persona no puede recibir por Stream: llamada normal.
+      final peerUnavailable =
+          error.toString().contains('peer_calls_unavailable');
+      if (peerUnavailable) {
+        await phonePlanB();
+        return;
+      }
       if (allowPhoneFallback &&
           (limit ||
               error is TimeoutException ||
