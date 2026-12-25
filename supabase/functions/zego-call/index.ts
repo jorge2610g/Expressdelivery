@@ -74,7 +74,14 @@ async function requireUser(req: Request) {
   const authorization = req.headers.get('authorization') ?? '';
   const token = authorization.replace(/^Bearer\s+/i, '');
   const {data, error} = await client.auth.getUser(token);
-  if (error || !data.user) throw new Error('Sesión inválida');
+  if (error || !data.user) {
+    // Un fallo del servicio de acceso no es una sesión cerrada: la app no debe salir.
+    if (error && (!error.status || error.status >= 500 || error.status === 429)) throw error;
+    throw Object.assign(new Error('Tu sesión se cerró. Vuelve a entrar para llamar.'), {
+      status: 401,
+      code: 'session_closed',
+    });
+  }
   return data.user;
 }
 
