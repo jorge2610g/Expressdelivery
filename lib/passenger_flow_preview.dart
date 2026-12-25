@@ -39,11 +39,11 @@ class PassengerFlowPreview {
     ],
     String priceChoice = 'offer',
     bool offerOnly = false,
-    bool parcelPrices = false,
+    // Cómo cotiza el envío: 'fixed', 'both' u 'offer' (ciudad sin cambiar).
+    String parcelMode = 'fixed',
     String couponCode = '',
     double couponDiscount = 0,
     String payment = 'cash',
-    ValueChanged<String>? onPrice,
     ValueChanged<num>? onFare,
     VoidCallback? onCreate,
     VoidCallback? onDetails,
@@ -82,13 +82,15 @@ class PassengerFlowPreview {
           fareReady: true,
           serviceFares: const {'motorcycle': 2500, 'economy': 3400},
           couponsAllowed: !offerOnly,
-          priceChoice: (serviceType == 'delivery' && !parcelPrices) || offerOnly
+          fixedPrice: serviceType == 'delivery' && parcelMode != 'offer',
+          priceChoice: offerOnly ||
+                  (serviceType == 'delivery' && parcelMode != 'both')
               ? null
               : RidePriceChoice(
-                  selected: priceChoice,
+                  selected:
+                      serviceType == 'delivery' ? 'fixed' : priceChoice,
                   fixedAmount: 2500,
                   offerAmount: 2500,
-                  onSelect: onPrice ?? (_) {},
                 ),
           demandQuote: const {
             'dynamic_pricing_enabled': true,
@@ -113,11 +115,6 @@ class PassengerFlowPreview {
           onCreate: onCreate ?? () {},
         ),
       );
-
-  /// Envío con las dos tarifas a la vista.
-  static Widget parcelChoice({required ValueChanged<String> onPrice}) =>
-      routeCard(
-          serviceType: 'delivery', parcelPrices: true, onPrice: onPrice);
 
   static Widget parcelDetails({bool complete = true, VoidCallback? onCreate}) =>
       _ParcelDetailsSecondPanel(

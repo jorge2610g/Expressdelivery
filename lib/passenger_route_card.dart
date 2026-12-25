@@ -1293,83 +1293,82 @@ class _PriceRow extends StatelessWidget {
           child: Material(
             type: MaterialType.transparency,
             child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-                child: Row(
-                  children: [
-                    if (!tight) Container(
-                      width: 54,
-                      height: 44,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? PassengerPalette.accentSoft(context)
-                            : PassengerPalette.soft(context),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: _VehicleArt(service: service, active: true),
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+              child: Row(
+                children: [
+                  if (!tight) Container(
+                    width: 54,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? PassengerPalette.accentSoft(context)
+                          : PassengerPalette.soft(context),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    SizedBox(width: tight ? 4 : 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Row(
-                              children: [
-                                Text(
-                                  name,
-                                  style: TextStyle(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: PassengerPalette.text(context),
-                                  ),
+                    child: _VehicleArt(service: service, active: true),
+                  ),
+                  SizedBox(width: tight ? 4 : 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            children: [
+                              Text(
+                                name,
+                                style: TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: PassengerPalette.text(context),
                                 ),
-                                const SizedBox(width: 6),
-                                Icon(
-                                  parcel
-                                      ? Icons.inventory_2_outlined
-                                      : Icons.person_rounded,
-                                  size: 13,
+                              ),
+                              const SizedBox(width: 6),
+                              Icon(
+                                parcel
+                                    ? Icons.inventory_2_outlined
+                                    : Icons.person_rounded,
+                                size: 13,
+                                color: muted,
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                parcel
+                                    ? 'Paquete'
+                                    : '${_rideServiceSeats(service)}',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
                                   color: muted,
                                 ),
-                                const SizedBox(width: 2),
-                                Text(
-                                  parcel
-                                      ? 'Paquete'
-                                      : '${_rideServiceSeats(service)}',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: muted,
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                          Text(
-                            subtitle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12.5, color: muted),
-                          ),
-                        ],
-                      ),
+                        ),
+                        Text(
+                          subtitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12.5, color: muted),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 6),
-                    if (tight)
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                            maxWidth: MediaQuery.sizeOf(context).width * .42),
-                        child: FittedBox(
-                            fit: BoxFit.scaleDown, child: trailing),
-                      )
-                    else
-                      trailing,
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 6),
+                  if (tight)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(context).width * .42),
+                      child: FittedBox(
+                          fit: BoxFit.scaleDown, child: trailing),
+                    )
+                  else
+                    trailing,
+                ],
               ),
             ),
           ),

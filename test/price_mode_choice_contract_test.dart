@@ -7,14 +7,13 @@ void main() {
   final card = File('lib/passenger_route_card.dart').readAsStringSync();
   final service = File('lib/services/express_service.dart').readAsStringSync();
 
-  test('con ambos precios: envíos ven las dos filas y viajes solo una', () {
+  test('con ambos precios se cotizan los dos y se dibuja una sola fila', () {
     expect(home, contains("quote['price_mode']?.toString() == 'both'"));
     expect(home, contains("priceMode: 'fixed'"));
     expect(card, contains("ValueKey('route-card-offer')"));
     expect(card, contains("ValueKey('route-card-fixed')"));
     expect(card, contains("'Tú eliges tu precio'"));
     expect(card, contains("'Precio fijo'"));
-    expect(card, contains('else if (parcel && both) ...['));
     expect(card, contains('offerSelected ? offerRow : fixedRow,'));
   });
 
@@ -25,9 +24,10 @@ void main() {
         contains('void setState(VoidCallback fn) => super.setState(() {\n'
             '        fn();\n'
             '        _applyRidePriceMode();'));
-    // La elección a mano queda solo para envíos.
+    // No queda elección a mano; los envíos van siempre a precio fijo.
+    expect(home, isNot(contains('_choosePriceMode')));
     expect(home,
-        contains("if (serviceType != 'delivery' || mode == priceChoice) return;"));
+        contains("final mode = serviceType == 'delivery'\n        ? 'fixed'"));
   });
 
   test('la fila elegida se resalta con borde y se anuncia como elegida', () {
