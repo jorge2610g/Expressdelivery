@@ -39,6 +39,7 @@ class PassengerFlowPreview {
     ],
     String priceChoice = 'offer',
     bool offerOnly = false,
+    bool parcelPrices = false,
     String couponCode = '',
     double couponDiscount = 0,
     String payment = 'cash',
@@ -46,6 +47,7 @@ class PassengerFlowPreview {
     ValueChanged<num>? onFare,
     VoidCallback? onCreate,
     VoidCallback? onDetails,
+    VoidCallback? onCoupon,
     ExpressService? service,
     bool useWallet = false,
     ValueChanged<bool>? onUseWallet,
@@ -80,7 +82,7 @@ class PassengerFlowPreview {
           fareReady: true,
           serviceFares: const {'motorcycle': 2500, 'economy': 3400},
           couponsAllowed: !offerOnly,
-          priceChoice: serviceType == 'delivery' || offerOnly
+          priceChoice: (serviceType == 'delivery' && !parcelPrices) || offerOnly
               ? null
               : RidePriceChoice(
                   selected: priceChoice,
@@ -107,10 +109,15 @@ class PassengerFlowPreview {
           onPayment: () {},
           benefitCouponCode: couponCode,
           benefitCouponDiscount: couponDiscount,
-          onCoupon: () {},
+          onCoupon: onCoupon ?? () {},
           onCreate: onCreate ?? () {},
         ),
       );
+
+  /// Envío con las dos tarifas a la vista.
+  static Widget parcelChoice({required ValueChanged<String> onPrice}) =>
+      routeCard(
+          serviceType: 'delivery', parcelPrices: true, onPrice: onPrice);
 
   static Widget parcelDetails({bool complete = true, VoidCallback? onCreate}) =>
       _ParcelDetailsSecondPanel(
