@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:expressdelivery/passenger_home_view.dart';
+import 'package:expressdelivery/ride_price_mode.dart';
 import 'package:expressdelivery/services/express_service.dart';
 import 'package:expressdelivery/video_style_home.dart';
 import 'package:flutter/material.dart';
@@ -78,13 +79,89 @@ void main() {
     await close(t);
   });
 
-  testWidgets('cupones: solo con precio fijo', (t) async {
+  testWidgets('viaje sin cupón: solo «Tú eliges tu precio»', (t) async {
+    await show(t, PassengerFlowPreview.routeCard());
+    expect(find.byKey(const ValueKey('route-card-offer')), findsOneWidget);
+    expect(find.byKey(const ValueKey('route-card-fixed')), findsNothing);
+    expect(find.text('Precio fijo'), findsNothing);
+    expect(find.text('Disfruta los cupones disponibles'), findsOneWidget);
+    expect(find.text('Confirmar · ofreces \$ 2.500'), findsOneWidget);
     await show(t, PassengerFlowPreview.routeCard(offerOnly: true));
     expect(find.byKey(const ValueKey('route-card-coupon')), findsNothing);
-    await show(t, PassengerFlowPreview.routeCard());
-    expect(find.text('Cupones solo con precio fijo'), findsOneWidget);
-    await show(t, PassengerFlowPreview.routeCard(priceChoice: 'fixed'));
+    await close(t);
+  });
+
+  testWidgets('viaje con cupón: solo precio fijo con el descuento', (t) async {
+    await show(
+        t,
+        PassengerFlowPreview.routeCard(
+            priceChoice: 'fixed',
+            couponCode: 'BIENVENIDA',
+            couponDiscount: 1000));
+    expect(find.byKey(const ValueKey('route-card-fixed')), findsOneWidget);
+    expect(find.byKey(const ValueKey('route-card-offer')), findsNothing);
+    expect(find.text('Tú eliges tu precio'), findsNothing);
+    expect(find.byKey(const ValueKey('route-card-plus')), findsNothing);
+    expect(find.text('Cupón BIENVENIDA · −\$ 1.000'), findsOneWidget);
+    expect(find.text('Cambiar'), findsOneWidget);
+    expect(find.text('−\$ 1.000'), findsOneWidget);
+    expect(find.text('Confirmar · pagas \$ 1.500'), findsOneWidget);
+    await close(t);
+  });
+
+  testWidgets('quitar el cupón vuelve a la oferta', (t) async {
+    // La tarjeta redibujada con la regla real al quitar el cupón (en la app se
+    // quita desde la hoja que abre esta barra).
+    var coupon = true;
+    await show(
+      t,
+      StatefulBuilder(
+        builder: (context, setState) => PassengerFlowPreview.routeCard(
+          priceChoice: ridePriceMode(
+              coupon: coupon,
+              wallet: false,
+              scheduledFixed: false,
+              motoPlus: false),
+          couponCode: coupon ? 'BIENVENIDA' : '',
+          couponDiscount: coupon ? 1000 : 0,
+          onCoupon: () => setState(() => coupon = false),
+        ),
+      ),
+    );
+    expect(find.byKey(const ValueKey('route-card-fixed')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('route-card-coupon')));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('route-card-fixed')), findsNothing);
+    expect(find.byKey(const ValueKey('route-card-offer')), findsOneWidget);
+    expect(find.byKey(const ValueKey('route-card-plus')), findsOneWidget);
     expect(find.text('Disfruta los cupones disponibles'), findsOneWidget);
+    await close(t);
+  });
+
+  testWidgets('envío: una sola fila a precio fijo, sin cupones ni − / +',
+      (t) async {
+    for (final mode in ['fixed', 'both']) {
+      await show(
+          t,
+          PassengerFlowPreview.routeCard(
+              serviceType: 'delivery',
+              parcelMode: mode,
+              couponCode: 'BIENVENIDA',
+              couponDiscount: 1000));
+      expect(find.byKey(const ValueKey('route-card-fixed')), findsOneWidget);
+      expect(find.byKey(const ValueKey('route-card-offer')), findsNothing);
+      expect(find.byKey(const ValueKey('route-card-plus')), findsNothing);
+      expect(find.byKey(const ValueKey('route-card-coupon')), findsNothing);
+      expect(find.text('\$ 2.500'), findsOneWidget);
+      expect(find.text('Ingresar detalles'), findsOneWidget);
+    }
+    // Ciudad todavía en «ofertado»: se muestra lo que admite el servidor.
+    await show(
+        t,
+        PassengerFlowPreview.routeCard(
+            serviceType: 'delivery', parcelMode: 'offer'));
+    expect(find.byKey(const ValueKey('route-card-offer')), findsOneWidget);
+    expect(find.byKey(const ValueKey('route-card-fixed')), findsNothing);
     await close(t);
   });
 
@@ -106,7 +183,6 @@ void main() {
   testWidgets('billetera: se ve como un cupón y solo con precio fijo',
       (t) async {
     final changes = <bool>[];
-    final modes = <String>[];
     Widget card(String mode,
             {bool on = false,
             double coupon = 0,
@@ -121,19 +197,17 @@ void main() {
           service: _SaldoDePrueba(),
           useWallet: on,
           onUseWallet: changes.add,
-          onPrice: modes.add,
         );
     final toggle = find.byKey(const ValueKey('mixed-wallet-toggle'));
     bool isOn() => t.widget<SwitchListTile>(toggle).value;
 
-    // Con la oferta está apagada; tocarla pasa a precio fijo y la prende.
+    // Con la oferta está apagada; prenderla pasa el viaje a precio fijo.
     await show(t, card('offer', on: true));
     await t.pump();
     expect(isOn(), isFalse);
-    expect(find.text('Solo con precio fijo'), findsOneWidget);
+    expect(find.text('El viaje pasa a precio fijo'), findsOneWidget);
     expect(find.text('Confirmar · ofreces \$ 2.500'), findsOneWidget);
     await t.tap(toggle);
-    expect(modes, ['fixed']);
     expect(changes, [true]);
 
     await show(t, const SizedBox());
@@ -174,22 +248,18 @@ void main() {
     await close(t);
   });
 
-  testWidgets('tu ruta: las dos filas de precio, − / + y confirmar', (t) async {
-    final picked = <String>[];
+  testWidgets('tu ruta: la oferta con − / + y confirmar', (t) async {
     final fares = <num>[];
     var created = 0;
     await show(
       t,
       PassengerFlowPreview.routeCard(
-        onPrice: picked.add,
         onFare: fares.add,
         onCreate: () => created++,
       ),
     );
-    expect(find.text('Mototaxi'), findsNWidgets(2));
+    expect(find.text('Mototaxi'), findsOneWidget);
     expect(find.text('Tú eliges tu precio'), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey('route-card-fixed')));
-    expect(picked, ['fixed']);
     await t.tap(find.byKey(const ValueKey('route-card-plus')));
     expect(fares, [2600]);
     await t.tap(find.byKey(const ValueKey('route-card-confirm')));

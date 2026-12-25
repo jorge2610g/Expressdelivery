@@ -33,7 +33,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 | **Trinidad** | Viajes en moto y Envíos en moto. Restaurante y Súper, «Muy pronto» | Viajes en moto |
 | **Iquique** | Solo Restaurante. `delivery` sigue activo para el registro de repartidores | Restaurante y Súper en la portada |
 
-- **Envíos en Trinidad:** Bs 8 + 1 por km ofertado; Bs 10 + 1 por km a precio fijo.
+- **Envíos: solo precio fijo, sin cupones** (Trinidad Bs 10 + 1 por km; Iquique $ 1.000 + 200 por km, mínimo $ 1.200).
 - **Temporal:** los restaurantes inventados de Iquique Producción (Pollos El Norte, Sushi Cavancha, Sabores del Puerto, Pizzería Don Luis y Dulce Norte) se apagan con sus banners cuando el propietario lo pida. **Pizza Tattu** es real y cobra con su Mercado Pago.
 - **Liquidaciones:** en Chile el local transfiere a la cuenta de Express (cargada en Iquique Producción) y sube su comprobante. En Bolivia Express recibe los pagos por QR y le paga al local cada lunes, descontando la comisión del efectivo.
 

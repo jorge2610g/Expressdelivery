@@ -351,7 +351,7 @@ class _RouteCardState extends State<_RouteCard>
         !busy &&
         p.benefitCouponDiscount > 0 &&
         p.benefitCouponCode.isNotEmpty;
-    // El precio ofertado nunca lleva cupón: solo descuenta en «Precio fijo».
+    // El precio ofertado nunca lleva cupón: con cupón el viaje es de precio fijo.
     final offerOnly = choice == null && !p.fixedPrice && !busy;
     final offerSelected = both ? choice.selected == 'offer' : offerOnly;
     final modeUnknown = choice == null && !p.fixedPrice && busy;
@@ -387,14 +387,6 @@ class _RouteCardState extends State<_RouteCard>
         ? null
         : DateTime.now().add(Duration(minutes: p.routeDurationMinutes!));
 
-    void chooseMode(String mode) {
-      choice!.onSelect(mode);
-      // La oferta de moto es una sola: Moto Plus solo existe a precio fijo.
-      if (mode == 'offer' && p.category == 'motorcycle_comfort') {
-        p.onCategory('motorcycle');
-      }
-    }
-
     final offerRow = _PriceRow(
       key: const ValueKey('route-card-offer'),
       service: current,
@@ -402,10 +394,7 @@ class _RouteCardState extends State<_RouteCard>
       parcel: parcel,
       subtitle: 'Tú eliges tu precio',
       selected: offerSelected,
-      onTap: offerSelected || busy || !both ? null : () => chooseMode('offer'),
-      trailing: offerSelected
-          ? _stepper(context, p, busy)
-          : _plainPrice(context, choice?.offerAmount ?? p.fare, busy),
+      trailing: _stepper(context, p, busy),
     );
     final fixedRow = _PriceRow(
       key: const ValueKey('route-card-fixed'),
@@ -414,7 +403,6 @@ class _RouteCardState extends State<_RouteCard>
       parcel: parcel,
       subtitle: 'Precio fijo',
       selected: !offerSelected,
-      onTap: !offerSelected || busy || !both ? null : () => chooseMode('fixed'),
       trailing: _fixedPrice(
         context,
         p,
@@ -433,12 +421,9 @@ class _RouteCardState extends State<_RouteCard>
           padding: EdgeInsets.only(bottom: 6),
           child: _RideShimmer(height: 64, radius: 18),
         )
-      else ...[
-        if (both || offerOnly)
-          offerSelected ? offerRow : _whenOpen(offerRow),
-        if (both || !offerOnly)
-          offerSelected ? _whenOpen(fixedRow) : fixedRow,
-      ],
+      // Una sola fila: la que corresponde al viaje o envío.
+      else
+        offerSelected ? offerRow : fixedRow,
     ];
 
     return Column(
@@ -567,10 +552,8 @@ class _RouteCardState extends State<_RouteCard>
                       p,
                       amount: walletPart,
                       onOffer: offerSelected,
-                      onChanged: (value) {
-                        if (offerSelected) chooseMode('fixed');
-                        p.onUseWalletMixed!(offerSelected || value);
-                      },
+                      onChanged: (value) =>
+                          p.onUseWalletMixed!(offerSelected || value),
                     ),
                   const SizedBox(height: 2),
                   ConstrainedBox(
@@ -764,18 +747,7 @@ class _RouteCardState extends State<_RouteCard>
           borderRadius: BorderRadius.circular(14),
           onTap: on || service['enabled'] == false
               ? null
-              : parcel
-                      ? () => p.onParcelKind(key)
-                      : () {
-                          final choice = p.priceChoice;
-                          if (key == 'motorcycle_comfort' &&
-                              choice != null &&
-                              choice.selected == 'offer' &&
-                              !p.quoting) {
-                            choice.onSelect('fixed');
-                          }
-                          p.onCategory(key);
-                        },
+              : () => parcel ? p.onParcelKind(key) : p.onCategory(key),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 64, minHeight: 52),
             child: Padding(
@@ -852,17 +824,6 @@ class _RouteCardState extends State<_RouteCard>
       ],
     );
   }
-
-  Widget _plainPrice(BuildContext context, num amount, bool busy) => busy
-      ? const _RideShimmer(width: 64, height: 18)
-      : Text(
-          _rideMoney(amount, widget.panel.currencyCode),
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
-            color: PassengerPalette.text(context),
-          ),
-        );
 
   Widget _fixedPrice(
     BuildContext context,
@@ -954,7 +915,7 @@ class _RouteCardState extends State<_RouteCard>
     );
   }
 
-  /// «Usar mi billetera»: con la oferta elegida, tocarla pasa a precio fijo.
+  /// «Usar mi billetera»: con la oferta en pantalla, tocarla pasa a precio fijo.
   Widget _walletSwitch(
     BuildContext context,
     _RideServiceChooserPanel p, {
@@ -985,7 +946,7 @@ class _RouteCardState extends State<_RouteCard>
             ),
             subtitle: onOffer
                 ? Text(
-                    'Solo con precio fijo',
+                    'El viaje pasa a precio fijo',
                     style: TextStyle(
                         color: PassengerPalette.muted(context), fontSize: 12),
                   )
@@ -1010,14 +971,10 @@ class _RouteCardState extends State<_RouteCard>
     final green = applied && !onOffer;
     final color =
         green ? PassengerPalette.green : PassengerPalette.accent(context);
-    final text = !applied
-        ? (onOffer
-            ? 'Cupones solo con precio fijo'
-            : 'Disfruta los cupones disponibles')
-        : onOffer
-            ? 'Tu cupón se aplica al precio fijo'
-            : '${p.benefitCouponAuto ? 'Cupón de primer viaje' : 'Cupón ${p.benefitCouponCode}'} · '
-                '−${_rideMoney(p.benefitCouponDiscount, p.currencyCode)}';
+    final text = !green
+        ? 'Disfruta los cupones disponibles'
+        : '${p.benefitCouponAuto ? 'Cupón de primer viaje' : 'Cupón ${p.benefitCouponCode}'} · '
+            '−${_rideMoney(p.benefitCouponDiscount, p.currencyCode)}';
     return Material(
       color: green ? _greenSoft(context) : PassengerPalette.accentSoft(context),
       borderRadius: BorderRadius.circular(12),
@@ -1289,7 +1246,6 @@ class _PriceRow extends StatelessWidget {
   final bool parcel;
   final String subtitle;
   final bool selected;
-  final VoidCallback? onTap;
   final Widget trailing;
 
   const _PriceRow({
@@ -1299,7 +1255,6 @@ class _PriceRow extends StatelessWidget {
     required this.parcel,
     required this.subtitle,
     required this.selected,
-    required this.onTap,
     required this.trailing,
   });
 
@@ -1313,7 +1268,6 @@ class _PriceRow extends StatelessWidget {
       // El anillo de la fila elegida ocupa 3 px alrededor.
       padding: const EdgeInsets.fromLTRB(3, 3, 3, 7),
       child: Semantics(
-        button: onTap != null,
         selected: selected,
         child: Container(
           decoration: BoxDecoration(
@@ -1338,87 +1292,83 @@ class _PriceRow extends StatelessWidget {
           ),
           child: Material(
             type: MaterialType.transparency,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-                child: Row(
-                  children: [
-                    if (!tight) Container(
-                      width: 54,
-                      height: 44,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? PassengerPalette.accentSoft(context)
-                            : PassengerPalette.soft(context),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: _VehicleArt(service: service, active: true),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+              child: Row(
+                children: [
+                  if (!tight) Container(
+                    width: 54,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? PassengerPalette.accentSoft(context)
+                          : PassengerPalette.soft(context),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    SizedBox(width: tight ? 4 : 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Row(
-                              children: [
-                                Text(
-                                  name,
-                                  style: TextStyle(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: PassengerPalette.text(context),
-                                  ),
+                    child: _VehicleArt(service: service, active: true),
+                  ),
+                  SizedBox(width: tight ? 4 : 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            children: [
+                              Text(
+                                name,
+                                style: TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: PassengerPalette.text(context),
                                 ),
-                                const SizedBox(width: 6),
-                                Icon(
-                                  parcel
-                                      ? Icons.inventory_2_outlined
-                                      : Icons.person_rounded,
-                                  size: 13,
+                              ),
+                              const SizedBox(width: 6),
+                              Icon(
+                                parcel
+                                    ? Icons.inventory_2_outlined
+                                    : Icons.person_rounded,
+                                size: 13,
+                                color: muted,
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                parcel
+                                    ? 'Paquete'
+                                    : '${_rideServiceSeats(service)}',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
                                   color: muted,
                                 ),
-                                const SizedBox(width: 2),
-                                Text(
-                                  parcel
-                                      ? 'Paquete'
-                                      : '${_rideServiceSeats(service)}',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: muted,
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                          Text(
-                            subtitle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12.5, color: muted),
-                          ),
-                        ],
-                      ),
+                        ),
+                        Text(
+                          subtitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12.5, color: muted),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 6),
-                    if (tight)
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                            maxWidth: MediaQuery.sizeOf(context).width * .42),
-                        child: FittedBox(
-                            fit: BoxFit.scaleDown, child: trailing),
-                      )
-                    else
-                      trailing,
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 6),
+                  if (tight)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(context).width * .42),
+                      child: FittedBox(
+                          fit: BoxFit.scaleDown, child: trailing),
+                    )
+                  else
+                    trailing,
+                ],
               ),
             ),
           ),

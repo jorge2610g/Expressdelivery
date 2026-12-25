@@ -1,5 +1,6 @@
 import 'zone_services_live.dart';
 import 'coupon_payment_policy.dart';
+import 'ride_price_mode.dart';
 import 'tracked_market_order.dart';
 import 'driver_offer_wait_policy.dart';
 import 'driver_refresh.dart';
@@ -2152,7 +2153,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
             current: payment,
             allowed: allowedPayments,
             walletAllowed: serviceType == 'delivery' ||
-                (!_offerChosenByUser && benefitCoupon.text.trim().isEmpty),
+                (!_offerOnScreen && benefitCoupon.text.trim().isEmpty),
           );
           paymentInitializedFromProfile = true;
         } else if (allowedPayments.isNotEmpty &&
@@ -3637,7 +3638,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       fareQuote = const <String, dynamic>{};
       ++fareQuoteEpoch;
       quoting = false;
-      _offerChosenByUser = false;
       _pickupFromGps = point != null;
       pickup = point == null
           ? null
@@ -4617,39 +4617,41 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       ? _fixedAmount()
       : asDouble(fareQuote['minimum_allowed_fare']);
 
-  /// El pasajero tocó «Tú eliges tu precio»: el cupón automático no lo saca de ahí.
-  bool _offerChosenByUser = false;
+  /// La tarjeta está mostrando la oferta: la billetera preferida no vuelve sola.
+  bool get _offerOnScreen =>
+      routeConfirmed && fixedQuote.isNotEmpty && priceChoice == 'offer';
 
-  /// Con los dos precios a la vista el cupón vale solo para el precio fijo.
-  bool get _couponOnHold =>
-      _bothPrices && priceChoice == 'offer' && !_fixedChosen;
-
-  void _choosePriceMode(String mode) {
+  /// La fila no se elige. Los envíos van a precio fijo; en los viajes sale de
+  /// los motivos para precio fijo.
+  /// Corre en cada [setState], así ningún camino (quitar el cupón, apagar la
+  /// billetera, quitar la programación, cambiar de vehículo) deja un precio
+  /// fijo sin motivo.
+  void _applyRidePriceMode() {
+    if (!_bothPrices) return;
+    final mode = serviceType == 'delivery'
+        ? 'fixed'
+        : ridePriceMode(
+            coupon: benefitCoupon.text.trim().isNotEmpty ||
+                _couponValidations > 0 ||
+                _pendingCoupon != null,
+            wallet: payment == 'wallet' ||
+                (useWalletMixed &&
+                    (payment == 'cash' || payment == 'driver_qr')),
+            scheduledFixed: scheduledFor != null && scheduledFixedPrice,
+            motoPlus: category == 'motorcycle_comfort',
+          );
     if (mode == priceChoice) return;
-    setState(() {
-      _offerChosenByUser = mode == 'offer';
-      priceChoice = mode;
-      // La oferta nunca lleva billetera (orden del propietario, 2026-12-22).
-      if (mode == 'offer' && serviceType != 'delivery') {
-        useWalletMixed = false;
-        if (payment == 'wallet') {
-          payment = 'cash';
-          walletFixedPrice = false;
-        }
-      }
-      fareManuallyEdited = false;
-      final next = mode == 'fixed' ? _fixedAmount() : _offerAmount();
-      if (next != null && next > 0) fare = next;
-    });
-    if (mode == 'fixed' && serviceType != 'delivery') {
-      final code = benefitCoupon.text.trim();
-      if (code.isEmpty) {
-        unawaited(_tryAutoFirstTripCoupon());
-      } else if (benefitCouponFare != fare) {
-        unawaited(_validateBenefitCoupon(code, announce: false));
-      }
-    }
+    priceChoice = mode;
+    fareManuallyEdited = false;
+    final next = mode == 'fixed' ? _fixedAmount() : _offerAmount();
+    if (next != null && next > 0) fare = next;
   }
+
+  @override
+  void setState(VoidCallback fn) => super.setState(() {
+        fn();
+        _applyRidePriceMode();
+      });
 
   Future<void> _loadOtherServiceFares(
     int epoch,
@@ -4787,18 +4789,25 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           recommended == null || recommended <= 0) {
         return; // Show retry, never expose the default 5 as a valid quote.
       }
+      // Un envío va a precio fijo: sin su tarifa fija no se ofrece otra cosa.
+      if (serviceType == 'delivery' &&
+          origin != null &&
+          quote['price_mode']?.toString() == 'both' &&
+          altQuote.isEmpty) {
+        return;
+      }
 
       setState(() {
         fareQuote = Map<String, dynamic>.from(quote);
         fixedQuote = Map<String, dynamic>.from(altQuote);
         if (altQuote.isEmpty) priceChoice = 'offer';
-        // La billetera solo paga viajes de precio fijo.
-        if (payment == 'wallet' && serviceType != 'delivery') {
-          if (_bothPrices) {
-            priceChoice = 'fixed';
-          } else if (!_fixedChosen) {
-            payment = 'cash';
-          }
+        // La billetera solo paga viajes de precio fijo. Con los dos precios,
+        // pagar con ella ya pasa el viaje a precio fijo.
+        if (payment == 'wallet' &&
+            serviceType != 'delivery' &&
+            !_bothPrices &&
+            !_fixedChosen) {
+          payment = 'cash';
         }
         // An offer edited in BOB must not be carried into a CLP trip.
         if (oldCurrency != null &&
@@ -5720,12 +5729,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   bool _autoCouponChecking = false;
 
   Future<void> _tryAutoFirstTripCoupon() async {
-    if (_autoCouponDismissed || _autoCouponChecking) return;
+    // Publicando el viaje no se cambia el precio que el pasajero confirmó.
+    if (_autoCouponDismissed || _autoCouponChecking || _createServiceInFlight) {
+      return;
+    }
     final origin = pickup;
     if (origin == null || serviceType == 'delivery') return;
     if (!_couponAllowed) return; // cupones: solo con precio fijo
     if (benefitCoupon.text.trim().isNotEmpty) return;
-    if (_couponOnHold && _offerChosenByUser) return;
     _autoCouponChecking = true;
     try {
       // Con cupón la tarifa es la mínima del servidor: se consulta con esa tarifa.
@@ -5741,10 +5752,12 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       );
       if (!mounted || check['valid'] != true) return;
       if (_autoCouponDismissed || benefitCoupon.text.trim().isNotEmpty) return;
+      // Mientras tanto el pasajero confirmó o puso su propio cupón.
+      if (_createServiceInFlight || _couponValidations > 0) return;
       final code = check['code']?.toString() ?? '';
       if (code.isEmpty) return;
       await _validateBenefitCoupon(code, announce: false);
-      if (!mounted || benefitCoupon.text.trim().isEmpty) return;
+      if (!mounted || benefitCoupon.text.trim() != code) return;
       benefitCouponAuto = true;
       final currency = passengerRideCurrency(
         fareQuote: fareQuote,
@@ -5784,7 +5797,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     await _addAvailableCoupon(code);
   }
 
+  /// Sube al quitar el cupón: una validación que venía en camino ya no vale.
+  int _couponEpoch = 0;
+
   void _clearBenefitCoupon() {
+    _couponEpoch++;
     benefitCouponAuto = false;
     benefitCoupon.clear();
     benefitCouponDiscount = 0;
@@ -5796,7 +5813,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     if (code.isEmpty ||
         serviceType == 'delivery' ||
         !_couponAllowed ||
-        _couponOnHold) {
+        !_fixedChosen) {
       return null;
     }
     return code;
@@ -5930,29 +5947,37 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
             c['code']?.toString().toUpperCase() == result.toUpperCase())) {
       setState(() => payment = 'cash');
     }
-    // Un cupón de regalo se carga primero en la cuenta; después se valida como cualquier cupón.
+    // Cargando el regalo el cupón ya cuenta como puesto (precio fijo).
+    _couponValidations++;
+    setState(() {});
     try {
-      final gift = await BenefitsService().claimGiftCoupon(result);
-      final status = gift['status']?.toString();
-      if (!mounted) return;
-      if (status == 'taken' ||
-          status == 'expired' ||
-          status == 'disabled' ||
-          status == 'throttled') {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(gift['message']?.toString() ?? 'No se pudo cargar el cupón.'),
-        ));
-        return;
+      // Un cupón de regalo se carga primero en la cuenta; después se valida como cualquier cupón.
+      try {
+        final gift = await BenefitsService().claimGiftCoupon(result);
+        final status = gift['status']?.toString();
+        if (!mounted) return;
+        if (status == 'taken' ||
+            status == 'expired' ||
+            status == 'disabled' ||
+            status == 'throttled') {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(gift['message']?.toString() ?? 'No se pudo cargar el cupón.'),
+          ));
+          return;
+        }
+        if (status == 'claimed') {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Cupón de regalo guardado en tu cuenta.'),
+          ));
+        }
+      } catch (_) {
+        // Si falla la carga, se intenta validar como cupón normal.
       }
-      if (status == 'claimed') {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Cupón de regalo guardado en tu cuenta.'),
-        ));
-      }
-    } catch (_) {
-      // Si falla la carga, se intenta validar como cupón normal.
+      await _validateBenefitCoupon(result, announce: true);
+    } finally {
+      _couponValidations--;
+      if (mounted) setState(() {});
     }
-    await _validateBenefitCoupon(result, announce: true);
   }
 
   /// Valida el cupón para la tarifa actual. El descuento que se muestra es el que
@@ -5970,16 +5995,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   Future<void> _validateBenefitCouponNow(String code,
       {required bool announce}) async {
     final origin = pickup;
+    if (announce) _couponEpoch++;
+    final epoch = _couponEpoch;
     // Con cupón la tarifa es la mínima del servidor: el pasajero no la puede subir ni bajar.
-    // Con los dos precios, el cupón elige solo la fila «Precio fijo».
-    final fromOffer = _couponOnHold;
-    if (fromOffer) {
-      if (!announce && !_autoCouponChecking) return;
-      setState(() {
-        priceChoice = 'fixed';
-        fareManuallyEdited = false;
-      });
-    }
+    // Validándose, el viaje ya está a precio fijo; si no sirve, vuelve a la oferta.
+    if (mounted) setState(() {});
     final quoteMinimum = _couponBaseFare();
     if (quoteMinimum != null && quoteMinimum > 0 && fare.toDouble() != quoteMinimum) {
       setState(() => fare = quoteMinimum);
@@ -6002,6 +6022,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         paymentMethod: payment,
       );
       if (!mounted) return;
+      // Lo quitaron o cambiaron a un pago sin cupones mientras se validaba.
+      if (epoch != _couponEpoch || !couponAppliesToPayment(payment)) return;
       // La tarifa cambió mientras se validaba: esta respuesta ya no aplica.
       if (fare != requestedFare) return;
       final valid = check['valid'] == true;
@@ -6013,14 +6035,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       );
       final applied = valid && discount > 0;
       setState(() {
-        benefitCoupon.text = valid ? code : '';
+        benefitCoupon.text = applied ? code : '';
         benefitCouponDiscount = applied ? discount : 0;
         benefitCouponFare = applied ? requestedFare : null;
-        // El cupón no sirvió: se vuelve a la oferta que tenía.
-        if (!applied && fromOffer && _bothPrices) {
-          priceChoice = 'offer';
-          fare = _offerAmount() ?? fare;
-        }
       });
       if (!announce && applied) return;
       final message = applied
@@ -6045,6 +6062,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     // Evita dos solicitudes de viaje o envío por doble toque mientras se
     // recalcula la ruta y se publica la primera solicitud.
     if (_createServiceInFlight) return;
+    if (serviceType != 'delivery' && _couponValidations > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Estamos validando tu cupón. Confirma en un momento.')));
+      return;
+    }
     _createServiceInFlight = true;
     try {
       await _createServiceBody();
@@ -6067,6 +6089,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
     final originalPickup = pickup;
     final to = destination;
+    final confirmedFixed = _fixedChosen;
     // If the first quote is still loading (or failed), never submit the
     // original default Bs 5 against a Chilean pickup.
     if (quoting || !passengerRideFareIsReady(fareQuote)) {
@@ -6257,6 +6280,15 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
       // Carga central solo durante la publicación; al confirmar el servidor se
       // retira y la pantalla normal de búsqueda toma el control.
+      // Si al actualizar la tarifa el viaje cambió entre oferta y precio
+      // fijo, no se publica algo distinto de lo que se confirmó.
+      if (serviceType != 'delivery' && _fixedChosen != confirmedFixed) {
+        _movePassengerSheet(_rideChooserSheetFraction(context));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('El precio del viaje cambió. Revísalo y confirma otra vez.'),
+        ));
+        return;
+      }
       // El pago previo del taxista extra va por fuera: la carga solo se ve
       // mientras se publica, no encima del diálogo de pago.
       if (_composingExtraTrip &&
@@ -7207,7 +7239,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                             selected: priceChoice,
                             fixedAmount: _fixedAmount(),
                             offerAmount: _offerAmount(),
-                            onSelect: _choosePriceMode,
                           )
                         : null,
                     demandQuote: fareQuote,
@@ -7253,19 +7284,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                       setState(() {
                         payment = value;
                         paymentChosenByUser = true;
-                        if (value != 'wallet' && walletFixedPrice) {
-                          walletFixedPrice = false;
-                          // Vuelve a la tarifa de la fila que tenía elegida.
-                          if (_bothPrices && !_fixedChosen) {
-                            fare = _offerAmount() ?? fare;
-                          }
+                        // La billetera mixta solo acompaña a efectivo o QR.
+                        if (value != 'cash' && value != 'driver_qr') {
+                          useWalletMixed = false;
                         }
+                        if (value != 'wallet') walletFixedPrice = false;
                       });
                       if (value == 'wallet') {
-                        // Pagar con billetera pasa el viaje a precio fijo.
-                        if (_bothPrices && serviceType != 'delivery') {
-                          _choosePriceMode('fixed');
-                        }
                         unawaited(_refreshWalletFixedPrice());
                       }
                       _onPaymentChangedForCoupons();
@@ -7273,8 +7298,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     useWalletMixed: useWalletMixed,
                     onUseWalletMixed: (value) => setState(() => useWalletMixed = value),
                     benefitCouponCode: benefitCoupon.text.trim(),
-                    benefitCouponDiscount: (benefitCouponFare ==
-                                (_couponOnHold ? _fixedAmount() : fare) ||
+                    benefitCouponDiscount: (benefitCouponFare == fare ||
                             (_couponValidations > 0 &&
                                 benefitCoupon.text.trim().isNotEmpty))
                         ? benefitCouponDiscount
@@ -7299,16 +7323,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                                 fare.toDouble();
                         fare = value.toDouble() < floor ? floor : value;
                         fareManuallyEdited = true;
-                        // El cupón se vuelve a validar con la tarifa nueva. Si está
-                        // en espera del precio fijo, la oferta no lo cambia.
-                        if (!_couponOnHold && benefitCouponFare != fare) {
+                        // El cupón se vuelve a validar con la tarifa nueva.
+                        if (benefitCouponFare != fare) {
                           benefitCouponDiscount = 0;
                           benefitCouponFare = null;
                         }
                       });
                       final code = benefitCoupon.text.trim();
                       if (code.isNotEmpty &&
-                          !_couponOnHold &&
                           serviceType != 'delivery') {
                         unawaited(_validateBenefitCoupon(code, announce: false));
                       }
@@ -9065,9 +9087,10 @@ class _PassengerBottomPanel extends StatelessWidget {
                                     (walletChecked &&
                                         !walletEnough &&
                                         !walletMixed));
-                        final walletSubtitle = value == 'wallet' &&
-                                (walletNoFixed || (fromOffer && !walletBlocked))
+                        final walletSubtitle = value == 'wallet' && walletNoFixed
                             ? 'Solo con precio fijo'
+                            : value == 'wallet' && fromOffer && !walletBlocked
+                            ? 'El viaje pasa a precio fijo'
                             : value == 'wallet' && walletChecked
                             ? (walletEnough
                                 ? 'Saldo ${_rideMoney(walletAvailable, walletCurrency)}'
@@ -18221,7 +18244,7 @@ class _CouponSheetState extends State<_CouponSheet> {
                         ),
                         decoration: InputDecoration(
                           labelText: 'Escribe un código',
-                          helperText: 'Se aplica a viajes con precio fijo.',
+                          helperText: 'Con un cupón, el viaje va a precio fijo.',
                           helperMaxLines: 2,
                           contentPadding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 14),
@@ -23340,13 +23363,11 @@ class RidePriceChoice {
   final String selected;
   final double? fixedAmount;
   final double? offerAmount;
-  final ValueChanged<String> onSelect;
 
   const RidePriceChoice({
     required this.selected,
     required this.fixedAmount,
     required this.offerAmount,
-    required this.onSelect,
   });
 }
 
