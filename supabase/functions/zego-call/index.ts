@@ -732,6 +732,8 @@ Deno.serve(async (req: Request) => {
                 video: {
                   enabled: false,
                   camera_default_on: false,
+                  // Vacío, la librería de Android no puede leer la llamada.
+                  camera_facing: 'front',
                   target_resolution: {width: 240, height: 240},
                 },
                 limits: {max_duration_seconds: maxCallSeconds},
