@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1208) **Express Aliados se sube a la prueba interna de Google Play desde GitHub.** Se pide con `.github/play-restaurante-subir.json` (versión, número, ejecución que la firmó y sha256). Nunca toca Producción y se detiene si Google está revisando otros cambios de la app.
 - (PR #1207) **Portal de comercios y Express Aliados: «Política de privacidad» y «Eliminar mi cuenta».** Están en el ingreso y al pie del menú. La app no borra nada: explica qué se elimina y abre la página donde se pide. La política deja de mencionar «versión de la app» y «registros de errores», que la app no envía. En los teléfonos llega con la 2.0.8.
 - (PR #1205) **La app de restaurantes pasa a llamarse Express Aliados.** Cambia el nombre en el portal web de comercios, la app y la maqueta. No cambian el identificador `com.expressdelivery.restaurante`, la firma ni el repositorio. En los teléfonos llega con la próxima APK.
 - (PR #1204) **Express Aliados tiene su propia política de privacidad y su página para eliminar la cuenta.** Quedan en `/aliados/privacidad/` y `/aliados/eliminar-cuenta/`; reemplazan en Google Play los enlaces de otra app y usan el correo `soporte@expressviajes.online`. Falta ponerlas en Play Console y añadir los accesos dentro de la app.

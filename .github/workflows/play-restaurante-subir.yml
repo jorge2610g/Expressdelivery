@@ -1,0 +1,31 @@
+name: Subir Express Aliados a prueba interna
+
+# Se lanza al cambiar .github/play-restaurante-subir.json en main. Solo prueba interna, nunca Producción.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/play-restaurante-subir.json']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-restaurante-subir
+  cancel-in-progress: false
+
+jobs:
+  subir:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv .v
+          .v/bin/pip install --disable-pip-version-check --quiet 'google-auth==2.62.0' 'requests==2.34.2'
+          .v/bin/python scripts/play_restaurante_subir.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
