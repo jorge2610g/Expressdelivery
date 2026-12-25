@@ -512,5 +512,25 @@ void main() {
       await _layer(tester, zones, zoom: 11);
       expect(_pills(tester), isEmpty);
     });
+
+    testWidgets('al acercar, el monto no salta de cuadrito', (tester) async {
+      final map = await _layer(
+        tester,
+        [_zone('a', 300, _disc(4))],
+        zoom: 15.5,
+        driver: _grid.center((q: 0, r: 0)),
+      );
+      LatLng at() => tester
+          .widget<MarkerLayer>(find.byType(MarkerLayer).last)
+          .markers
+          .single
+          .point;
+      final before = at();
+      for (var zoom = 15.6; zoom < 17; zoom += .1) {
+        map.move(map.camera.center, zoom);
+        await tester.pump();
+        expect(at(), before, reason: 'zoom $zoom');
+      }
+    });
   });
 }

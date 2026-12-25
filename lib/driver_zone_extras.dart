@@ -452,10 +452,14 @@ class _DriverZoneExtrasLayerState extends State<DriverZoneExtrasLayer> {
     if (identical(_slot, widget.slot)) return _shapes;
     _slot = widget.slot;
     final grid = widget.extras.grid;
+    _labelAt.clear();
     return _shapes = [
       for (final zone in widget.slot.zones) _ZoneShape(zone, grid),
     ];
   }
+
+  /// Último sitio de cada etiqueta.
+  final _labelAt = <String, LatLng>{};
 
   /// Dónde va cada monto sin pisar otro ni el punto del conductor. Manda el
   /// monto mayor; de lejos la etiqueta se achica o se oculta.
@@ -497,7 +501,9 @@ class _DriverZoneExtrasLayerState extends State<DriverZoneExtrasLayer> {
         }
 
         LatLng? point;
-        for (final spot in shape.spots) {
+        // Si donde estaba sigue libre, no se mueve: al acercar no salta.
+        final before = _labelAt[shape.zone.id];
+        for (final spot in [?before, ...shape.spots]) {
           if (free(camera.latLngToScreenOffset(spot))) {
             point = spot;
             break;
@@ -524,6 +530,7 @@ class _DriverZoneExtrasLayerState extends State<DriverZoneExtrasLayer> {
         }
         if (point == null) continue;
         taken.add(rect(camera.latLngToScreenOffset(point)));
+        _labelAt[shape.zone.id] = point;
         labels.add((shape: shape, point: point, small: small));
         break;
       }
