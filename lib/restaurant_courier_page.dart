@@ -21,6 +21,7 @@ import 'restaurant_courier_live_map.dart';
 import 'restaurant_ui.dart';
 import 'shipping_data.dart' show ShippingDeps;
 import 'shipping_detail.dart' show ShipmentPhotoDialog;
+import 'shipping_tracking.dart' show ShipRoadRoute;
 
 Future<dynamic> _rpc(String fn, Map<String, dynamic> params) => supabase.rpc(
       fn,
@@ -50,8 +51,12 @@ class RestaurantCourierPage extends StatefulWidget {
     this.onSent,
     this.debugProfile,
     this.debugQuote,
+    this.debugDeps,
   });
   final String merchantId;
+
+  /// Solo para pruebas: ruta, cotización y mapa sin fondo.
+  final ShippingDeps? debugDeps;
 
   /// Solo capturas de diseño: ruta y tarifa de ejemplo ({km, min, fee}).
   final Map<String, dynamic>? debugQuote;
@@ -125,8 +130,9 @@ class _RestaurantCourierPageState extends State<RestaurantCourierPage> {
       merchantId: widget.merchantId,
       profile: p,
       onSent: widget.onSent ?? () {},
-      placeholderMap: widget.debugProfile != null,
+      placeholderMap: widget.debugProfile != null && widget.debugDeps == null,
       debugQuote: widget.debugQuote,
+      debugDeps: widget.debugDeps,
     );
   }
 }
@@ -138,6 +144,7 @@ class _CourierForm extends StatefulWidget {
     required this.onSent,
     this.placeholderMap = false,
     this.debugQuote,
+    this.debugDeps,
   });
   final Map<String, dynamic>? debugQuote;
   final String merchantId;
@@ -145,6 +152,7 @@ class _CourierForm extends StatefulWidget {
   final VoidCallback onSent;
 
   /// Solo capturas de diseño: sin mapa real (no hay red ni plugins en las pruebas).
+  final ShippingDeps? debugDeps;
   final bool placeholderMap;
 
   @override
@@ -171,6 +179,21 @@ class _CourierFormState extends State<_CourierForm> {
 
   LatLng? _destination;
   List<LatLng> _route = const [];
+  late final ShippingDeps _deps = widget.debugDeps ?? ShippingDeps();
+  late final ShipRoadRoute _retry = _quoteRetry(
+      fetch: _fetchQuote,
+      active: () => mounted && _destination != null && _km == null,
+      visible: () => mounted && _onScreen(context),
+      apply: (q) {
+        setState(() {
+          _route = q.route;
+          _km = q.km;
+          _minutes = q.minutes;
+          _fee = q.fee;
+          _quoteError = null;
+        });
+        _fitMap();
+      });
   double? _km;
   double? _minutes;
   double? _fee;
@@ -208,6 +231,7 @@ class _CourierFormState extends State<_CourierForm> {
 
   @override
   void dispose() {
+    _retry.dispose();
     _searchTimer?.cancel();
     for (final c in [
       _customerPhone, _customerName, _address, _collect, _changeFor, _notes, _senderPhone
@@ -260,6 +284,7 @@ class _CourierFormState extends State<_CourierForm> {
   }
 
   Future<void> _setDestination(LatLng point, {String? label}) async {
+    _retry.stop();
     setState(() {
       _destination = point;
       _suggestions = const [];
@@ -274,8 +299,7 @@ class _CourierFormState extends State<_CourierForm> {
       if (label != null) _address.text = label;
     });
     if (label == null) {
-      final found = await ExpressMapProvider.reverseGeocode(
-          point: point, countryCode: _country);
+      final found = await _deps.reverse(point, _country);
       if (mounted && _destination == point) {
         setState(() => _address.text = found ?? 'Punto seleccionado en el mapa');
       }
@@ -291,6 +315,7 @@ class _CourierFormState extends State<_CourierForm> {
           _routing = false;
           _quoteError = q.error;
         });
+        _retry.retry(_origin, point);
         return;
       }
       _km = q.km;
@@ -314,18 +339,13 @@ class _CourierFormState extends State<_CourierForm> {
   /// Ruta + cotización hacia [point] (misma lógica para la página y el mapa grande).
   Future<({List<LatLng> route, double? km, double? minutes, double? fee, String? error})>
       _fetchQuote(LatLng point, {void Function(List<LatLng>)? onRoute}) async {
-    if (!ExpressMapProvider.canUseMapboxDirections) {
-      // La cuota de Mapbox puede no haberse cargado todavía al abrir esta página.
-      try {
-        await ExpressMapProvider.initializeQuotaGuard();
-      } catch (_) {}
-    }
-    final route = await ExpressMapProvider.drivingRoute(from: _origin, to: point);
-    final meters = route.distanceMeters;
-    final seconds = route.durationSeconds;
+    final route = await _deps.route(_origin, point);
+    final meters = route.meters;
+    final seconds = route.seconds;
+    // Sin distancia es la recta de respaldo: no hay ruta por calles.
     if (meters == null || meters <= 0) {
       return (
-        route: route.points,
+        route: const <LatLng>[],
         km: null,
         minutes: null,
         fee: null,
@@ -335,7 +355,8 @@ class _CourierFormState extends State<_CourierForm> {
     final km = meters / 1000;
     final minutes = ((seconds ?? 0) / 60).clamp(1, 600).toDouble();
     onRoute?.call(route.points);
-    final quote = await _rpc('marketplace_merchant_courier_quote', {
+    final quote = await _deps.rpc('marketplace_merchant_courier_quote', {
+      'p_channel': ExpressRuntimeChannel.name,
       'p_merchant_id': widget.merchantId,
       'p_dest_lat': point.latitude,
       'p_dest_lng': point.longitude,
@@ -364,6 +385,7 @@ class _CourierFormState extends State<_CourierForm> {
       initialMinutes: _minutes,
       initialFee: _fee,
       placeholder: widget.placeholderMap,
+      tiles: _deps.tiles,
       fetchQuote: _fetchQuote,
     );
     if (res != null && mounted) {
@@ -536,7 +558,7 @@ class _CourierFormState extends State<_CourierForm> {
                     onTap: (_, point) => _setDestination(point),
                   ),
                   children: [
-                    const ExpressBaseTileLayer(),
+                    if (_deps.tiles) const ExpressBaseTileLayer(),
                     if (_route.length > 1)
                       PolylineLayer(polylines: [
                         Polyline(points: _route, strokeWidth: 5, color: ExpressColors.blue),
@@ -865,6 +887,7 @@ Future<({LatLng point, String label})?> showCourierPointPicker(
   double? initialMinutes,
   double? initialFee,
   bool placeholder = false,
+  bool tiles = true,
   required Future<({List<LatLng> route, double? km, double? minutes, double? fee, String? error})>
           Function(LatLng point, {void Function(List<LatLng>)? onRoute})
       fetchQuote,
@@ -896,11 +919,46 @@ Future<({LatLng point, String label})?> showCourierPointPicker(
             initialMinutes: initialMinutes,
             initialFee: initialFee,
             placeholder: placeholder,
+            tiles: tiles,
             fetchQuote: fetchQuote,
           ),
         ),
       ),
     ),
+  );
+}
+
+typedef _Quote = ({List<LatLng> route, double? km, double? minutes, double? fee, String? error});
+
+bool _onScreen(BuildContext context) {
+  final app = WidgetsBinding.instance.lifecycleState;
+  return (app == null || app == AppLifecycleState.resumed) &&
+      TickerMode.valuesOf(context).enabled &&
+      (ModalRoute.of(context)?.isCurrent ?? true);
+}
+
+/// Vuelve a cotizar un punto que se quedó sin ruta por calles, con las esperas de siempre.
+ShipRoadRoute _quoteRetry({
+  required _QuoteFetcher fetch,
+  required bool Function() active,
+  required bool Function() visible,
+  required void Function(_Quote quote) apply,
+}) {
+  _Quote? got;
+  return ShipRoadRoute(
+    deps: ShippingDeps(route: (from, to) async {
+      final q = await fetch(to);
+      got = q;
+      // Los puntos solo dicen si ya hay ruta; la que se dibuja es la de la cotización.
+      return (
+        points: q.error == null ? q.route : const <LatLng>[],
+        meters: q.km == null ? null : q.km! * 1000,
+        seconds: null,
+      );
+    }),
+    active: active,
+    visible: visible,
+    onRoute: () => apply(got!),
   );
 }
 
@@ -920,8 +978,10 @@ class _BigMapPicker extends StatefulWidget {
     required this.initialMinutes,
     required this.initialFee,
     required this.placeholder,
+    required this.tiles,
     required this.fetchQuote,
   });
+  final bool tiles;
   final LatLng origin;
   final String country;
   final String currency;
@@ -947,6 +1007,17 @@ class _BigMapPickerState extends State<_BigMapPicker> {
   double? _km, _minutes, _fee;
   String? _error;
   bool _loading = false;
+  late final ShipRoadRoute _retry = _quoteRetry(
+      fetch: widget.fetchQuote,
+      active: () => mounted && _point != null && _km == null,
+      visible: () => mounted && _onScreen(context),
+      apply: (q) => setState(() {
+            _route = q.route;
+            _km = q.km;
+            _minutes = q.minutes;
+            _fee = q.fee;
+            _error = null;
+          }));
   List<({String label, double latitude, double longitude})> _suggestions = const [];
   Timer? _timer;
   int _rev = 0;
@@ -962,10 +1033,13 @@ class _BigMapPickerState extends State<_BigMapPicker> {
     _km = widget.initialKm;
     _minutes = widget.initialMinutes;
     _fee = widget.initialFee;
+    final p = _point;
+    if (p != null && _km == null && !widget.placeholder) _retry.retry(widget.origin, p);
   }
 
   @override
   void dispose() {
+    _retry.dispose();
     _timer?.cancel();
     _search.dispose();
     super.dispose();
@@ -999,6 +1073,7 @@ class _BigMapPickerState extends State<_BigMapPicker> {
 
   Future<void> _pick(LatLng point, {String? label}) async {
     FocusScope.of(context).unfocus();
+    _retry.stop();
     setState(() {
       _point = point;
       _suggestions = const [];
@@ -1041,6 +1116,7 @@ class _BigMapPickerState extends State<_BigMapPicker> {
         _error = q.error;
         _loading = false;
       });
+      if (q.error != null) _retry.retry(widget.origin, point);
     } catch (e) {
       if (mounted && _point == point) {
         setState(() {
@@ -1068,7 +1144,7 @@ class _BigMapPickerState extends State<_BigMapPicker> {
         onTap: (_, point) => _pick(point),
       ),
       children: [
-        const ExpressBaseTileLayer(),
+        if (widget.tiles) const ExpressBaseTileLayer(),
         if (_route.length > 1)
           PolylineLayer(polylines: [
             Polyline(points: _route, strokeWidth: 5, color: ExpressColors.blue),

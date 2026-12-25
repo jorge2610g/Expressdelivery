@@ -11,6 +11,8 @@ import 'friendly_app_error.dart';
 import 'map_provider.dart';
 import 'restaurant_ui.dart';
 import 'services/express_service.dart';
+import 'shipping_data.dart';
+import 'shipping_tracking.dart';
 import 'live_rows.dart';
 
 /// ¿Está encendido el mapa en vivo para este local? (interruptor por alcance)
@@ -69,11 +71,15 @@ class CourierLiveMapDialog extends StatefulWidget {
     required this.rideRequestId,
     required this.fallbackName,
     this.onEnded,
+    this.debugDeps,
   });
   final String merchantId;
   final String rideRequestId;
   final String fallbackName;
   final VoidCallback? onEnded;
+
+  /// Solo para pruebas: de dónde salen los datos, el mapa y las rutas.
+  final ShippingDeps? debugDeps;
 
   @override
   State<CourierLiveMapDialog> createState() => _CourierLiveMapDialogState();
@@ -92,12 +98,12 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
   String? _error;
   String? _fatal;
   bool _fitted = false;
-  int? _etaMin;
-  DateTime? _etaAt;
-  List<LatLng> _toStore = const [];
-  List<LatLng> _toCustomer = const [];
-  bool _toStoreStraight = false;
-  bool _toCustomerStraight = false;
+  late final ShippingDeps _deps = widget.debugDeps ?? ShippingDeps();
+
+  /// Repartidor al local, repartidor al cliente y, antes de retirar, local al cliente.
+  late final ShipRoadRoute _toStore = _road();
+  late final ShipRoadRoute _toCustomer = _road();
+  late final ShipRoadRoute _preview = _road();
   Stream<List<Map<String, dynamic>>>? _msgStream;
   String? _msgStreamTrip;
 
@@ -108,8 +114,31 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
     _poll = Timer.periodic(const Duration(seconds: 5), (_) => _load());
   }
 
+  ShipRoadRoute _road() => ShipRoadRoute(
+        deps: _deps,
+        active: () => mounted && !_ended && _fatal == null,
+        visible: () {
+          final app = WidgetsBinding.instance.lifecycleState;
+          return mounted &&
+              (app == null || app == AppLifecycleState.resumed) &&
+              (ModalRoute.of(context)?.isCurrent ?? true);
+        },
+        onRoute: () {
+          if (mounted) setState(() {});
+        },
+      );
+
+  void _stopRoutes() {
+    _toStore.stop();
+    _toCustomer.stop();
+    _preview.stop();
+  }
+
   @override
   void dispose() {
+    _toStore.dispose();
+    _toCustomer.dispose();
+    _preview.dispose();
     _poll?.cancel();
     _text.dispose();
     super.dispose();
@@ -125,7 +154,7 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
   Future<void> _load() async {
     if (_ended || _fatal != null) return;
     try {
-      final raw = await supabase.rpc('marketplace_courier_live_v1', params: {
+      final raw = await _deps.rpc('marketplace_courier_live_v1', {
         'p_merchant_id': widget.merchantId,
         'p_ride_request_id': widget.rideRequestId,
         'p_channel': ExpressRuntimeChannel.name,
@@ -134,6 +163,7 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
       final d = Map<String, dynamic>.from(raw as Map);
       if (d['feature_enabled'] == false) {
         _poll?.cancel();
+        _stopRoutes();
         setState(() {
           _loading = false;
           _fatal = 'El mapa en vivo no está disponible en este momento.';
@@ -143,6 +173,7 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
       if (d['active'] != true) {
         _ended = true;
         _poll?.cancel();
+        _stopRoutes();
         setState(() {
           _data = d;
           _loading = false;
@@ -158,7 +189,7 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
         _loading = false;
         _error = null;
       });
-      unawaited(_updateRoute(d));
+      _updateRoutes(d);
       _fitCamera(d);
     } catch (e) {
       if (!mounted) return;
@@ -197,48 +228,28 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
     });
   }
 
-  /// Ruta por calles (Mapbox) con su duración; sin Mapbox, línea recta y sin duración.
-  Future<({List<LatLng> points, double? seconds, bool straight})> _route(
-      LatLng a, LatLng b) async {
-    if (ExpressMapProvider.canUseMapboxDirections) {
-      try {
-        final r = await ExpressMapProvider.drivingRoute(from: a, to: b);
-        if (r.points.length > 1) {
-          return (points: r.points, seconds: r.durationSeconds, straight: false);
-        }
-      } catch (_) {}
-    }
-    return (points: [a, b], seconds: null, straight: true);
-  }
-
-  /// Ruta y tiempo estimado hasta el próximo punto (local o cliente), cada 30 s.
-  Future<void> _updateRoute(Map<String, dynamic> d) async {
+  /// Solo rutas por calles: sin ellas quedan los marcadores y se reintenta.
+  void _updateRoutes(Map<String, dynamic> d) {
     final driver = _pt(d['driver_latitude'], d['driver_longitude']);
     final store = _pt(d['store_latitude'], d['store_longitude']);
     final dest = _pt(d['destination_latitude'], d['destination_longitude']);
-    final toCustomer = d['trip_status'] == 'in_progress';
-    final target = toCustomer ? dest : store;
-    if (driver == null || target == null) return;
-    final now = DateTime.now();
-    if (_etaAt != null && now.difference(_etaAt!).inSeconds < 30) return;
-    _etaAt = now;
-    final straight = const Distance().as(LengthUnit.Meter, driver, target);
-    final first = await _route(driver, target);
-    var second = const <LatLng>[];
-    var secondStraight = false;
-    if (!toCustomer && store != null && dest != null) {
-      final r = await _route(store, dest);
-      second = r.points;
-      secondStraight = r.straight;
+    const every = Duration(seconds: 30);
+    if (d['trip_status'] == 'in_progress') {
+      _toStore.stop();
+      _preview.stop();
+      if (driver != null && dest != null) _toCustomer.request(driver, dest, every: every);
+    } else {
+      _toCustomer.stop();
+      if (driver != null && store != null) _toStore.request(driver, store, every: every);
+      if (store != null && dest != null) _preview.request(store, dest);
     }
-    if (!mounted) return;
-    setState(() {
-      _etaMin = courierEtaMinutes(straight, routeSeconds: first.seconds);
-      _toStore = toCustomer ? const [] : first.points;
-      _toCustomer = toCustomer ? first.points : second;
-      _toStoreStraight = first.straight;
-      _toCustomerStraight = toCustomer ? first.straight : secondStraight;
-    });
+  }
+
+  /// Con la duración de la ruta; sin ruta, una estimación por la distancia.
+  int? _eta(LatLng? driver, LatLng? target, ShipRoadRoute route) {
+    if (driver == null || target == null) return null;
+    return courierEtaMinutes(const Distance().as(LengthUnit.Meter, driver, target),
+        routeSeconds: route.points.isEmpty ? null : route.seconds);
   }
 
   Future<void> _send(String body) async {
@@ -296,40 +307,23 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
     final dest = _pt(d['destination_latitude'], d['destination_longitude']);
     final center = driver ?? store ?? dest ?? const LatLng(-20.2307, -70.1357);
     final toCustomer = d['trip_status'] == 'in_progress';
+    final leg = toCustomer ? _toCustomer : _toStore;
+    final eta = _eta(driver, toCustomer ? dest : store, leg);
+    Polyline line(List<LatLng> points, Color color) =>
+        Polyline(points: points, strokeWidth: 6, color: color);
+    final lines = [
+      if (!toCustomer && _preview.points.isNotEmpty)
+        line(_preview.points, ExpressColors.blue.withValues(alpha: .35)),
+      if (leg.points.isNotEmpty) line(leg.points, ExpressColors.blue),
+    ];
     return Stack(children: [
       Positioned.fill(
         child: FlutterMap(
           mapController: _map,
           options: MapOptions(initialCenter: center, initialZoom: 15),
           children: [
-            const ExpressBaseTileLayer(),
-            PolylineLayer(polylines: [
-              // Línea recta (sin ruta por calles): trazo discontinuo para no aparentar calles.
-              if (_toCustomer.length > 1 && !toCustomer)
-                Polyline(
-                    points: _toCustomer,
-                    strokeWidth: 6,
-                    pattern: _toCustomerStraight
-                        ? StrokePattern.dashed(segments: const [10, 8])
-                        : const StrokePattern.solid(),
-                    color: ExpressColors.blue.withValues(alpha: .35)),
-              if (toCustomer && _toCustomer.length > 1)
-                Polyline(
-                    points: _toCustomer,
-                    strokeWidth: 6,
-                    pattern: _toCustomerStraight
-                        ? StrokePattern.dashed(segments: const [10, 8])
-                        : const StrokePattern.solid(),
-                    color: ExpressColors.blue),
-              if (_toStore.length > 1)
-                Polyline(
-                    points: _toStore,
-                    strokeWidth: 6,
-                    pattern: _toStoreStraight
-                        ? StrokePattern.dashed(segments: const [10, 8])
-                        : const StrokePattern.solid(),
-                    color: ExpressColors.blue),
-            ]),
+            if (_deps.tiles) const ExpressBaseTileLayer(),
+            if (lines.isNotEmpty) PolylineLayer(polylines: lines),
             MarkerLayer(markers: [
               if (store != null)
                 Marker(
@@ -363,7 +357,7 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
               borderRadius: BorderRadius.circular(12),
               boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8)]),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(_etaMin == null ? '…' : '$_etaMin min',
+            Text(eta == null ? '…' : '$eta min',
                 style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
             Text(toCustomer ? 'hasta el cliente' : 'hasta el local',
                 style: const TextStyle(fontSize: 12, color: ExpressColors.textMuted)),

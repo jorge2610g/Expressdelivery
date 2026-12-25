@@ -98,6 +98,8 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
         : <Map<String, dynamic>>[];
   }
 
+  bool get _mpOn => _mp['available'] == true && _mp['connected'] == true;
+
   bool get _canEdit {
     final role = _data?['role']?.toString();
     return role == 'owner' || role == 'manager';
@@ -121,7 +123,8 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
     final s = _map('settings');
     final nextCash = cash ?? s['cash_enabled'] == true;
     final nextTransfer = transfer ?? s['transfer_enabled'] != false;
-    if (!nextCash && !nextTransfer) {
+    // Con Mercado Pago conectado el local puede cobrar solo con tarjeta.
+    if (!nextCash && !nextTransfer && !_mpOn) {
       _snack('Deja al menos un método de pago activo.');
       return Future.value();
     }
@@ -344,6 +347,8 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
     final transferZone = zone['transfer_enabled'] == true;
     final cashOn = cashZone && settings['cash_enabled'] == true;
     final transferOn = transferZone && settings['transfer_enabled'] != false;
+    // El servidor oculta Transferencia al cliente si el local no tiene cuenta.
+    final missingAccount = transferOn && _data?['transfer_missing_account'] == true;
     final accounts = _list('bank_accounts');
     final replies = _list('quick_replies');
 
@@ -362,7 +367,7 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
                   style: TextStyle(fontSize: 12.5, color: ExpressColors.textMuted)),
             ]),
           ),
-        if (!cashOn && !transferOn)
+        if (!cashOn && !_mpOn && (!transferOn || missingAccount))
           const RCard(
             color: Color(0xFFFEF3C7),
             margin: EdgeInsets.only(bottom: 12),
@@ -376,7 +381,7 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
                       style: TextStyle(fontWeight: FontWeight.w700))),
             ]),
           ),
-        _methodsCard(settings, cashZone, transferZone),
+        _methodsCard(settings, cashZone, transferZone, missingAccount),
         const SizedBox(height: 14),
         _accountsCard(accounts),
         const SizedBox(height: 14),
@@ -385,8 +390,8 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
     );
   }
 
-  Widget _methodsCard(
-      Map<String, dynamic> settings, bool cashZone, bool transferZone) {
+  Widget _methodsCard(Map<String, dynamic> settings, bool cashZone,
+      bool transferZone, bool missingAccount) {
     final canToggle = _canEdit && !_saving;
     return RCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -403,6 +408,24 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
               ? (v) => _setMethods(transfer: v)
               : null,
         ),
+        if (missingAccount)
+          Container(
+            key: const ValueKey('transfer_missing_account'),
+            width: double.infinity,
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+                color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(10)),
+            child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.warning_amber_rounded, color: RUi.amber, size: 18),
+              SizedBox(width: 8),
+              Expanded(
+                  child: Text(
+                      'Tus clientes no ven Transferencia porque falta tu cuenta bancaria. '
+                      'Agrégala abajo.',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
+            ]),
+          ),
         const Divider(height: 25),
         _method(
           icon: Icons.payments_outlined,
@@ -437,12 +460,16 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
   }
 
   Future<void> _mpDisconnect() async {
+    final s = _map('settings');
+    final only = s['cash_enabled'] != true && s['transfer_enabled'] == false;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Desconectar Mercado Pago'),
-        content: const Text(
-            'Tus clientes dejarán de poder pagarte con Mercado Pago. ¿Desconectar?'),
+        content: Text(only
+            ? 'Es tu único método de pago: sin él tus clientes no podrán pedir hasta que '
+                'actives efectivo o transferencia. ¿Desconectar?'
+            : 'Tus clientes dejarán de poder pagarte con Mercado Pago. ¿Desconectar?'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),

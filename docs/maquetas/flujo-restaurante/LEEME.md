@@ -8,8 +8,8 @@ Todo el panel de comercios tal como está en el código al 24 de diciembre de 20
 
 - Abrir `proyecto/index.html` en un navegador. No necesita internet ni lienzo de diseño.
 - Arriba: **Web / Teléfono / Las dos**, «Simular pedido nuevo» y «Simular el otro lado» (hace lo que harían el cliente o el repartidor en el pedido abierto).
-- Al costado: las 120 pantallas y ventanas con su código (A1, C4, E5…). Se puede entrar directo con `index.html#c4`.
-- Abajo del índice, **Casos**: vacía, cargando, con error; solo menú, solo repartidor o ambos; dueño o personal; restaurante o supermercado; Pagos, Mercado Pago y efectivo encendidos o no; varios locales.
+- Al costado: las 122 pantallas y ventanas con su código (A1, C4, E5…). Se puede entrar directo con `index.html#c4`.
+- Abajo del índice, **Casos**: vacía, cargando, con error; solo menú, solo repartidor o ambos; dueño o personal; restaurante o supermercado; Pagos, Mercado Pago y efectivo encendidos o no; mapa en vivo del repartidor encendido o apagado; varios locales.
 - `capturas/`: una imagen por código, con las dos vistas.
 
 ## De dónde sale cada parte
@@ -18,7 +18,7 @@ Todo el panel de comercios tal como está en el código al 24 de diciembre de 20
 |---|---|---|
 | A | Ingreso, contraseña, cuenta sin comercio | `restaurant_portal_web.dart`, `restaurant_password.dart` |
 | B | Inicio, menú lateral, barra, aviso de administrador, impresión | `restaurant_shell.dart`, `restaurant_printer.dart` |
-| C | Pedidos, detalle, transferencia en 3 pasos, asignación, boleta | `marketplace_merchant_page.dart`, `marketplace_settlement_cards.dart`, `restaurant_receipt.dart` |
+| C | Pedidos, detalle, transferencia en 3 pasos, asignación, boleta | `marketplace_merchant_page.dart`, `merchant_order_courier.dart`, `shipping_tracking.dart`, `marketplace_settlement_cards.dart`, `restaurant_receipt.dart` |
 | D | Solicitar repartidor, mis solicitudes, mapa en vivo | `restaurant_courier_page.dart`, `restaurant_courier_live_map.dart` |
 | E | Productos, editor, categorías, horarios | `marketplace_merchant_catalogue.dart`, `restaurant_product_editor.dart`, `restaurant_portal_pages.dart` |
 | F | Balance, pagos, reportes, reseñas | `marketplace_merchant_settlements.dart`, `restaurant_payments_page.dart`, `restaurant_portal_pages.dart` |
@@ -54,11 +54,13 @@ Todo el panel de comercios tal como está en el código al 24 de diciembre de 20
 
 - **B1 · accesos rápidos arriba, en Web y Teléfono** (pedido del propietario, 23 de diciembre): los cinco accesos pasan de tarjetas al final de la página a una fila de iconos con su nombre debajo, justo bajo el saludo. Llevan a lo mismo y respetan qué secciones tiene el local. En Web la fila va dentro de una tarjeta blanca.
 
+- **F5b · Transferencia sin cuenta bancaria** (pedido del propietario, 25 de diciembre): si el local no tiene una cuenta activa, el cliente no ve «Transferencia» (solo Producción y fuera de Bolivia) y «Pagos» avisa bajo «Transferencia bancaria». El aviso de «ningún método disponible» también cuenta Mercado Pago.
 - **A1 y A4 · acceso** (pedido del propietario, 23 de diciembre): se entra con correo o con Google. Una cuenta sin comercio se rechaza, se cierra su sesión y el ingreso dice «Esta cuenta no tiene acceso de restaurante.».
 - **D8 a D11 · Compartir seguimiento** (pedido del propietario, 23 de diciembre): en «Mis solicitudes», con el repartidor ya asignado, el local manda a su cliente un enlace por WhatsApp. D9 a D11 es la página que abre el cliente (`lib/public_trip_share_page.dart`), con la invitación a descargar Express al final.
 - **D6 y D11 · Foto de la entrega del repartidor propio** (pedido del propietario, 24 de diciembre): el repartidor también toma las fotos en lo que pide un restaurante. Los detalles de una solicitud completada (D6) y la página del cliente (D11) muestran solo la de entrega; si no pudo tomarla, D6 dice «Sin foto: motivo», y sin registro no queda hueco. La de recogida la ve solo el administrador.
 - **Foto de la entrega en el detalle del pedido** (pedido del propietario, 24 de diciembre): en un pedido del menú ya entregado, «Gestionar pedido» muestra la foto de entrega con su hora, debajo de «Entrega»; si no pudo tomarla, «Sin foto: motivo», y sin registro no queda hueco.
 
+- **Repartidor y seguimiento en el pedido** (pedido del propietario, 24 de diciembre; C11 a C13, C16, C27 y C28): cuando el pedido tiene repartidor, «Gestionar pedido» muestra debajo del estado la tarjeta «Repartidor» (nombre, estrellas, vehículo, placa, Llamar y WhatsApp; sin chat) y «Seguimiento» con el mapa en vivo y la etapa («Va camino al local», «En el local», «Va camino al cliente») con minutos aproximados; el mapa se abre en grande. Entregado: el repartidor sin teléfono y las horas del recorrido, sin mapa. Con el mapa en vivo apagado para la zona solo queda la tarjeta del repartidor. «En el local» se deduce de la posición (a menos de 80 m); no hay un aviso de llegada guardado. Usa las piezas de la sección J. «Simular el otro lado» hace que el repartidor llegue, retire y entregue.
 - **J · Empresa de envíos (J1 a J20)** (pedido del propietario, 24 de diciembre). Aprobada y pasada al código: los comercios `companies` usan este módulo (`lib/shipping_*.dart`).
   - El panel pasa a ser un módulo de envíos: Inicio con tablero de envíos, Nuevo envío, Mis envíos con la forma de Pedidos (buscador, filtros y el seguimiento de cada envío con mapa en vivo, repartidor, recorrido con horas, fotos al recoger y al entregar y «Repetir envío»), compartir el recorrido, Direcciones de recogida, Reportes, Perfil, Soporte y la página del destinatario. Sin menú, horarios, impresora, sonido ni «Abierto/Cerrado».
   - Fotos (J10 y J11): en camino se ve «Al recoger»; entregado, «Al recoger» y «Al entregar» juntas, con su hora, y se abren en grande. Si el repartidor no pudo tomarla se ve el motivo (EN-1037); sin foto, por ejemplo con una app anterior, no queda hueco (EN-1035). La página del destinatario (J13) muestra solo la de entrega.
