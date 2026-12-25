@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Consulta en Google Play la app Express Restaurante. No publica ni cambia nada:
+"""Consulta en Google Play la app Express Aliados. No publica ni cambia nada:
 la edición que abre para leer se descarta siempre."""
 import json
 import os

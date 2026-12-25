@@ -108,7 +108,7 @@ class _RestaurantPortalState extends State<ExpressRestaurantPortal> {
   Widget build(BuildContext context) => MaterialApp(
     navigatorKey: _navKey,
     debugShowCheckedModeBanner: false,
-    title: 'Comercios Express',
+    title: 'Express Aliados',
     // Misma paleta que la app (azul de marca sobre blanco); sin modo oscuro.
     theme: RUi.theme(),
     themeMode: ThemeMode.light,
@@ -274,7 +274,7 @@ class _RestaurantLoginState extends State<RestaurantPortalLogin> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'Panel de comercios Express',
+                    'Express Aliados',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       fontSize: 23,
@@ -453,7 +453,7 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
       if (snapshot.hasError || snapshot.data == null) {
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Comercios Express'),
+            title: const Text('Express Aliados'),
             actions: [
               IconButton(onPressed: _logout, icon: const Icon(Icons.logout)),
             ],
@@ -515,7 +515,7 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
       if (application['status'] == 'pending') {
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Comercios Express'),
+            title: const Text('Express Aliados'),
             actions: [
               IconButton(
                 onPressed: () => setState(_load),
@@ -560,7 +560,7 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
       }
       return Scaffold(
         appBar: AppBar(
-          title: const Text('Comercios Express'),
+          title: const Text('Express Aliados'),
           actions: [
             IconButton(onPressed: _logout, icon: const Icon(Icons.logout)),
           ],
