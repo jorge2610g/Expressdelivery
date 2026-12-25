@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #909) **Reserva de viajes solo por el servidor, código de WhatsApp y registro de conductor.** Un pasajero ya no puede asignarse un conductor reservado (migración `20261212060000`, aplicada el 2026-12-25). Escribir el código de WhatsApp ya no da error y el registro de conductor no falla al aparecer pasos nuevos. En Android, con el próximo APK.
 - (PR #1190) **Estado actual al día.** Express Admin 1.1.8 (56), generado y publicado en la web del panel. Solo documentación.
 - (PR #1189) **Estado actual al día.** La 211 ya está en Prueba interna y Express Restaurante 2.0.6, generado. Solo documentación.
 - (PR #1188) **Fotos de recogida y entrega en los pedidos de restaurante y súper.** El repartidor toma la foto al retirar y otra antes del código del cliente; si no puede, indica el motivo. La de entrega la ven el cliente y el local, con el pedido entregado; las dos, solo el administrador. Migración `20261228080000`, aplicada. El repartidor las toma con Android 1.6.22+211, pedido en este mismo PR para Prueba interna; el local las ve en Express Restaurante 2.0.6 (2006). Sin interruptor nuevo. Sin probar en teléfono.
