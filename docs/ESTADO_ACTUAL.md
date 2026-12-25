@@ -17,7 +17,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## En espera del próximo APK
 
-- **Express 1.6.22 (211), pedida el 2026-12-24 para Prueba interna.** Lleva #1188: las fotos en los pedidos de restaurante y súper. Falta la prueba en teléfono; no se promueve a Producción sin orden del propietario.
+- **Express 1.6.22 (211), subida el 2026-12-24 a Prueba interna.** Lleva #1188: las fotos en los pedidos de restaurante y súper. Falta la prueba en teléfono; no se promueve a Producción sin orden del propietario.
 - **Express 1.6.21 (210), subida el 2026-12-24 a Prueba interna.** Lleva #1179, #1180, #1182, #1184 y #1185. Falta la prueba en teléfono; no se promueve a Producción sin orden del propietario.
 - **Express 1.6.20 (209), subida el 2026-12-24 a Prueba interna.** El inicio con los 4 servicios (#1179) no va en ella. Falta la prueba en teléfono; no se promueve a Producción sin orden del propietario. Lleva #1177 y además: #1118 a #1121, #1124 a #1129, #1131, #1132, #1137 y #1138, el ícono navideño, #1161 (la app se cerraba al elegir el destino en Android 14 o superior; arreglo probable, falta confirmarlo en un teléfono) y #1162 (esqueleto del Inicio del conductor).
 - **Panel y Restaurantes:** nada pendiente. Express Admin 1.1.7 (55) lleva las fotos del vehículo y de los envíos y los adicionales por zona; Express Restaurante 2.0.6 (2006), el módulo de envíos y la foto de la entrega, también en los pedidos de la app. Generados el 2026-12-24, sin probar en teléfono. El rediseño igual a la maqueta va en Express Admin 1.1.6 (54) y en Express Restaurante 2.0.4 (2004), generados el 2026-12-24. Qué quedó distinto en el panel y por qué: `Adminexpress/docs/CONTINUAR_MAQUETA_PANEL.md`.
