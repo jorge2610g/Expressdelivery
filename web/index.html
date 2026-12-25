@@ -34,6 +34,40 @@
         // /restaurante o una ruta que no existe dentro del portal: 404.html es la app de
         // pasajeros, así que se lleva al portal en vez de abrir la web principal.
         location.replace('/restaurantes/' + location.search + location.hash);
+      } else if (base === '/' && esMenuPropio()) {
+        // El menú propio de un local tiene su sesión aparte: también sus avisos
+        // entre pestañas.
+        var Canal = window.BroadcastChannel;
+        if (Canal) {
+          window.BroadcastChannel = class extends Canal {
+            constructor(name) { super('express-locales.' + name); }
+          };
+        }
+      }
+
+      // Las mismas reglas con que web_main.dart decide que es un menú propio.
+      function esMenuPropio() {
+        try {
+          var valido = function (raw) {
+            var v = String(raw || '').trim().toLowerCase();
+            return v.length <= 64 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(v);
+          };
+          var ruta = location.pathname.split('/')
+            .map(decodeURIComponent)
+            .filter(function (s) { return s.trim(); });
+          var q = new URLSearchParams(location.search);
+          if (ruta.length === 2 && ruta[0].toLowerCase() === 'local' && valido(ruta[1])) return true;
+          if (ruta.length === 0 && valido(q.get('local'))) return true;
+          var h = location.hash;
+          if (!(q.has('code') || q.has('error') || h.indexOf('access_token=') >= 0 ||
+              h.indexOf('error=') >= 0)) return false;
+          // Vuelta de Google: se lee la marca sin borrarla (la consume la app).
+          var marca = JSON.parse(sessionStorage.getItem('express.localStoreLogin'));
+          var edad = Date.now() - marca.at;
+          return Number.isInteger(marca.at) && edad >= 0 && edad <= 15 * 60 * 1000;
+        } catch (e) {
+          return false;
+        }
       }
     })();
   </script>

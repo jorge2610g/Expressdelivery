@@ -18,6 +18,8 @@ const activeTripStatuses = new Set([
 
 // Envíos / pedidos de restaurante: el cliente y el repartidor se llaman igual que en un viaje.
 const activeDeliveryStatuses = new Set(['accepted', 'picked_up', 'in_transit']);
+// El cliente llama al repartidor solo cuando ya lleva su pedido; el repartidor, siempre.
+const customerCallDeliveryStatuses = new Set(['picked_up', 'in_transit']);
 
 const tokenTtlSeconds = 6 * 60 * 60;
 const callInviteTimeoutSeconds = 30;
@@ -623,6 +625,15 @@ Deno.serve(async (req: Request) => {
         const delivery = await resolveActiveDelivery(admin, deliveryId, user.id, channel);
         serviceId = delivery.id;
         callerIsPassenger = delivery.customer_id === user.id;
+        // Antes de crear nada y de contar la espera entre llamadas.
+        if (callerIsPassenger && !customerCallDeliveryStatuses.has(String(delivery.status))) {
+          return json({
+            ok: false,
+            code: 'customer_call_too_early',
+            message:
+              'Podrás llamar cuando el repartidor tenga tu pedido. Mientras tanto, escríbele por el chat.',
+          }, 409);
+        }
         peerId = callerIsPassenger ? delivery.courier_id : delivery.customer_id;
         await enforceCallCooldown(admin, delivery.id, user.id, 'delivery_id');
       } else {

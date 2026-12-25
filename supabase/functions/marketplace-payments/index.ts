@@ -802,6 +802,16 @@ Deno.serve(async (req: Request) => {
 
       const {cfg,merchant:merchantPays} = await orderMercadoPago(admin, order);
       const externalReference = 'marketplace_order:' + String(order.id);
+      // Menú propio: se vuelve a él solo si el nombre es el del local del pedido.
+      let localSlug = '';
+      if (typeof body.local_slug === 'string' && body.local_slug) {
+        const {data:store} = await admin
+          .from('marketplace_merchants')
+          .select('share_slug')
+          .eq('id',order.merchant_id)
+          .maybeSingle();
+        if (store?.share_slug === body.local_slug) localSlug = body.local_slug;
+      }
       const created = await createPreference(cfg, {
         notificationUrl: merchantPays
           ? Deno.env.get('SUPABASE_URL')! +
@@ -810,7 +820,8 @@ Deno.serve(async (req: Request) => {
           : null,
         // Solo el navegador envía Origin; la app de Android no.
         returnUrl: 'https://expressviajes.online/pago/?o=' +
-          (req.headers.get('origin') ? 'web' : 'app'),
+          (req.headers.get('origin') ? 'web' : 'app') +
+          (localSlug ? '&l=' + encodeURIComponent(localSlug) : ''),
         title: 'Express Delivery · Pedido',
         description: 'Pedido de Express Delivery',
         amount: Number(order.total_amount),

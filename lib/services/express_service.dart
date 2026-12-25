@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../local_store_link.dart';
 import 'dart:typed_data';
 
 import '../driver_accept_entry_policy.dart';
@@ -812,7 +813,12 @@ class ExpressService {
   ) async {
     final response = await supabase.functions.invoke(
       'marketplace-payments',
-      body: {'action': 'order_create', 'order_id': orderId},
+      body: {
+        'action': 'order_create',
+        'order_id': orderId,
+        // Menú propio: el regreso del pago vuelve a ese menú.
+        if (activeLocalStoreSlug != null) 'local_slug': activeLocalStoreSlug,
+      },
     );
     final row = response.data;
     return row is Map
@@ -2882,6 +2888,16 @@ class ExpressService {
       'p_delivery_id': deliveryId,
       'p_channel': runtimeChannel,
     });
+  }
+
+  /// Estado actual de un delivery del que se es parte; `null` si no se ve.
+  Future<String?> deliveryStatus(String deliveryId) async {
+    final row = await supabase
+        .from('delivery_requests')
+        .select('status')
+        .eq('id', deliveryId)
+        .maybeSingle();
+    return row?['status']?.toString();
   }
 
   Future<void> advanceDelivery(String deliveryId, String status) async {

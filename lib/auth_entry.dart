@@ -175,7 +175,7 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
     return expressAuthRedirectUrl(isWeb: kIsWeb);
   }
 
-  /// Vuelta de los correos (confirmar cuenta y contraseña).
+  /// Vuelta de Google y de los correos: desde un menú propio, a ese menú.
   String _emailRedirectUrl() {
     final slug = widget.localStoreSlug;
     return kIsWeb && slug != null
@@ -197,7 +197,7 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
     FocusScope.of(context).unfocus();
     setState(() => busy = true);
     try {
-      final redirectTo = _authRedirectUrl();
+      final redirectTo = _emailRedirectUrl();
       if (kIsWeb && isSalesAdvisorPortalUri(Uri.base)) {
         await SalesPortalIntent.mark();
       }

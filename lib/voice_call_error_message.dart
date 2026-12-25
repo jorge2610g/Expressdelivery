@@ -3,11 +3,19 @@
 /// ZEGOCLOUD/Supabase may throw a minified web exception containing
 /// HTTP status and an internal code. Never expose those implementation
 /// details to an Express rider.
+/// Mismo texto que responden `zego-call` y `delivery_counterpart_phone`.
+const customerCallTooEarlyMessage =
+    'Podrás llamar cuando el repartidor tenga tu pedido. '
+    'Mientras tanto, escríbele por el chat.';
+
 String expressVoiceCallMessage(Object error) {
   final raw = error.toString();
   final normalized = raw.toLowerCase();
   if (normalized.contains('voice_microphone_denied')) {
     return 'Para hablar en una llamada, permite el acceso al micrófono en el navegador e inténtalo otra vez.';
+  }
+  if (normalized.contains('customer_call_too_early')) {
+    return customerCallTooEarlyMessage;
   }
   if (normalized.contains('call_cooldown') ||
       (normalized.contains('429') &&

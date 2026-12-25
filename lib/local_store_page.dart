@@ -61,7 +61,8 @@ class _LocalStorePageState extends State<LocalStorePage> {
   void initState() {
     super.initState();
     _cart.items.addAll(deliveryCartFromJson(widget.initialCart));
-    if (widget.userId != null) showLocalStorePath(widget.slug);
+    // También sin sesión: tras una vuelta de Google fallida, recargar se queda aquí.
+    showLocalStorePath(widget.slug);
   }
 
   @override

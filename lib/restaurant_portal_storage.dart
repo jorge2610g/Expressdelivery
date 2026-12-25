@@ -11,28 +11,31 @@ const restaurantPortalSessionKey = 'sb-express-restaurantes-auth-token';
 /// el de la web principal.
 const restaurantPortalPkcePrefix = 'express-restaurantes.';
 
-/// Almacenamiento PKCE (code verifier) propio del portal, con prefijo en SharedPreferences.
-class RestaurantPortalPkceStorage extends GotrueAsyncStorage {
-  const RestaurantPortalPkceStorage();
+/// Code verifier PKCE guardado en SharedPreferences con un prefijo propio.
+class PrefixedPkceStorage extends GotrueAsyncStorage {
+  const PrefixedPkceStorage(this.prefix);
+
+  final String prefix;
 
   @override
   Future<String?> getItem({required String key}) async =>
-      (await SharedPreferences.getInstance()).getString(
-        '$restaurantPortalPkcePrefix$key',
-      );
+      (await SharedPreferences.getInstance()).getString('$prefix$key');
 
   @override
   Future<void> removeItem({required String key}) async {
-    await (await SharedPreferences.getInstance()).remove(
-      '$restaurantPortalPkcePrefix$key',
-    );
+    await (await SharedPreferences.getInstance()).remove('$prefix$key');
   }
 
   @override
   Future<void> setItem({required String key, required String value}) async {
     await (await SharedPreferences.getInstance()).setString(
-      '$restaurantPortalPkcePrefix$key',
+      '$prefix$key',
       value,
     );
   }
+}
+
+/// Almacenamiento PKCE propio del portal.
+class RestaurantPortalPkceStorage extends PrefixedPkceStorage {
+  const RestaurantPortalPkceStorage() : super(restaurantPortalPkcePrefix);
 }

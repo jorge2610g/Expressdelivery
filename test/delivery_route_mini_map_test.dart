@@ -95,13 +95,35 @@ void main() {
     });
   }
 
-  testWidgets('sin ruta se dibujan puntos y no un camino', (tester) async {
-    await pump(tester, store, homes['sur']!, const []);
-    final line = tester
-        .widget<PolylineLayer>(find.byType(PolylineLayer))
-        .polylines
-        .single;
-    expect(line.pattern, isNot(const StrokePattern.solid()));
+  testWidgets('sin ruta no se dibuja ninguna línea; reintenta sola hasta tenerla',
+      (tester) async {
+    final home = homes['sur']!;
+    var calls = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 340,
+          child: DeliveryRouteMiniMap(
+            store: store,
+            home: home,
+            loadRoute: (a, b) async => ++calls < 3 ? const [] : [a, b],
+          ),
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(calls, 1);
+    expect(find.byType(PolylineLayer), findsNothing);
+    expect(find.bySemanticsLabel('Local'), findsOneWidget);
+    expect(find.bySemanticsLabel('Entrega'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(calls, 2);
+    expect(find.byType(PolylineLayer), findsNothing);
+    await tester.pump(const Duration(seconds: 15));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(calls, 3);
+    expect(find.byType(PolylineLayer), findsOneWidget);
     expect(tester.takeException(), isNull);
     await close(tester);
   });

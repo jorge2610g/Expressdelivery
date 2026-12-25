@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'zone_services_live.dart';
 import 'design/express_skeleton.dart';
+import 'road_route.dart';
 import 'passenger_service_bar.dart';
 import 'friendly_app_error.dart';
 import 'dart:convert';
@@ -47,7 +48,8 @@ import 'design/passenger_palette.dart';
 import 'market_mp_payment_page.dart';
 import 'services/express_service.dart';
 import 'tracked_market_order.dart';
-import 'trip_contact_options.dart' show openDeliveryContact;
+import 'trip_contact_options.dart'
+    show customerCanCallCourier, openDeliveryContact;
 
 part 'market_store_page.dart';
 part 'market_service_home.dart';
@@ -4700,7 +4702,9 @@ class _DeliveryCheckoutV2Page extends StatefulWidget {
 }
 
 class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
-  String paymentMethod = 'cash';
+  // Vacío hasta que la cotización diga qué tiene prendido el local.
+  String paymentMethod = '';
+  bool quoteFailed = false;
   String deliveryOption = 'door';
   double tip = 0;
   double donation = 0;
@@ -4800,6 +4804,7 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
     bool silent = false,
   }) async {
     final request = ++_quoteRequest;
+    if (mounted && quoteFailed) setState(() => quoteFailed = false);
     try {
       final distance = _distanceKm(
         _dNumber(merchant['latitude']) == 0
@@ -4830,6 +4835,7 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
       final previous = paymentMethod;
       setState(() {
         quote = value;
+        quoteFailed = false;
         paymentMethod = marketPaymentMethodFor(value, previous);
       });
       if (hadQuote && previous.isNotEmpty && previous != paymentMethod) {
@@ -4855,12 +4861,97 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
         }
       }
     } catch (e) {
+      if (mounted && request == _quoteRequest && quote == null) {
+        setState(() => quoteFailed = true);
+      }
       if (mounted && !silent) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(friendlyAppError(e))));
       }
     }
+  }
+
+  List<Widget> _paymentCards() => [
+    for (final method in marketPaymentMethodsOf(quote)) ...[
+      switch (method) {
+        'cash' => _paymentCard(
+          method,
+          'Efectivo',
+          'Paga al recibir',
+          Icons.payments_rounded,
+        ),
+        // En Bolivia el servidor convierte la transferencia en QR automático
+        // (VeriPagos; en Prueba, QR de prueba).
+        'transfer' => _paymentCard(
+          method,
+          zone['country_code']?.toString().toUpperCase() == 'BO'
+              ? 'QR'
+              : realQrTest
+              ? 'QR Veripagos'
+              : 'Transferencia',
+          zone['country_code']?.toString().toUpperCase() == 'BO'
+              ? 'Pago automático con QR'
+              : realQrTest
+              ? 'Prueba real · 1 Bs'
+              : 'Al local · Banco',
+          Icons.qr_code_2_rounded,
+        ),
+        _ => _paymentCard(
+          method,
+          'Mercado Pago',
+          'Paga directo al local',
+          Icons.credit_card_rounded,
+        ),
+      },
+      const SizedBox(width: 8),
+    ],
+  ];
+
+  Widget _paymentCard(
+    String value,
+    String label,
+    String subtitle,
+    IconData icon,
+  ) => _PaymentChoiceCard(
+    value: value,
+    label: label,
+    subtitle: subtitle,
+    icon: icon,
+    selected: paymentMethod == value,
+    onTap: () => setState(() => paymentMethod = value),
+  );
+
+  Widget _paymentMethods() {
+    if (quote != null) {
+      return ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          if (paymentMethod.isEmpty)
+            Center(
+              child: Text(
+                'Este local no tiene métodos de pago activos ahora.',
+                style: TextStyle(color: _dText(context)),
+              ),
+            ),
+          ..._paymentCards(),
+        ],
+      );
+    }
+    if (quoteFailed) {
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            'No pudimos cargar los métodos de pago',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: _dText(context)),
+          ),
+          TextButton(onPressed: _requote, child: const Text('Reintentar')),
+        ],
+      );
+    }
+    return const ExpressSkeleton.inline(ExpressSkeletonKind.list, count: 1);
   }
 
   String _paymentName(String method) => switch (method) {
@@ -5021,6 +5112,8 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
                       : Text(
                           closed
                               ? kMarketClosedButton
+                              : quote == null
+                              ? 'Confirmar'
                               : (_willPayWithQr
                                         ? 'Pagar con QR · '
                                         : 'Confirmar · ') +
@@ -5236,67 +5329,7 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
           _CheckoutBlock(
             title: 'Método de pago',
             icon: Icons.payments_outlined,
-            child: SizedBox(
-              height: 96,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  if (paymentMethod.isEmpty)
-                    Center(
-                      child: Text(
-                        'Este local no tiene métodos de pago activos ahora.',
-                        style: TextStyle(color: _dText(context)),
-                      ),
-                    ),
-                  if (quote?['cash_enabled'] != false) ...[
-                    _PaymentChoiceCard(
-                      value: 'cash',
-                      label: 'Efectivo',
-                      subtitle: 'Paga al recibir',
-                      icon: Icons.payments_rounded,
-                      selected: paymentMethod == 'cash',
-                      onTap: () => setState(() => paymentMethod = 'cash'),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  if (quote?['transfer_enabled'] != false) ...[
-                    _PaymentChoiceCard(
-                      value: 'transfer',
-                      // En Bolivia el servidor convierte la transferencia en
-                      // QR automático (VeriPagos; en Prueba, QR de prueba).
-                      label:
-                          zone['country_code']?.toString().toUpperCase() == 'BO'
-                          ? 'QR'
-                          : realQrTest
-                          ? 'QR Veripagos'
-                          : 'Transferencia',
-                      subtitle:
-                          zone['country_code']?.toString().toUpperCase() == 'BO'
-                          ? 'Pago automático con QR'
-                          : realQrTest
-                          ? 'Prueba real · 1 Bs'
-                          : 'Al local · Banco',
-                      icon: Icons.qr_code_2_rounded,
-                      selected: paymentMethod == 'transfer',
-                      onTap: () => setState(() => paymentMethod = 'transfer'),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  if (quote?['mercado_pago_enabled'] == true) ...[
-                    _PaymentChoiceCard(
-                      value: 'mercado_pago',
-                      label: 'Mercado Pago',
-                      subtitle: 'Paga directo al local',
-                      icon: Icons.credit_card_rounded,
-                      selected: paymentMethod == 'mercado_pago',
-                      onTap: () =>
-                          setState(() => paymentMethod = 'mercado_pago'),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                ],
-              ),
-            ),
+            child: SizedBox(height: 96, child: _paymentMethods()),
           ),
           const SizedBox(height: 8),
           Row(
@@ -5695,6 +5728,19 @@ MarketMpPaymentPage _mpPaymentPage(
   verify: () => service.marketplaceVerifyOnlinePayment(orderId),
   readOrder: () => service.marketplaceOrderDetail(orderId),
   onDone: onDone,
+);
+
+/// El paso de pago suelto, para probarlo.
+@visibleForTesting
+Widget marketCheckoutPage({
+  required ExpressService service,
+  required List<DeliveryCartItem> items,
+  required Map<String, dynamic> home,
+}) => _DeliveryCheckoutV2Page(
+  service: service,
+  items: items,
+  home: home,
+  onOrderPlaced: () {},
 );
 
 /// Seguimiento de un pedido, para abrirlo desde «En curso» en el inicio.
@@ -6313,7 +6359,11 @@ class _DeliveryOrderTrackingPageState
             ),
           ),
         // Misma llamada del taxi (internet con plan B de llamada normal).
-        if (showDriver && deliveryId.isNotEmpty && courierId.isNotEmpty)
+        // Solo cuando ya lleva el pedido; antes, chat.
+        if (showDriver &&
+            deliveryId.isNotEmpty &&
+            courierId.isNotEmpty &&
+            customerCanCallCourier(status))
           ExpressTripQuickAction(
             icon: Icons.phone_outlined,
             label: 'Llamar',
@@ -7387,7 +7437,7 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
 
 /// Ruta por calles (mismo proveedor que el viaje de taxi: `ExpressMapProvider.
 /// drivingRoute`, el que envuelve `_expressRoadRoute` en video_style_home.dart).
-/// Si falla o solo hay línea recta, devuelve vacío y el mapa dibuja recta.
+/// Si falla o solo hay línea recta, devuelve vacío y el mapa no dibuja nada.
 Future<List<LatLng>> _dRoadRoute(LatLng from, LatLng to) async {
   try {
     final route = await ExpressMapProvider.drivingRoute(from: from, to: to);
@@ -7434,13 +7484,18 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
 
   // Ruta por calles: se recalcula solo al cambiar de etapa o si el repartidor
   // se mueve más de ~80 m desde el último cálculo.
-  List<LatLng> _road = const [];
-  String? _roadStage;
-  LatLng? _roadFrom;
-  bool _roadLoading = false;
+  late final RoadRoute _road = RoadRoute(
+    load: _dRoadRoute,
+    onChanged: () {
+      if (mounted) setState(() {});
+    },
+  );
+  String _stage = 'none';
+  int _routeLength = 0;
 
   @override
   void dispose() {
+    _road.dispose();
     _mapController.dispose();
     super.dispose();
   }
@@ -7452,37 +7507,12 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
     return LatLng(lat, lng);
   }
 
-  void _syncRoad(String stage, LatLng from, LatLng to) {
-    final moved = _roadFrom == null
-        ? 1.0
-        : _distanceKm(
-            _roadFrom!.latitude,
-            _roadFrom!.longitude,
-            from.latitude,
-            from.longitude,
-          );
-    if (_roadLoading || (_roadStage == stage && moved < 0.08)) return;
-    _roadLoading = true;
-    final stageChanged = _roadStage != stage;
-    _roadStage = stage;
-    _roadFrom = from;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final points = await _dRoadRoute(from, to);
-      _roadLoading = false;
-      if (!mounted || _roadStage != stage) return;
-      setState(() {
-        _road = points;
-        if (stageChanged) _fitKey = null;
-      });
-    });
-  }
-
   void _fit(List<LatLng> points, {bool force = false}) {
     if (points.length < 2) return;
     // Al subir o bajar la tarjeta la ruta se vuelve a encuadrar siempre.
     if (force || _fitInset != widget.bottomInset) _userMoved = false;
     final key =
-        '$_roadStage:${points.length}:${_road.length}:${widget.bottomInset.round()}';
+        '$_stage:${points.length}:$_routeLength:${widget.bottomInset.round()}';
     if (!force &&
         (_userMoved || (_fitKey == key && _fitInset == widget.bottomInset))) {
       return;
@@ -7573,16 +7603,14 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
       routeStage = 'store_to_customer';
     }
     if (routeFrom != null && routeTo != null) {
-      _syncRoad(routeStage, routeFrom, routeTo);
+      _road.request(routeStage, routeFrom, routeTo);
+    } else {
+      _road.cancel();
     }
-    // Si el enrutamiento falla (o aún no responde), línea recta.
-    final straight = <LatLng>[
-      if (routeFrom != null) routeFrom,
-      if (routeTo != null) routeTo,
-    ];
-    final route = _road.length >= 2 && _roadStage == routeStage
-        ? _road
-        : straight;
+    // Sin ruta por calles solo se ven los marcadores: nunca una recta.
+    final route = _road.pointsFor(routeStage);
+    _stage = routeStage;
+    _routeLength = route.length;
     final fitPoints = route.length >= 2 ? route : available;
     _fit(fitPoints);
 

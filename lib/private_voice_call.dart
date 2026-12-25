@@ -1665,7 +1665,8 @@ class ExpressPrivateVoiceCall {
           classifyVoiceFailure(error) == VoiceFailureKind.monthlyLimit;
       if (limit) {
         _noteMonthlyLimit(error);
-      } else if (!error.toString().contains('peer_calls_unavailable')) {
+      } else if (!error.toString().contains('peer_calls_unavailable') &&
+          !error.toString().contains('customer_call_too_early')) {
         unawaited(
           AppErrorReporter.capture(
             error,
