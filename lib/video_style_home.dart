@@ -10692,7 +10692,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
   List<DriverHeatCell> driverHeatCells = const [];
   Timer? driverHeatTimer;
   late final DriverZoneExtrasController zoneExtras =
-      DriverZoneExtrasController(widget.service);
+      DriverZoneExtrasController(widget.service)
+        ..addListener(_onZoneExtrasChanged);
+  // Con los barrios a la vista, el mapa del Inicio va en oscuro («Noche»).
+  bool _zoneNight = false;
+
+  void _onZoneExtrasChanged() {
+    if (!mounted || zoneExtras.showing == _zoneNight) return;
+    setState(() => _zoneNight = zoneExtras.showing);
+  }
   DateTime? driverLastLocationSyncAt;
   LatLng? driverLastSyncedPoint;
   double? driverLastSyncedHeading;
@@ -15351,7 +15359,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
         final markers = <Marker>[];
         final showHeat = data?.activeTrip == null && data?.activeDelivery == null;
         final approved = data?.profile['approval_status'] == 'approved';
-
+        final night = _zoneNight && approved && showHeat;
+        final baseTheme = Theme.of(context);
+        final mapTheme = night ? _driverNightTheme(baseTheme) : baseTheme;
+        final mapDark = night || _riderHomeDark(context);
 
 
         Map<String, dynamic>? driverPopupRide;
@@ -15524,13 +15535,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 Positioned.fill(
                   key: const ValueKey('driver-vector-basemap'),
                   child: ColoredBox(
-                    color: _riderHomeDark(context)
+                    color: mapDark
                         ? const Color(0xFF17233A)
                         : const Color(0xFFF2EFE9),
                     child: ExpressVectorBasemap(
                       controller: driverVectorMap,
                       token: ExpressMapProvider.publicTokenForVectorMap,
-                      dark: _riderHomeDark(context),
+                      dark: mapDark,
                       latitude: (current ?? expressFallback).latitude,
                       longitude: (current ?? expressFallback).longitude,
                       zoom: current == null ? 13 : 15,
@@ -15552,14 +15563,16 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 // Llave fija: al activar o quitar el mapa vectorial el
                 // FlutterMap no se recrea.
                 key: const ValueKey('driver-flutter-map'),
-                child: FlutterMap(
+                // Siempre presente: cambiar de tema no recrea el mapa.
+                child: Theme(
+                  data: mapTheme,
+                  child: FlutterMap(
                   mapController: mapController,
                   options: MapOptions(
                     minZoom: 9,
                     backgroundColor: driverVectorMapTest
                         ? Colors.transparent
-                        : ExpressMapProvider.mapBackground(
-                            _riderHomeDark(context)),
+                        : ExpressMapProvider.mapBackground(mapDark),
                     initialCenter: current ?? expressFallback,
                     initialZoom: current == null ? 13 : 15,
                     onTap: (_, point) {
@@ -15588,20 +15601,22 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     },
                   ),
                   children: [
-                    if (!driverVectorMapTest) _expressMapTileLayer(context),
+                    if (!driverVectorMapTest)
+                      const Builder(builder: _expressMapTileLayer),
                     if (driverPopupJob == null && showHeat)
                       ListenableBuilder(
                         listenable:
                             Listenable.merge([zoneExtras, driverPosition]),
                         builder: (context, _) {
-                          final slot = zoneExtras.slot;
-                          if (approved && zoneExtras.showing && slot != null) {
+                          if (approved && zoneExtras.showing) {
                             return DriverZoneExtrasLayer(
                               extras: zoneExtras.data,
-                              slot: slot,
+                              slot: zoneExtras.slot,
                               selectedZoneId: zoneExtras.selectedZoneId,
                               driver: driverPosition.value ?? current,
+                              heat: driverHeatCells,
                               onZone: zoneExtras.toggleZone,
+                              onRefresh: () => unawaited(zoneExtras.refresh()),
                             );
                           }
                           return driverHeatCells.isEmpty
@@ -15771,6 +15786,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     const ExpressMapAttribution(),
                   ],
                 ),
+                ),
               ),
               if (driverVectorMapTest)
                 Positioned(
@@ -15810,7 +15826,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   top: 8,
                   left: 12,
                   right: 12,
-                  child: SafeArea(
+                  child: Theme(
+                    data: mapTheme,
+                    child: SafeArea(
                     bottom: false,
                     child: _DriverHomeHeader(
                       idle: !hasActiveDriverService && driverPopupJob == null,
@@ -15861,6 +15879,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                           ? null
                           : DriverPhotoReuploadBanner(service: widget.service),
                     ),
+                  ),
                   ),
                 ),
               if (driverNav.active)
@@ -15958,7 +15977,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   !offerWaiting)
                 Align(
                   alignment: Alignment.bottomCenter,
-                  child: _MeasureSize(
+                  child: Theme(
+                    data: mapTheme,
+                    child: _MeasureSize(
                     enabled: true,
                     onChange: (size) => _onDriverPanelResized(size.height),
                     child: KeyedSubtree(
@@ -16009,26 +16030,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                           margin:
                                               const EdgeInsets.only(right: 10),
                                         ),
-                                        if (approved &&
-                                            showHeat &&
-                                            driverPopupJob == null)
-                                          ListenableBuilder(
-                                            listenable: zoneExtras,
-                                            builder: (context, _) => !zoneExtras
-                                                    .data.visible
-                                                ? const SizedBox.shrink()
-                                                : Padding(
-                                                    padding:
-                                                        const EdgeInsets.only(
-                                                            top: 10, right: 10),
-                                                    child:
-                                                        DriverZoneExtrasSwitch(
-                                                      extras: zoneExtras.showing,
-                                                      onChanged: zoneExtras
-                                                          .setPreference,
-                                                    ),
-                                                  ),
-                                          ),
                                       ],
                                     ),
                                   ),
@@ -16194,6 +16195,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     ),
                   ),
                     ],
+                  ),
                   ),
                   ),
                   ),
@@ -23252,6 +23254,24 @@ String _deliveryStatus(String? value, {bool restaurantOrder = false}) {
 bool _riderHomeDark(BuildContext context) {
   return Theme.of(context).brightness == Brightness.dark;
 }
+
+/// Tema oscuro del Inicio del conductor cuando el mapa va en «Noche».
+ThemeData _driverNightTheme(ThemeData base) =>
+    base.brightness == Brightness.dark
+    ? base
+    : base.copyWith(
+        brightness: Brightness.dark,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF1A73E8),
+          brightness: Brightness.dark,
+        ),
+        scaffoldBackgroundColor: const Color(0xFF14161A),
+        iconTheme: const IconThemeData(color: Colors.white),
+        textTheme: base.textTheme.apply(
+          bodyColor: Colors.white,
+          displayColor: Colors.white,
+        ),
+      );
 
 Widget _expressMapTileLayer(BuildContext context) {
   final dark = _riderHomeDark(context);

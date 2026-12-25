@@ -1,250 +1,104 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'driver_heat_layer.dart' show DriverHeatCell;
 import 'driver_page_kit.dart';
 
-// Adicionales por zona y hora del conductor («panal», maqueta del conductor,
-// pantalla 12). Modelo, rejilla hexagonal y capa del mapa.
+// Calor y adicionales en un solo mapa («Noche», maqueta del conductor,
+// pantalla 12). Modelo, geometría y capa del mapa.
 
 double? _number(Object? value) =>
     value is num ? value.toDouble() : double.tryParse('$value');
 
 int? _integer(Object? value) => _number(value)?.round();
 
-/// Cuadrito de la rejilla en coordenadas axiales.
-typedef HexCell = ({int q, int r});
+List<Map> _maps(Object? list) =>
+    list is List ? list.whereType<Map>().toList() : const [];
 
-String hexKey(HexCell cell) => '${cell.q},${cell.r}';
-
-HexCell? hexOfKey(String key) {
-  final parts = key.split(',');
-  if (parts.length != 2) return null;
-  final q = int.tryParse(parts[0].trim());
-  final r = int.tryParse(parts[1].trim());
-  return q == null || r == null ? null : (q: q, r: r);
+/// Verdadero si [p] está dentro del anillo (sin repetir el primer punto).
+bool zoneRingContains(List<LatLng> ring, LatLng p) {
+  var inside = false;
+  for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    final a = ring[i], b = ring[j];
+    if ((a.latitude > p.latitude) != (b.latitude > p.latitude) &&
+        p.longitude <
+            (b.longitude - a.longitude) *
+                    (p.latitude - a.latitude) /
+                    (b.latitude - a.latitude) +
+                a.longitude) {
+      inside = !inside;
+    }
+  }
+  return inside;
 }
 
-/// Rejilla de hexágonos de punta arriba. Es la misma en SQL, app y panel.
-class HexGrid {
-  final double lat;
-  final double lng;
-  final double radius;
-  const HexGrid({required this.lat, required this.lng, this.radius = 50});
-
-  double get _metersPerLng => math.cos(lat * math.pi / 180) * 111320;
-
-  /// Punto a [mx] metros al este y [my] al norte del origen.
-  LatLng point(double mx, double my) =>
-      LatLng(lat + my / 110540, lng + mx / _metersPerLng);
-
-  LatLng center(HexCell c) =>
-      point(radius * math.sqrt(3) * (c.q + c.r / 2), radius * 1.5 * c.r);
-
-  HexCell cellAt(LatLng p) {
-    final mx = (p.longitude - lng) * _metersPerLng;
-    final my = (p.latitude - lat) * 110540;
-    final x = (math.sqrt(3) / 3 * mx - my / 3) / radius;
-    final z = (2 / 3 * my) / radius;
-    final y = -x - z;
-    var rx = (x + .5).floor();
-    var ry = (y + .5).floor();
-    var rz = (z + .5).floor();
-    final dx = (rx - x).abs(), dy = (ry - y).abs(), dz = (rz - z).abs();
-    if (dx > dy && dx > dz) {
-      rx = -ry - rz;
-    } else if (dy > dz) {
-      ry = -rx - rz;
-    } else {
-      rz = -rx - ry;
-    }
-    return (q: rx, r: rz);
+/// Metros de [p] al borde más cercano del anillo.
+double zoneRingMeters(List<LatLng> ring, LatLng p) {
+  final kx = 111320 * math.cos(p.latitude * math.pi / 180);
+  const ky = 110540.0;
+  var best = double.infinity;
+  for (var i = 0; i < ring.length; i++) {
+    final a = ring[i], b = ring[(i + 1) % ring.length];
+    final ax = (a.longitude - p.longitude) * kx;
+    final ay = (a.latitude - p.latitude) * ky;
+    final dx = (b.longitude - a.longitude) * kx;
+    final dy = (b.latitude - a.latitude) * ky;
+    final t = (-(ax * dx + ay * dy) / math.max(dx * dx + dy * dy, 1e-9)).clamp(
+      0.0,
+      1.0,
+    );
+    final x = ax + t * dx, y = ay + t * dy;
+    best = math.min(best, x * x + y * y);
   }
-
-  // Vértices en una malla entera (x en √3·R/2, y en R/2), en el orden
-  // 60·i − 90 grados: así dos cuadritos vecinos comparten lados exactos.
-  static const List<(int, int)> _vertices = [
-    (0, -2),
-    (1, -1),
-    (1, 1),
-    (0, 2),
-    (-1, 1),
-    (-1, -1),
-  ];
-
-  LatLng _lattice((int, int) v) =>
-      point(v.$1 * radius * math.sqrt(3) / 2, v.$2 * radius / 2);
-
-  (int, int) _vertex(HexCell c, int i) =>
-      (2 * c.q + c.r + _vertices[i].$1, 3 * c.r + _vertices[i].$2);
-
-  List<LatLng> corners(HexCell c) => [
-    for (var i = 0; i < 6; i++) _lattice(_vertex(c, i)),
-  ];
-
-  /// Bordes del grupo en la malla entera: solo los lados que no comparten dos
-  /// cuadritos. Cada vuelta llega sin repetir el primer punto.
-  List<List<(int, int)>> _loops(Iterable<HexCell> cells) {
-    final edges = <((int, int), (int, int))>{};
-    for (final cell in cells.toSet()) {
-      for (var i = 0; i < 6; i++) {
-        final a = _vertex(cell, i), b = _vertex(cell, (i + 1) % 6);
-        if (!edges.remove((b, a))) edges.add((a, b));
-      }
-    }
-    final next = {for (final (a, b) in edges) a: b};
-    final loops = <List<(int, int)>>[];
-    while (next.isNotEmpty) {
-      final start = next.keys.first;
-      final loop = [start];
-      var at = next.remove(start);
-      while (at != null && at != start) {
-        loop.add(at);
-        at = next.remove(at);
-      }
-      loops.add(loop);
-    }
-    return loops;
-  }
-
-  /// Contorno único, cada vuelta cerrada.
-  List<List<LatLng>> outline(Iterable<HexCell> cells) => [
-    for (final loop in _loops(cells))
-      [for (final v in loop) _lattice(v), _lattice(loop.first)],
-  ];
-
-  /// La zona como polígonos rellenos, con sus huecos. Con [smooth] en 1 los
-  /// dientes del panal quedan rectos; vecinas siguen compartiendo el borde.
-  List<HexArea> areas(Iterable<HexCell> cells, {double smooth = 0}) {
-    final outers = <(List<(int, int)>, int, List<List<(int, int)>>)>[];
-    final holes = <List<(int, int)>>[];
-    for (final loop in _loops(cells)) {
-      var area = 0;
-      for (var i = 0; i < loop.length; i++) {
-        final a = loop[i], b = loop[(i + 1) % loop.length];
-        area += a.$1 * b.$2 - b.$1 * a.$2;
-      }
-      area > 0 ? outers.add((loop, area, [])) : holes.add(loop);
-    }
-    outers.sort((a, b) => a.$2.compareTo(b.$2));
-    for (final hole in holes) {
-      // La vuelta exterior más chica que lo contiene.
-      for (final outer in outers) {
-        if (_inside(hole.first, outer.$1)) {
-          outer.$3.add(hole);
-          break;
-        }
-      }
-    }
-    List<LatLng> ring(List<(int, int)> loop) {
-      final n = loop.length;
-      return [
-        for (var i = 0; i < n; i++)
-          () {
-            final v = loop[i], a = loop[(i + n - 1) % n], b = loop[(i + 1) % n];
-            final x = v.$1 + smooth * ((a.$1 + b.$1) / 2 - v.$1) / 2;
-            final y = v.$2 + smooth * ((a.$2 + b.$2) / 2 - v.$2) / 2;
-            return point(x * radius * math.sqrt(3) / 2, y * radius / 2);
-          }(),
-      ];
-    }
-
-    return [
-      for (final (outer, _, inner) in outers)
-        (outer: ring(outer), holes: [for (final h in inner) ring(h)]),
-    ];
-  }
-
-  static bool _inside((int, int) p, List<(int, int)> loop) {
-    var inside = false;
-    for (var i = 0, j = loop.length - 1; i < loop.length; j = i++) {
-      final a = loop[i], b = loop[j];
-      if ((a.$2 > p.$2) != (b.$2 > p.$2) &&
-          p.$1 < (b.$1 - a.$1) * (p.$2 - a.$2) / (b.$2 - a.$2) + a.$1) {
-        inside = !inside;
-      }
-    }
-    return inside;
-  }
-
-  static const List<(int, int)> _neighbors = [
-    (1, -1),
-    (1, 0),
-    (0, 1),
-    (-1, 1),
-    (-1, 0),
-    (0, -1),
-  ];
-
-  /// Sitios para la etiqueta, el mejor primero: los cuadritos más lejos del
-  /// borde (y entre ellos, los más cercanos al medio). Siempre son de la zona.
-  List<HexCell> interior(Iterable<HexCell> cells) {
-    final all = cells.toSet();
-    if (all.isEmpty) return const [];
-    Iterable<HexCell> around(HexCell c) =>
-        _neighbors.map((n) => (q: c.q + n.$1, r: c.r + n.$2));
-    final depth = <HexCell, int>{
-      for (final c in all)
-        if (!around(c).every(all.contains)) c: 0,
-    };
-    var edge = depth.keys.toList();
-    while (edge.isNotEmpty) {
-      final next = <HexCell>[];
-      for (final c in edge) {
-        for (final n in around(c)) {
-          if (all.contains(n) && !depth.containsKey(n)) {
-            depth[n] = depth[c]! + 1;
-            next.add(n);
-          }
-        }
-      }
-      edge = next;
-    }
-    var q = 0.0, r = 0.0;
-    for (final c in all) {
-      q += c.q / all.length;
-      r += c.r / all.length;
-    }
-    double far(HexCell c) {
-      final dq = c.q - q, dr = c.r - r;
-      return dq * dq + dq * dr + dr * dr;
-    }
-
-    return all.toList()..sort((a, b) {
-      final d = depth[b]!.compareTo(depth[a]!);
-      return d != 0 ? d : far(a).compareTo(far(b));
-    });
-  }
+  return math.sqrt(best);
 }
 
-/// Polígono de una zona: borde exterior y huecos.
-typedef HexArea = ({List<LatLng> outer, List<List<LatLng>> holes});
+/// Barrio con su forma real y lo que pasa en él ahora.
+class ZonePlace {
+  final String id;
+  final String name;
 
-/// Ancho en pantalla (px) de un cuadrito con el acercamiento actual.
-double zoneExtraCellPx(MapCamera camera, HexGrid grid) =>
-    (camera.latLngToScreenOffset(grid.point(grid.radius * math.sqrt(3), 0)) -
-            camera.latLngToScreenOffset(grid.point(0, 0)))
-        .distance;
+  /// Anillo exterior, sin repetir el primer punto.
+  final List<LatLng> ring;
 
-/// 0: lejos, solo el polígono; 1: cerca, cuadritos normales. Entre 12 y 24 px
-/// los bordes de los cuadritos van apareciendo.
-double zoneExtraDetail(double cellPx) => ((cellPx - 12) / 12).clamp(0.0, 1.0);
+  /// Cuánto piden ahora, de 0 a 1.
+  final double heat;
+
+  /// Adicional de ahora; null si no hay.
+  final double? amount;
+
+  /// 'demand', 'schedule' o null.
+  final String? source;
+
+  const ZonePlace({
+    required this.id,
+    required this.name,
+    required this.ring,
+    this.heat = 0,
+    this.amount,
+    this.source,
+  });
+
+  bool contains(LatLng p) => zoneRingContains(ring, p);
+}
 
 class ZoneExtraZone {
   final String id;
+  final String placeId;
   final String name;
   final double amount;
-  final List<HexCell> cells;
   const ZoneExtraZone({
     required this.id,
+    required this.placeId,
     required this.name,
     required this.amount,
-    required this.cells,
   });
-
-  bool contains(HexCell cell) => cells.contains(cell);
 }
 
 class ZoneExtraSlot {
@@ -272,13 +126,21 @@ class ZoneExtraSlot {
 
   /// «de 17:00 a 19:00».
   String get long => 'de ${_clock(start)} a ${_clock(end)}';
+
+  /// Lo que paga el barrio en este horario.
+  double? amountOf(String placeId) {
+    double? amount;
+    for (final z in zones) {
+      if (z.placeId == placeId && z.amount > (amount ?? 0)) amount = z.amount;
+    }
+    return amount;
+  }
 }
 
 /// Respuesta de `my_driver_zone_extras_v1`.
 class ZoneExtras {
   final bool enabled;
   final String currency;
-  final HexGrid grid;
   final String? currentSlotId;
 
   /// Se acabó el gasto del día.
@@ -286,54 +148,74 @@ class ZoneExtras {
 
   /// El conductor llegó a su máximo de servicios con adicional.
   final bool driverDone;
+  final bool paysRides;
+  final bool paysParcels;
+  final List<ZonePlace> places;
   final List<ZoneExtraSlot> slots;
 
   const ZoneExtras({
     required this.enabled,
     this.currency = 'BOB',
-    this.grid = const HexGrid(lat: 0, lng: 0),
     this.currentSlotId,
     this.capped = false,
     this.driverDone = false,
+    this.paysRides = true,
+    this.paysParcels = false,
+    this.places = const [],
     this.slots = const [],
   });
 
   static const off = ZoneExtras(enabled: false);
 
-  /// Encendido y con horarios hoy: si no, no se muestra nada.
-  bool get visible => enabled && slots.isNotEmpty;
+  /// Encendido y con barrios: si no, se ve el mapa de calor de siempre.
+  bool get visible => enabled && places.isNotEmpty;
 
   /// Nunca lanza: lo que no se entiende, no se muestra.
   static ZoneExtras parse(Object? raw) {
     if (raw is! Map || raw['enabled'] != true) return off;
-    final grid = raw['grid'];
-    if (grid is! Map) return off;
-    final lat = _number(grid['lat']), lng = _number(grid['lng']);
-    final radius = _number(grid['radius']) ?? 50;
-    if (lat == null || lng == null || radius <= 0) return off;
-
-    List<Map> maps(Object? list) =>
-        list is List ? list.whereType<Map>().toList() : const [];
+    final places = <ZonePlace>[];
+    for (final place in _maps(raw['places'])) {
+      final id = place['id']?.toString();
+      final polygon = place['polygon'];
+      if (id == null || polygon is! List) continue;
+      final ring = <LatLng>[];
+      for (final p in polygon) {
+        if (p is! List || p.length < 2) continue;
+        final lat = _number(p[0]), lng = _number(p[1]);
+        if (lat == null || lng == null || lat.abs() > 85 || lng.abs() > 180) {
+          continue;
+        }
+        ring.add(LatLng(lat, lng));
+      }
+      if (ring.length < 3) continue;
+      final amount = _number(place['amount']);
+      final heat = _number(place['heat']) ?? 0;
+      places.add(
+        ZonePlace(
+          id: id,
+          name: '${place['name'] ?? ''}',
+          ring: ring,
+          heat: heat.isFinite ? heat.clamp(0.0, 1.0) : 0,
+          amount: amount != null && amount > 0 ? amount : null,
+          source: place['source']?.toString(),
+        ),
+      );
+    }
     final slots = <ZoneExtraSlot>[];
-    for (final slot in maps(raw['slots'])) {
+    for (final slot in _maps(raw['slots'])) {
       final start = _integer(slot['start']), end = _integer(slot['end']);
       if (start == null || end == null || end <= start) continue;
       final zones = <ZoneExtraZone>[];
-      for (final zone in maps(slot['zones'])) {
+      for (final zone in _maps(slot['zones'])) {
         final amount = _number(zone['amount']);
-        final rawCells = zone['cells'];
-        final cells = [
-          if (rawCells is List)
-            for (final key in rawCells)
-              if (hexOfKey('$key') case final HexCell cell) cell,
-        ];
-        if (amount == null || amount <= 0 || cells.isEmpty) continue;
+        final placeId = zone['place_id']?.toString();
+        if (amount == null || amount <= 0 || placeId == null) continue;
         zones.add(
           ZoneExtraZone(
-            id: '${zone['id'] ?? zone['name']}',
+            id: '${zone['id'] ?? placeId}',
+            placeId: placeId,
             name: '${zone['name'] ?? ''}',
             amount: amount,
-            cells: cells,
           ),
         );
       }
@@ -350,27 +232,33 @@ class ZoneExtras {
     return ZoneExtras(
       enabled: true,
       currency: '${raw['currency'] ?? 'BOB'}',
-      grid: HexGrid(lat: lat, lng: lng, radius: radius),
       currentSlotId: raw['current_slot']?.toString(),
       capped: raw['capped'] == true,
       driverDone: raw['driver_done'] == true,
+      paysRides: raw['pays_rides'] != false,
+      paysParcels: raw['pays_parcels'] == true,
+      places: places,
       slots: slots,
     );
   }
 
-  /// Tono 1 a 3 de un monto. Con montos 1, 2 y 3 es el monto; con otros, su
-  /// lugar entre los montos del día.
-  int level(double amount) {
-    final amounts = {
-      for (final s in slots)
-        for (final z in s.zones) z.amount,
-    }.toList()..sort();
-    if (amounts.every((a) => a == 1 || a == 2 || a == 3)) {
-      return amount.round().clamp(1, 3);
+  /// Sin adicionales disponibles no se promete ningún monto.
+  bool get promises => !capped && !driverDone;
+
+  /// Montos a la vista: los de ahora, o los de [slot] si se mira otra hora.
+  Map<String, double> amounts([ZoneExtraSlot? slot]) => {
+    if (promises)
+      for (final p in places)
+        if (slot == null ? p.amount : slot.amountOf(p.id)
+            case final double amount)
+          p.id: amount,
+  };
+
+  ZonePlace? placeAt(LatLng point) {
+    for (final p in places) {
+      if (p.contains(point)) return p;
     }
-    if (amounts.length < 2) return 2;
-    final i = amounts.indexOf(amount).clamp(0, amounts.length - 1);
-    return 1 + (i * 2 / (amounts.length - 1)).round();
+    return null;
   }
 }
 
@@ -378,160 +266,614 @@ class ZoneExtras {
 String zoneExtraLabel(num amount, String currency) =>
     '+ ${driverMoney(amount, currency)}';
 
-const _fills = [Color(0xFFC3D7F8), Color(0xFF6FA0F0), Color(0xFF0B57D0)];
-const _lines = [Color(0xFF6FA0F0), Color(0xFF0B57D0), Color(0xFF0B3E91)];
-const _selectedLine = Color(0xFF111827);
+/// «$300», como en el mapa y la tarjeta.
+String zoneExtraShortMoney(num amount, String currency) =>
+    driverMoney(amount, currency).replaceFirst(r'$ ', r'$');
 
-const _fillAlpha = .45;
-const _pillHeight = 30.0, _pillTouch = 44.0, _driverClear = 14.0;
+/// 0: de lejos, sin panal; 1: de cerca.
+double zoneExtraDetail(double zoom) => ((zoom - 14.4) / 1.1).clamp(0.0, 1.0);
 
-/// Geometría de una zona; se calcula una sola vez.
-class _ZoneShape {
-  final ZoneExtraZone zone;
-  final HexGrid grid;
-  _ZoneShape(this.zone, this.grid);
+/// Nivel del panal (cambia cada medio punto de acercamiento).
+double zoneExtraHexLevel(double zoom) => (zoom * 2).round() / 2;
 
-  /// Contorno según cuánto se suaviza (0 a 4 cuartos).
-  final _areas = <int, List<HexArea>>{};
-  List<HexArea> areas(int smooth) =>
-      _areas[smooth] ??= grid.areas(zone.cells, smooth: smooth / 4);
+/// Ancho en pantalla (px) de una celda del panal: entre 10 y 14.
+double zoneExtraHexPx(double zoom) =>
+    12 * math.pow(2, zoom - zoneExtraHexLevel(zoom)).toDouble();
 
-  late final List<({LatLng center, List<LatLng> corners})> cells = [
-    for (final c in zone.cells)
-      (center: grid.center(c), corners: grid.corners(c)),
-  ];
+// La geometría se guarda en píxeles del acercamiento 16.
+const _baseZoom = 16.0;
+const _blobReach = 2.4;
 
-  late final List<LatLng> spots = [
-    for (final c in grid.interior(zone.cells)) grid.center(c),
-  ];
+typedef _Blob = ({Offset at, double radius, double weight});
 
-  /// Lado mayor de la zona, en metros.
-  late final double meters = () {
-    var minX = double.infinity, minY = double.infinity;
-    var maxX = -double.infinity, maxY = -double.infinity;
-    for (final c in zone.cells) {
-      final x = math.sqrt(3) * (c.q + c.r / 2), y = 1.5 * c.r;
-      minX = math.min(minX, x);
-      maxX = math.max(maxX, x);
-      minY = math.min(minY, y);
-      maxY = math.max(maxY, y);
+/// Forma de un barrio ya proyectada; se calcula una sola vez.
+class _Shape {
+  final ZonePlace place;
+  final ui.Path path;
+  final Rect bounds;
+
+  /// Sitios para la etiqueta, el mejor primero. Siempre dentro del barrio.
+  final List<LatLng> spots;
+  final List<Offset> spotsAt;
+
+  /// Metros por unidad de la geometría.
+  final double unit;
+
+  /// Lado mayor, en metros.
+  double get meters => math.max(bounds.width, bounds.height) * unit;
+
+  _Shape(
+    this.place,
+    this.path,
+    this.bounds,
+    this.spots,
+    this.spotsAt,
+    this.unit,
+  );
+
+  static _Shape build(ZonePlace place, Offset Function(LatLng) project) {
+    final points = [for (final p in place.ring) project(p)];
+    final path = ui.Path()..addPolygon(points, true);
+    final bounds = path.getBounds();
+    // Puntos interiores de una malla: primero los más lejos del borde y,
+    // entre ellos, los más cercanos al medio.
+    var south = 90.0, north = -90.0, west = 180.0, east = -180.0;
+    for (final p in place.ring) {
+      south = math.min(south, p.latitude);
+      north = math.max(north, p.latitude);
+      west = math.min(west, p.longitude);
+      east = math.max(east, p.longitude);
     }
-    return grid.radius * math.max(maxX - minX + math.sqrt(3), maxY - minY + 2);
-  }();
+    final inside = <(LatLng, double)>[];
+    for (var i = 0; i < 14; i++) {
+      for (var j = 0; j < 14; j++) {
+        final p = LatLng(
+          south + (north - south) * (i + .5) / 14,
+          west + (east - west) * (j + .5) / 14,
+        );
+        if (!place.contains(p)) continue;
+        inside.add((p, zoneRingMeters(place.ring, p)));
+      }
+    }
+    var lat = 0.0, lng = 0.0;
+    for (final (p, _) in inside) {
+      lat += p.latitude / inside.length;
+      lng += p.longitude / inside.length;
+    }
+    double score((LatLng, double) c) {
+      final dy = (c.$1.latitude - lat) * 110540;
+      final dx =
+          (c.$1.longitude - lng) * 111320 * math.cos(lat * math.pi / 180);
+      return c.$2 - .5 * math.sqrt(dx * dx + dy * dy);
+    }
+
+    inside.sort((a, b) => score(b).compareTo(score(a)));
+    final spots = [for (final c in inside.take(40)) c.$1];
+    final unit =
+        40075016 *
+        math.cos(place.ring.first.latitude * math.pi / 180) /
+        (256 * math.pow(2, _baseZoom));
+    return _Shape(
+      place,
+      path,
+      bounds,
+      spots,
+      [for (final p in spots) project(p)],
+      unit,
+    );
+  }
+
+  /// Manchas de calor: los puntos de demanda que caen en el barrio o, si no
+  /// hay, sus dos mejores sitios.
+  List<_Blob> blobs(List<(Offset, double)> heat, double intensity) {
+    final radius = 250 / unit;
+    final near = [
+      for (final (at, weight) in heat)
+        if (bounds.inflate(radius * .5).contains(at) && weight > 0)
+          (at: at, radius: radius, weight: weight),
+    ];
+    if (near.isNotEmpty || spotsAt.isEmpty || intensity <= 0) return near;
+    final first = spotsAt.first;
+    var second = first;
+    for (final spot in spotsAt) {
+      if ((spot - first).distance > (second - first).distance) second = spot;
+    }
+    final size = (bounds.shortestSide * .55).clamp(180 / unit, 380 / unit);
+    return [
+      (at: first, radius: size, weight: .9),
+      (at: second, radius: size * .8, weight: .65),
+    ];
+  }
 }
 
-typedef _Label = ({_ZoneShape shape, LatLng point, bool small});
+/// Cómo se ve un barrio: cuánto azul (0 a 1) y dónde está la mancha.
+typedef _Visual = ({double on, List<_Blob> blobs});
 
-/// La zona elegida del horario: de lejos un polígono relleno, de cerca sus
-/// cuadritos, y el monto dentro de ella.
+typedef _Cell = ({_Shape shape, double field})?;
+
+/// Fondo, mancha, panal y bordes de los barrios.
+class ZoneExtrasPainter extends CustomPainter {
+  final MapCamera camera;
+  final LatLng origin;
+  final List<_Shape> _shapes;
+  final Map<String, _Visual> _from;
+  final Map<String, _Visual> _to;
+  final Animation<double> progress;
+  final String? selectedId;
+  final Map<(int, int, int), _Cell> _cells;
+
+  ZoneExtrasPainter._({
+    required this.camera,
+    required this.origin,
+    required List<_Shape> shapes,
+    required Map<String, _Visual> from,
+    required Map<String, _Visual> to,
+    required this.progress,
+    required this.selectedId,
+    required Map<(int, int, int), _Cell> cells,
+  }) : _shapes = shapes,
+       _from = from,
+       _to = to,
+       _cells = cells,
+       super(repaint: progress);
+
+  /// Cuánto azul lleva el barrio ahora mismo.
+  double intensity(String placeId) {
+    final t = Curves.easeInOut.transform(progress.value);
+    final a = _from[placeId]?.on ?? 0, b = _to[placeId]?.on ?? 0;
+    return a + (b - a) * t;
+  }
+
+  double get detail => zoneExtraDetail(camera.zoom);
+
+  /// Celdas del panal dibujadas la última vez.
+  int lastCells = 0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = math.pow(2, camera.zoom - _baseZoom).toDouble();
+    final o = camera.getOffsetFromOrigin(origin);
+    final start = camera.projectAtZoom(origin, _baseZoom);
+    final view = camera.visibleBounds;
+    final visible = Rect.fromPoints(
+      camera.projectAtZoom(view.northWest, _baseZoom) - start,
+      camera.projectAtZoom(view.southEast, _baseZoom) - start,
+    ).inflate(24 / scale);
+    canvas
+      ..save()
+      ..translate(o.dx, o.dy)
+      ..scale(scale);
+    final shown = [
+      for (final s in _shapes)
+        if (s.bounds.overlaps(visible)) s,
+    ];
+    final detail = this.detail;
+    final paint = Paint();
+    for (final s in shown) {
+      final on = intensity(s.place.id);
+      if (on <= .001) continue;
+      final strength = math.min(1.0, on * 5);
+      canvas
+        ..save()
+        ..clipPath(s.path)
+        ..drawPath(
+          s.path,
+          paint
+            ..style = PaintingStyle.fill
+            ..color = Color.fromRGBO(37, 104, 240, (.2 + .26 * on) * strength),
+        );
+      final t = Curves.easeInOut.transform(progress.value);
+      final fade = (1 - detail * .65) * strength;
+      for (final (visual, weight) in [
+        (_from[s.place.id], 1 - t),
+        (_to[s.place.id], t),
+      ]) {
+        if (visual == null || weight <= 0) continue;
+        for (final blob in visual.blobs) {
+          final a = blob.weight * fade * weight;
+          final r = blob.radius * 1.25;
+          canvas.drawCircle(
+            blob.at,
+            r,
+            Paint()
+              ..shader = ui.Gradient.radial(
+                blob.at,
+                r,
+                [
+                  Color.fromRGBO(125, 190, 255, .72 * a),
+                  Color.fromRGBO(46, 132, 255, .45 * a),
+                  const Color(0x002E84FF),
+                ],
+                const [0, .5, 1],
+              ),
+          );
+        }
+      }
+      canvas.restore();
+    }
+    lastCells = 0;
+    if (detail > 0) _paintCells(canvas, shown, visible, start, scale, detail);
+
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round;
+    for (final s in shown) {
+      final on = math.min(1.0, intensity(s.place.id) * 5);
+      // Halo suave debajo de la línea fina.
+      canvas.drawPath(
+        s.path,
+        line
+          ..strokeWidth = 5 / scale
+          ..color = Color.fromRGBO(147, 197, 253, .06 + .12 * on),
+      );
+      canvas.drawPath(
+        s.path,
+        line
+          ..strokeWidth = (1 + .4 * on) / scale
+          ..color = Color.lerp(
+            const Color(0x66EBF2FF),
+            const Color(0xF2BFDBFE),
+            on,
+          )!,
+      );
+    }
+    for (final s in shown) {
+      if (s.place.id != selectedId) continue;
+      canvas
+        ..drawPath(s.path, Paint()..color = const Color(0x21BFDBFE))
+        ..drawPath(
+          s.path,
+          line
+            ..strokeWidth = 10 / scale
+            ..color = const Color(0x5960A5FA),
+        )
+        ..drawPath(
+          s.path,
+          line
+            ..strokeWidth = 2.8 / scale
+            ..color = Colors.white,
+        );
+    }
+    canvas.restore();
+  }
+
+  /// Panal anclado al mapa: cada celda tiene su sitio fijo en el mundo.
+  void _paintCells(
+    Canvas canvas,
+    List<_Shape> shown,
+    Rect visible,
+    Offset start,
+    double scale,
+    double detail,
+  ) {
+    final level = zoneExtraHexLevel(camera.zoom);
+    final width = 12 * math.pow(2, _baseZoom - level).toDouble();
+    final radius = width / math.sqrt(3);
+    final height = radius * 1.5;
+    final drawn = math.max(0.0, radius - .8 / scale);
+    if (_cells.length > 60000) _cells.clear();
+    final buckets = <int, ui.Path>{};
+    for (var i = 0; i < shown.length; i++) {
+      final s = shown[i];
+      final on = intensity(s.place.id);
+      if (on <= .001) continue;
+      final box = s.bounds.intersect(visible).shift(start);
+      if (box.width <= 0 || box.height <= 0) continue;
+      final blobs = _to[s.place.id]?.blobs ?? const <_Blob>[];
+      for (
+        var r = (box.top / height).floor();
+        r <= (box.bottom / height).ceil();
+        r++
+      ) {
+        for (
+          var q = (box.left / width).floor() - 1;
+          q <= (box.right / width).ceil();
+          q++
+        ) {
+          final at = Offset((q + (r & 1) * .5) * width, r * height) - start;
+          final cell = _cells.putIfAbsent(((level * 2).round(), q, r), () {
+            for (final shape in _shapes) {
+              if (!shape.bounds.contains(at) || !shape.path.contains(at)) {
+                continue;
+              }
+              return (
+                shape: shape,
+                field: _field(
+                  at,
+                  _to[shape.place.id]?.blobs ?? const <_Blob>[],
+                ),
+              );
+            }
+            return null;
+          });
+          if (cell == null || !identical(cell.shape, s)) continue;
+          final field = blobs.isEmpty ? 0.0 : cell.field;
+          final tone = field > .62 ? 2 : (field > .32 ? 1 : 0);
+          final alpha =
+              (detail * math.min(1.0, on * 5) * (.16 + field * .42) * 24)
+                  .round()
+                  .clamp(0, 24);
+          if (alpha == 0) continue;
+          final path = buckets.putIfAbsent(tone * 32 + alpha, ui.Path.new);
+          path.addPolygon([
+            for (final (dx, dy) in _corners) at + Offset(dx, dy) * drawn,
+          ], true);
+          lastCells++;
+        }
+      }
+    }
+    const tones = [(62, 134, 250), (86, 156, 255), (130, 190, 255)];
+    for (final entry in buckets.entries) {
+      final (r, g, b) = tones[entry.key ~/ 32];
+      canvas.drawPath(
+        entry.value,
+        Paint()..color = Color.fromRGBO(r, g, b, (entry.key % 32) / 24),
+      );
+    }
+  }
+
+  static const _corners = [
+    (0.0, -1.0),
+    (.866, -.5),
+    (.866, .5),
+    (0.0, 1.0),
+    (-.866, .5),
+    (-.866, -.5),
+  ];
+
+  static double _field(Offset at, List<_Blob> blobs) {
+    var field = 0.0;
+    for (final blob in blobs) {
+      final d = (at - blob.at).distance / blob.radius;
+      if (d < _blobReach) {
+        field = math.max(field, blob.weight * math.exp(-d * d * 1.4));
+      }
+    }
+    return field;
+  }
+
+  @override
+  bool shouldRepaint(ZoneExtrasPainter old) =>
+      old.camera.center != camera.center ||
+      old.camera.zoom != camera.zoom ||
+      old.camera.rotation != camera.rotation ||
+      old.camera.nonRotatedSize != camera.nonRotatedSize ||
+      !identical(old._to, _to) ||
+      old.selectedId != selectedId;
+}
+
+typedef _Label = ({String id, LatLng point, bool small, double amount});
+
+const _labelHeight = 30.0, _labelTouch = 44.0, _driverClear = 18.0;
+const _labelShadows = [
+  Shadow(color: Color(0xE6050F28), blurRadius: 9, offset: Offset(0, 2)),
+  Shadow(color: Color(0x99081230), blurRadius: 3),
+];
+
+/// Los barrios del mapa «Noche»: calor, panal de cerca y el monto donde hay
+/// adicional. En reposo no se redibuja.
 class DriverZoneExtrasLayer extends StatefulWidget {
   final ZoneExtras extras;
-  final ZoneExtraSlot slot;
+
+  /// Otra hora elegida; null es ahora.
+  final ZoneExtraSlot? slot;
   final String? selectedZoneId;
   final LatLng? driver;
+  final List<DriverHeatCell> heat;
   final ValueChanged<String> onZone;
+
+  /// Se llama cada 45 s con el mapa a la vista y al volver a la app.
+  final VoidCallback? onRefresh;
   const DriverZoneExtrasLayer({
     super.key,
     required this.extras,
-    required this.slot,
     required this.selectedZoneId,
     required this.driver,
     required this.onZone,
+    this.slot,
+    this.heat = const [],
+    this.onRefresh,
   });
+
+  static const refreshEvery = Duration(seconds: 45);
 
   @override
   State<DriverZoneExtrasLayer> createState() => _DriverZoneExtrasLayerState();
 }
 
-class _DriverZoneExtrasLayerState extends State<DriverZoneExtrasLayer> {
-  // La geometría solo se rehace al cambiar de horario o llegar datos nuevos.
-  ZoneExtraSlot? _slot;
-  List<_ZoneShape> _shapes = const [];
+class _DriverZoneExtrasLayerState extends State<DriverZoneExtrasLayer>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  late final AnimationController _change =
+      AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 420),
+        value: 1,
+      )..addStatusListener((status) {
+        // Lo que se apagó deja de existir.
+        if (status == AnimationStatus.completed && _gone.isNotEmpty && mounted) {
+          setState(() => _gone = const {});
+        }
+      });
+  Timer? _timer;
+  ValueNotifier<bool>? _ticking;
 
-  List<_ZoneShape> _build() {
-    if (identical(_slot, widget.slot)) return _shapes;
-    _slot = widget.slot;
-    final grid = widget.extras.grid;
-    _labelAt.clear();
-    return _shapes = [
-      for (final zone in widget.slot.zones) _ZoneShape(zone, grid),
-    ];
-  }
+  List<_Shape> _shapes = const [];
+  LatLng? _origin;
+  Map<String, _Visual> _from = const {};
+  Map<String, _Visual> _to = const {};
+  Map<String, double> _amounts = const {};
+
+  /// Montos que se están apagando.
+  Map<String, double> _gone = const {};
+  String _signature = '';
+  Map<(int, int, int), _Cell> _cells = {};
 
   /// Último sitio de cada etiqueta.
   final _labelAt = <String, LatLng>{};
 
-  /// Dónde va cada monto sin pisar otro ni el punto del conductor. Manda el
-  /// monto mayor; de lejos la etiqueta se achica o se oculta.
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _timer = Timer.periodic(DriverZoneExtrasLayer.refreshEvery, (_) {
+      final state = WidgetsBinding.instance.lifecycleState;
+      if ((state == null || state == AppLifecycleState.resumed) &&
+          (_ticking?.value ?? true)) {
+        widget.onRefresh?.call();
+      }
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // ignore: deprecated_member_use
+    _ticking = TickerMode.getNotifier(context) as ValueNotifier<bool>?;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) widget.onRefresh?.call();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    _change.dispose();
+    super.dispose();
+  }
+
+  /// Rehace la geometría y los colores solo si cambiaron los datos.
+  void _sync(MapCamera camera) {
+    final places = widget.extras.places;
+    final same =
+        places.length == _shapes.length &&
+        [
+          for (var i = 0; i < places.length; i++)
+            places[i].id == _shapes[i].place.id &&
+                listEquals(places[i].ring, _shapes[i].place.ring),
+        ].every((v) => v);
+    final slot = widget.slot;
+    final amounts = widget.extras.amounts(slot);
+    final signature = [
+      for (final p in places)
+        '${p.id}:${amounts[p.id]}:${slot == null ? p.heat : 0}',
+      for (final c in widget.heat)
+        '${c.latitude},${c.longitude},${c.intensity}',
+      slot?.id,
+    ].join('|');
+    if (same && signature == _signature) return;
+    final origin = _origin ??= places.first.ring.first;
+    final start = camera.projectAtZoom(origin, _baseZoom);
+    Offset project(LatLng p) => camera.projectAtZoom(p, _baseZoom) - start;
+    if (!same) {
+      _shapes = [for (final p in places) _Shape.build(p, project)];
+      _labelAt.clear();
+    }
+    _signature = signature;
+    final top = amounts.values.fold(0.0, math.max);
+    final heat = slot != null
+        ? const <(Offset, double)>[]
+        : [
+            for (final c in widget.heat)
+              (project(LatLng(c.latitude, c.longitude)), c.intensity),
+          ];
+    final next = <String, _Visual>{};
+    for (var i = 0; i < _shapes.length; i++) {
+      final place = places[i], shape = _shapes[i];
+      final amount = amounts[place.id];
+      var on = slot == null ? place.heat : 0.0;
+      if (amount != null) on = math.max(on, .35 + .65 * amount / top);
+      next[place.id] = (
+        on: on,
+        blobs: on <= 0 ? const [] : shape.blobs(heat, on),
+      );
+    }
+    // Aparece, sube o se apaga suave.
+    final first = _to.isEmpty;
+    final t = Curves.easeInOut.transform(_change.value);
+    _from = {
+      for (final entry in _to.entries)
+        entry.key: t >= .5
+            ? entry.value
+            : (_from[entry.key] ?? entry.value),
+    };
+    _gone = {
+      for (final entry in _amounts.entries)
+        if (!amounts.containsKey(entry.key)) entry.key: entry.value,
+    };
+    _to = next;
+    _amounts = amounts;
+    _cells = {};
+    final still = MediaQuery.disableAnimationsOf(context);
+    final moved = next.entries.any((e) => _from[e.key]?.on != e.value.on);
+    if (first || still || !moved) {
+      _from = next;
+      _gone = const {};
+      _change.value = 1;
+    } else {
+      _change.forward(from: 0);
+    }
+  }
+
+  /// Dónde va cada monto sin pisar otro ni al conductor. Manda el monto mayor;
+  /// de lejos se achica o se oculta.
   List<_Label> _labels(
     MapCamera camera,
-    List<_ZoneShape> shapes,
-    double metersPerPx,
+    Map<String, double> amounts,
+    List<Rect> taken,
+    String? skip,
   ) {
-    final driver = widget.driver;
-    final me = driver == null
-        ? null
-        : Rect.fromCircle(
-            center: camera.latLngToScreenOffset(driver),
-            radius: _driverClear,
-          );
-    final order = [...shapes]
-      ..sort((a, b) {
-        final amount = b.zone.amount.compareTo(a.zone.amount);
-        if (amount != 0) return amount;
-        if (a.zone.id == widget.selectedZoneId) return -1;
-        if (b.zone.id == widget.selectedZoneId) return 1;
-        return b.meters.compareTo(a.meters);
-      });
-    final taken = <Rect>[];
+    final order = [
+      for (final s in _shapes)
+        if (amounts.containsKey(s.place.id) && s.place.id != skip) s,
+    ]..sort((a, b) {
+      final amount = amounts[b.place.id]!.compareTo(amounts[a.place.id]!);
+      if (amount != 0) return amount;
+      if (a.place.id == widget.selectedZoneId) return -1;
+      if (b.place.id == widget.selectedZoneId) return 1;
+      return b.meters.compareTo(a.meters);
+    });
+    final metersPerPx =
+        _shapes.first.unit * math.pow(2, _baseZoom - camera.zoom);
     final labels = <_Label>[];
     for (final shape in order) {
       final size = shape.meters / metersPerPx;
       if (size < 28) continue;
-      final text = zoneExtraLabel(shape.zone.amount, widget.extras.currency);
-      // Si grande no cabe en su zona, se prueba chica.
+      final amount = amounts[shape.place.id]!;
+      final text =
+          '+${zoneExtraShortMoney(amount, widget.extras.currency)}';
+      // Si grande no cabe en su barrio, se prueba chica.
       for (final small in [if (size >= 56) false, true]) {
-        final width = text.length * (small ? 6.8 : 8.2) + (small ? 12 : 18);
-        final height = small ? 22.0 : _pillHeight;
+        final base = small ? 13.0 : _textSize(amount);
+        final measured = _measure(
+          text,
+          shape.place.id == widget.selectedZoneId ? base * 1.12 : base,
+        );
+        final width = measured.width + 6;
+        final height = measured.height;
         Rect rect(Offset at) =>
             Rect.fromCenter(center: at, width: width, height: height);
-        bool free(Offset at) {
-          final r = rect(at);
-          return !taken.any(r.overlaps) && (me == null || !r.overlaps(me));
-        }
-
         LatLng? point;
         // Si donde estaba sigue libre, no se mueve: al acercar no salta.
-        final before = _labelAt[shape.zone.id];
+        final before = _labelAt[shape.place.id];
         for (final spot in [?before, ...shape.spots]) {
-          if (free(camera.latLngToScreenOffset(spot))) {
+          final r = rect(camera.latLngToScreenOffset(spot));
+          if (!taken.any(r.overlaps)) {
             point = spot;
             break;
           }
         }
-        // Toda la zona cae bajo el conductor: se corre lo justo a un lado,
-        // sin salirse de la zona.
-        if (point == null && me != null && shape.spots.isNotEmpty) {
-          final at = camera.latLngToScreenOffset(shape.spots.first);
-          final dy = height / 2 + 1, dx = width / 2 + 1;
-          for (final side in [
-            Offset(at.dx, me.top - dy),
-            Offset(at.dx, me.bottom + dy),
-            Offset(me.right + dx, at.dy),
-            Offset(me.left - dx, at.dy),
-          ]) {
-            if (!free(side)) continue;
-            final moved = camera.screenOffsetToLatLng(side);
-            if (shape.zone.contains(widget.extras.grid.cellAt(moved))) {
-              point = moved;
-              break;
-            }
-          }
-        }
         if (point == null) continue;
         taken.add(rect(camera.latLngToScreenOffset(point)));
-        _labelAt[shape.zone.id] = point;
-        labels.add((shape: shape, point: point, small: small));
+        _labelAt[shape.place.id] = point;
+        labels.add((
+          id: shape.place.id,
+          point: point,
+          small: small,
+          amount: amount,
+        ));
         break;
       }
     }
@@ -540,126 +882,158 @@ class _DriverZoneExtrasLayerState extends State<DriverZoneExtrasLayer> {
 
   @override
   Widget build(BuildContext context) {
-    final shapes = _build();
-    final extras = widget.extras;
     final camera = MapCamera.of(context);
-    final cellPx = zoneExtraCellPx(camera, extras.grid);
-    final detail = zoneExtraDetail(cellPx);
-    final smooth = ((1 - detail) * 4).round();
-    // Sin adicionales disponibles no se promete ningún monto.
-    final amounts = !extras.capped && !extras.driverDone;
-
-    var visible = const <({LatLng center, List<LatLng> corners})>[];
-    if (detail > 0) {
-      final view = camera.visibleBounds;
-      final lat = extras.grid.radius * 2 / 110540;
-      final lng = lat / math.cos(extras.grid.lat * math.pi / 180);
-      visible = [
-        for (final s in shapes)
-          for (final c in s.cells)
-            if (c.center.latitude >= view.south - lat &&
-                c.center.latitude <= view.north + lat &&
-                c.center.longitude >= view.west - lng &&
-                c.center.longitude <= view.east + lng)
-              c,
-      ];
+    final extras = widget.extras;
+    if (extras.places.isEmpty) return const SizedBox.shrink();
+    _sync(camera);
+    final currency = extras.currency;
+    final driver = widget.driver;
+    final here = driver == null ? null : extras.placeAt(driver);
+    final taken = <Rect>[];
+    String? bubble;
+    Rect? bubbleRect;
+    if (driver != null) {
+      final me = camera.latLngToScreenOffset(driver);
+      taken.add(Rect.fromCircle(center: me, radius: _driverClear));
+      if (here != null) {
+        final amount = _amounts[here.id];
+        bubble =
+            'Estás en ${here.name}'
+            '${amount == null ? '' : ' · +${zoneExtraShortMoney(amount, currency)}'}';
+        bubbleRect = Rect.fromCenter(
+          center: me.translate(0, -42),
+          width: math.min(280, bubble.length * 7.2 + 28),
+          height: 36,
+        );
+        taken.add(bubbleRect);
+      }
     }
+    final labels = _labels(camera, _amounts, taken, here?.id);
+    Marker label(_Label l, {required bool leaving}) {
+      final shape = _shapes.firstWhere((s) => s.place.id == l.id);
+      return Marker(
+        key: ValueKey('zone-label-${l.id}'),
+        point: l.point,
+        width: 130,
+        height: _labelTouch,
+        child: Center(
+          child: FadeTransition(
+            opacity: leaving ? ReverseAnimation(_change) : _appear(l.id),
+            child: _Amount(
+              key: ValueKey('zone-extra-${leaving ? 'gone-' : ''}${l.id}'),
+              label: '+${zoneExtraShortMoney(l.amount, currency)}',
+              semantics:
+                  '${shape.place.name}, adicional de '
+                  '${driverMoney(l.amount, currency)}',
+              size: l.small ? 13 : _textSize(l.amount),
+              selected: l.id == widget.selectedZoneId,
+              onTap: leaving ? null : () => widget.onZone(l.id),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Stack(
       children: [
-        PolygonLayer(
-          key: const ValueKey('zone-extra-areas'),
-          simplificationTolerance: 0,
-          polygons: [
-            for (final s in shapes)
-              for (final area in s.areas(smooth))
-                Polygon(
-                  points: area.outer,
-                  holePointsList: area.holes,
-                  color: _fills[extras.level(s.zone.amount) - 1].withValues(
-                    alpha: _fillAlpha,
-                  ),
+        MobileLayerTransformer(
+          child: IgnorePointer(
+            child: RepaintBoundary(
+              child: CustomPaint(
+                key: const ValueKey('zone-extra-map'),
+                size: Size.infinite,
+                painter: ZoneExtrasPainter._(
+                  camera: camera,
+                  origin: _origin!,
+                  shapes: _shapes,
+                  from: _from,
+                  to: _to,
+                  progress: _change,
+                  selectedId: widget.selectedZoneId,
+                  cells: _cells,
                 ),
-          ],
-        ),
-        if (visible.isNotEmpty)
-          PolygonLayer(
-            key: const ValueKey('zone-extra-cells'),
-            simplificationTolerance: 0,
-            polygons: [
-              for (final c in visible)
-                Polygon(
-                  points: c.corners,
-                  borderColor: Colors.white.withValues(alpha: detail),
-                  borderStrokeWidth: .4 + .6 * detail,
-                ),
-            ],
+              ),
+            ),
           ),
-        PolylineLayer(
-          simplificationTolerance: 0,
-          polylines: [
-            // La zona tocada va al final para que su contorno quede encima.
-            for (final selected in const [false, true])
-              for (final s in shapes)
-                if ((s.zone.id == widget.selectedZoneId) == selected)
-                  for (final area in s.areas(smooth))
-                    for (final ring in [area.outer, ...area.holes])
-                      Polyline(
-                        points: [...ring, ring.first],
-                        color: selected
-                            ? _selectedLine
-                            : _lines[extras.level(s.zone.amount) - 1],
-                        strokeWidth: selected ? 4 : 1.5 + detail,
-                        strokeJoin: StrokeJoin.round,
-                      ),
-          ],
         ),
-        if (amounts)
-          MarkerLayer(
-            rotate: true,
-            markers: [
-              for (final label in _labels(
-                camera,
-                shapes,
-                extras.grid.radius * math.sqrt(3) / cellPx,
-              ))
-                Marker(
-                  point: label.point,
-                  width: 120,
-                  height: _pillTouch,
-                  child: Center(
-                    child: _Pill(
-                      key: ValueKey('zone-extra-${label.shape.zone.id}'),
-                      label: zoneExtraLabel(
-                        label.shape.zone.amount,
-                        extras.currency,
-                      ),
-                      semantics:
-                          '${label.shape.zone.name}, adicional de '
-                          '${driverMoney(label.shape.zone.amount, extras.currency)}',
-                      small: label.small,
-                      selected: label.shape.zone.id == widget.selectedZoneId,
-                      onTap: () => widget.onZone(label.shape.zone.id),
+        MarkerLayer(
+          rotate: true,
+          markers: [
+            for (final s in _shapes)
+              if (_gone[s.place.id] case final double amount
+                  when s.spots.isNotEmpty)
+                label((
+                  id: s.place.id,
+                  point: _labelAt[s.place.id] ?? s.spots.first,
+                  small: false,
+                  amount: amount,
+                ), leaving: true),
+            for (final l in labels) label(l, leaving: false),
+            if (bubble != null)
+              Marker(
+                point: driver!,
+                width: 290,
+                height: 62,
+                alignment: Alignment.topCenter,
+                child: IgnorePointer(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: _Bubble(
+                      key: const ValueKey('zone-extra-me'),
+                      text: bubble,
                     ),
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
+        ),
       ],
     );
   }
+
+  /// Un monto que antes no estaba aparece de a poco.
+  Animation<double> _appear(String id) =>
+      _change.isCompleted || (_from[id]?.on ?? 0) > 0
+      ? kAlwaysCompleteAnimation
+      : _change;
+
+  final _measured = <(String, double), Size>{};
+
+  Size _measure(String text, double size) =>
+      _measured.putIfAbsent((text, size), () {
+        final painter = TextPainter(
+          text: TextSpan(
+            text: text,
+            style: TextStyle(fontSize: size, fontWeight: FontWeight.w900),
+          ),
+          textDirection: TextDirection.ltr,
+          maxLines: 1,
+        )..layout();
+        final result = painter.size;
+        painter.dispose();
+        return result;
+      });
+
+  double _textSize(double amount) {
+    final amounts = _amounts.values.toSet().toList()..sort();
+    if (amounts.length < 2) return 17.5;
+    final i = math.max(0, amounts.indexOf(amount));
+    return 15.5 + 4.5 * i / (amounts.length - 1);
+  }
 }
 
-class _Pill extends StatelessWidget {
+/// «+$300» blanco con sombra; se toca en 44 de alto.
+class _Amount extends StatelessWidget {
   final String label;
   final String semantics;
-  final bool small;
+  final double size;
   final bool selected;
-  final VoidCallback onTap;
-  const _Pill({
+  final VoidCallback? onTap;
+  const _Amount({
     super.key,
     required this.label,
     required this.semantics,
-    required this.small,
+    required this.size,
     required this.selected,
     required this.onTap,
   });
@@ -674,28 +1048,15 @@ class _Pill extends StatelessWidget {
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      // Se ve chica, pero se toca en 44 de alto.
       child: ConstrainedBox(
         constraints: const BoxConstraints(
-          minWidth: _pillTouch,
-          minHeight: _pillTouch,
+          minWidth: _labelTouch,
+          minHeight: _labelTouch,
         ),
         child: Center(
           widthFactor: 1,
-          child: Container(
-            height: small ? 22 : _pillHeight,
-            padding: EdgeInsets.symmetric(horizontal: small ? 6 : 9),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(15),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x47111827),
-                  blurRadius: 6,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
+          child: SizedBox(
+            height: _labelHeight,
             child: Center(
               widthFactor: 1,
               child: Text(
@@ -703,13 +1064,49 @@ class _Pill extends StatelessWidget {
                 maxLines: 1,
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
-                  color: const Color(0xFF0B2A5B),
-                  fontSize: small ? 11 : 13.5,
+                  color: Colors.white,
+                  fontSize: selected ? size * 1.12 : size,
                   fontWeight: FontWeight.w900,
+                  shadows: _labelShadows,
                 ),
               ),
             ),
           ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Globo sobre el conductor: en qué barrio está y cuánto suma.
+class _Bubble extends StatelessWidget {
+  final String text;
+  const _Bubble({super.key, required this.text});
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x73050F28),
+            blurRadius: 14,
+            offset: Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        textScaler: TextScaler.noScaling,
+        style: const TextStyle(
+          color: Color(0xFF0B1B3F),
+          fontSize: 13,
+          fontWeight: FontWeight.w800,
         ),
       ),
     ),

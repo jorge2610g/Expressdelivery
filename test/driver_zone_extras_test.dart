@@ -1,4 +1,5 @@
-import 'dart:math' as math;
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:expressdelivery/driver_zone_extras.dart';
 import 'package:expressdelivery/driver_zone_extras_ui.dart';
@@ -9,136 +10,76 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 
-const _grid = HexGrid(lat: -14.8333, lng: -64.9);
+/// Los 11 barrios de Iquique del modelo aprobado.
+final _barrios = (jsonDecode(
+  File('test/fixtures/barrios_iquique.json').readAsStringSync(),
+) as List).cast<Map<String, dynamic>>();
 
-/// Cuadritos a distancia [from]..[to] (en pasos) del origen.
-List<HexCell> _disc(int to, {int from = 0}) => [
-  for (var q = -to; q <= to; q++)
-    for (var r = -to; r <= to; r++)
-      if ([q.abs(), r.abs(), (q + r).abs()].reduce(math.max) case final d
-          when d >= from && d <= to)
-        (q: q, r: r),
-];
-
-/// El mapa con solo la capa de zonas, en un teléfono de 360 de ancho.
-Future<MapController> _layer(
-  WidgetTester tester,
-  List<ZoneExtraZone> zones, {
-  required double zoom,
-  LatLng? driver,
-}) async {
-  tester.view.physicalSize = const Size(360, 640);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  final map = MapController();
-  final slot = ZoneExtraSlot(id: 's', start: 0, end: 60, zones: zones);
-  await tester.pumpWidget(
-    MaterialApp(
-      home: FlutterMap(
-        mapController: map,
-        options: MapOptions(
-          initialCenter: _grid.center((q: 0, r: 0)),
-          initialZoom: zoom,
-        ),
-        children: [
-          DriverZoneExtrasLayer(
-            extras: ZoneExtras(enabled: true, grid: _grid, slots: [slot]),
-            slot: slot,
-            selectedZoneId: null,
-            driver: driver,
-            onZone: (_) {},
-          ),
-        ],
-      ),
-    ),
-  );
-  await tester.pump();
-  return map;
-}
-
-ZoneExtraZone _zone(String id, double amount, List<HexCell> cells) =>
-    ZoneExtraZone(id: id, name: id, amount: amount, cells: cells);
-
-List<Polygon> _polygons(WidgetTester tester, String key) {
-  final found = find.byKey(ValueKey(key));
-  return found.evaluate().isEmpty
-      ? const []
-      : tester.widget<PolygonLayer>(found).polygons.cast<Polygon>();
-}
-
-/// Lo que se ve de cada etiqueta (sin la zona táctil invisible).
-List<Rect> _pills(WidgetTester tester) => [
-  for (final pill
-      in find
-          .byWidgetPredicate(
-            (w) =>
-                w.key is ValueKey<String> &&
-                (w.key! as ValueKey<String>).value.startsWith('zone-extra-') &&
-                w is! PolygonLayer,
-          )
-          .evaluate())
-    tester.getRect(
-      find
-          .descendant(
-            of: find.byWidget(pill.widget),
-            matching: find.byType(DecoratedBox),
-          )
-          .first,
-    ),
-];
+/// Dentro de Mercado y dentro de Cavancha.
+const _mercado = LatLng(-20.2258, -70.1403);
+const _cavancha = LatLng(-20.2351, -70.1473);
+const _medio = LatLng(-20.2235, -70.1440);
+const _mar = LatLng(-20.2300, -70.1700);
 
 Map<String, dynamic> _raw({
-  String current = 's2',
+  String? current = 's2',
   bool enabled = true,
   bool capped = false,
   bool done = false,
-  String currency = 'BOB',
+  Map<String, num> amounts = const {'Mercado': 300, 'Cavancha': 500},
+  Map<String, num> heat = const {
+    'Mercado': .6,
+    'Cavancha': .9,
+    'Centro': .3,
+  },
+  String source = 'schedule',
+  List<Object>? slots,
 }) => {
   'enabled': enabled,
-  'currency': currency,
-  'grid': {'lat': -14.8333, 'lng': -64.9, 'radius': 50},
+  'currency': 'CLP',
   'current_slot': current,
   'capped': capped,
   'driver_done': done,
-  'slots': [
-    {
-      'id': 's2',
-      'start': 1020,
-      'end': 1140,
-      'zones': [
-        {
-          'id': 'c',
-          'name': 'Centro',
-          'amount': 2,
-          'cells': ['0,0', '1,0', '0,1'],
-        },
-        {
-          'id': 't',
-          'name': 'Terminal',
-          'amount': 3,
-          'cells': ['5,2'],
-        },
-      ],
-    },
-    {
-      'id': 's3',
-      'start': 1140,
-      'end': 1260,
-      'zones': [
-        {
-          'id': 'n',
-          'name': 'Norte',
-          'amount': '1',
-          'cells': ['-3,4', 'mal'],
-        },
-      ],
-    },
+  'pays_rides': true,
+  'pays_parcels': false,
+  'places': [
+    for (final b in _barrios)
+      {
+        'id': b['name'],
+        'name': b['name'],
+        'polygon': b['polygon'],
+        'heat': heat[b['name']] ?? 0,
+        'amount': amounts[b['name']],
+        'source': amounts[b['name']] == null ? null : source,
+      },
   ],
+  'slots':
+      slots ??
+      [
+        {
+          'id': 's2',
+          'start': 1020,
+          'end': 1140,
+          'zones': [
+            {'id': 'a', 'place_id': 'Mercado', 'amount': 300},
+            {'id': 'b', 'place_id': 'Cavancha', 'amount': '500'},
+          ],
+        },
+        {
+          'id': 's3',
+          'start': 1140,
+          'end': 1260,
+          'zones': [
+            {'id': 'c', 'place_id': 'Zofri', 'amount': 800},
+            {'id': 'd', 'place_id': null, 'amount': 800},
+          ],
+        },
+      ],
 };
 
 class _Service extends ExpressService {
   Map<String, dynamic> extras = _raw();
-  Map<String, dynamic> amounts = {'fijo': 2};
+  Map<String, dynamic> amounts = {'fijo': 300, 'oferta': 300};
   final asked = <List<String>>[];
 
   @override
@@ -161,150 +102,286 @@ class _Service extends ExpressService {
   };
 }
 
-DriverZoneExtrasController _controller(_Service service) =>
+DriverZoneExtrasController _controller([_Service? service]) =>
     DriverZoneExtrasController(
-      service,
+      service ?? _Service(),
       clock: () => DateTime(2026, 12, 24, 17, 30),
     );
 
+void _phone(WidgetTester tester, [Size size = const Size(390, 844)]) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+/// El mapa con solo la capa de barrios.
+Widget _map(
+  MapController map,
+  ZoneExtras extras, {
+  double zoom = 13.6,
+  LatLng center = _medio,
+  LatLng? driver,
+  String? selected,
+  ZoneExtraSlot? slot,
+  VoidCallback? onRefresh,
+  bool reduce = false,
+  bool ticking = true,
+}) => MaterialApp(
+  home: Builder(
+    builder: (context) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: reduce),
+      child: TickerMode(
+        enabled: ticking,
+        child: FlutterMap(
+          mapController: map,
+          options: MapOptions(initialCenter: center, initialZoom: zoom),
+          children: [
+            DriverZoneExtrasLayer(
+              extras: extras,
+              slot: slot,
+              selectedZoneId: selected,
+              driver: driver,
+              onZone: (_) {},
+              onRefresh: onRefresh,
+            ),
+          ],
+        ),
+      ),
+    ),
+  ),
+);
+
+ZoneExtrasPainter _painter(WidgetTester tester) =>
+    tester
+            .widget<CustomPaint>(find.byKey(const ValueKey('zone-extra-map')))
+            .painter!
+        as ZoneExtrasPainter;
+
+/// Los montos a la vista, por barrio.
+Map<String, Marker> _labels(WidgetTester tester) => {
+  for (final m
+      in tester.widget<MarkerLayer>(find.byType(MarkerLayer)).markers)
+    if (m.key case ValueKey<String>(:final value)
+        when value.startsWith('zone-label-'))
+      value.substring('zone-label-'.length): m,
+};
+
 void main() {
-  setUp(() => DriverZoneExtrasController.preferExtras = true);
-
-  group('rejilla', () {
-    test('(0,0) es el origen y el centro vuelve a su clave', () {
-      final origin = _grid.center((q: 0, r: 0));
-      expect(origin.latitude, -14.8333);
-      expect(origin.longitude, -64.9);
-      for (var q = -20; q <= 20; q++) {
-        for (var r = -20; r <= 20; r++) {
-          expect(_grid.cellAt(_grid.center((q: q, r: r))), (q: q, r: r));
-        }
-      }
-      expect(hexOfKey('-3,4'), (q: -3, r: 4));
-      expect(hexKey((q: -3, r: 4)), '-3,4');
-      expect(hexOfKey('3'), isNull);
-    });
-
-    test('el contorno no repite los lados compartidos', () {
-      expect(_grid.outline([(q: 0, r: 0)]).single, hasLength(7));
-      // Dos vecinos: 12 lados menos el compartido por ambos.
-      expect(_grid.outline([(q: 0, r: 0), (q: 1, r: 0)]).single, hasLength(11));
-      // Separados: un contorno cada uno.
-      expect(_grid.outline([(q: 0, r: 0), (q: 5, r: 0)]), hasLength(2));
-    });
-  });
-
   group('respuesta del servidor', () {
-    test('lee horarios y zonas y descarta lo que no entiende', () {
-      final extras = ZoneExtras.parse(_raw());
+    test('lee barrios y horarios y descarta lo que no entiende', () {
+      final raw = _raw();
+      raw['places'] = <Object>[
+        ...raw['places'] as List,
+        {'id': 'x', 'polygon': 'mal'},
+        {'id': 'y', 'polygon': [[1, 2], [3, 4]]},
+        {'polygon': []},
+        'x',
+      ];
+      final extras = ZoneExtras.parse(raw);
       expect(extras.visible, isTrue);
+      expect(extras.places, hasLength(11));
       expect(extras.slots.map((s) => s.short), ['17 a 19', '19 a 21']);
-      expect(extras.slots.first.long, 'de 17:00 a 19:00');
-      expect(extras.slots.last.zones.single.cells, [(q: -3, r: 4)]);
-      expect(extras.level(3), 3);
+      expect(extras.slots.first.amountOf('Cavancha'), 500);
+      expect(extras.slots.last.zones, hasLength(1));
+      expect(extras.amounts(), {'Mercado': 300, 'Cavancha': 500});
+      expect(extras.amounts(extras.slots.last), {'Zofri': 800});
+      expect(extras.placeAt(_mercado)!.name, 'Mercado');
+      expect(extras.placeAt(_cavancha)!.name, 'Cavancha');
+      expect(extras.placeAt(_mar), isNull);
+    });
+
+    test('nunca lanza y con la forma vieja se ve el mapa de siempre', () {
       for (final bad in [
         null,
         'x',
         <String, dynamic>{},
         {'enabled': true},
+        {'enabled': true, 'places': 3, 'slots': 'x'},
+        {
+          'enabled': true,
+          'places': [
+            {'id': 'a', 'polygon': [null, 1, ['x', 'y']]},
+          ],
+        },
+        // La forma vieja: rejilla y cuadritos.
+        {
+          'enabled': true,
+          'grid': {'lat': -20.2, 'lng': -70.1, 'radius': 50},
+          'slots': [
+            {
+              'start': 1,
+              'end': 2,
+              'zones': [
+                {'amount': 2, 'cells': ['0,0']},
+              ],
+            },
+          ],
+        },
       ]) {
-        expect(ZoneExtras.parse(bad).visible, isFalse);
+        expect(ZoneExtras.parse(bad).visible, isFalse, reason: '$bad');
       }
-    });
-
-    test('apagado o sin horarios hoy no se muestra', () {
       expect(ZoneExtras.parse(_raw(enabled: false)).visible, isFalse);
-      expect(ZoneExtras.parse({..._raw(), 'slots': []}).visible, isFalse);
     });
 
-    test('con otros montos el tono es relativo', () {
-      final raw = _raw(currency: 'CLP');
-      final zones = ((raw['slots'] as List).first as Map)['zones'] as List;
-      (zones[0] as Map)['amount'] = 200;
-      (zones[1] as Map)['amount'] = 500;
-      (((raw['slots'] as List).last as Map)['zones'] as List).first['amount'] =
-          100;
-      final extras = ZoneExtras.parse(raw);
-      expect([100.0, 200.0, 500.0].map(extras.level), [1, 2, 3]);
-      expect(zoneExtraLabel(200, 'CLP'), r'+ $ 200');
+    test('solo demanda, sin horarios, también se ve', () {
+      final extras = ZoneExtras.parse(_raw(slots: [], current: null));
+      expect(extras.visible, isTrue);
+    });
+
+    test('con tope o máximo del conductor no se promete monto', () {
+      expect(ZoneExtras.parse(_raw(capped: true)).amounts(), isEmpty);
+      expect(ZoneExtras.parse(_raw(done: true)).amounts(), isEmpty);
     });
   });
 
-  test('textos de la tarjeta según zona, hora y topes', () {
+  test('textos de la tarjeta', () {
     final extras = ZoneExtras.parse(_raw());
-    final now = extras.slots.first, later = extras.slots.last;
-    final here = _grid.center((q: 0, r: 0));
-    expect(zoneExtraCardText(extras, now, driver: here), (
-      'Estás en + Bs 2 por viaje',
-      'Ahora, de 17:00 a 19:00 · Solo precio fijo',
-    ));
-    expect(zoneExtraCardText(extras, now).$1, 'Aquí no hay adicional ahora');
-    expect(
-      zoneExtraCardText(extras, now, selectedZoneId: 't').$1,
-      'Terminal: + Bs 3 por viaje',
-    );
-    expect(zoneExtraCardText(extras, later, driver: here), (
-      'Aquí pagará sin adicional',
-      'Hoy, de 19:00 a 21:00 · Solo precio fijo',
+    expect(zoneExtraCardText(extras, driver: _mercado), (
+      r'Estás en Mercado · + $300 por viaje',
+      'Ahora, de 17:00 a 19:00 · Precio fijo y ofertados',
     ));
     expect(
-      zoneExtraCardText(extras, later, driver: _grid.center((q: -3, r: 4))).$1,
-      'Aquí pagará + Bs 1 por viaje',
+      zoneExtraCardText(
+        ZoneExtras.parse(_raw(source: 'demand')),
+        driver: _mercado,
+      ).$2,
+      'Ahora · Piden mucho aquí · Precio fijo y ofertados',
     );
     expect(
-      zoneExtraCardText(ZoneExtras.parse(_raw(capped: true)), now).$1,
+      zoneExtraCardText(extras, selectedZoneId: 'Cavancha').$1,
+      r'Cavancha · + $500 por viaje',
+    );
+    expect(
+      zoneExtraCardText(extras, selectedZoneId: 'Centro').$1,
+      'Centro · sin adicional ahora',
+    );
+    expect(
+      zoneExtraCardText(
+        ZoneExtras.parse(_raw(amounts: {'Cavancha': 500})),
+        driver: _mercado,
+      ),
+      ('Mercado · sin adicional ahora', r'Más cerca: Cavancha + $500'),
+    );
+    expect(
+      zoneExtraCardText(
+        ZoneExtras.parse(_raw(amounts: {})),
+        driver: _mercado,
+      ),
+      (
+        'Mercado · sin adicional ahora',
+        'Ahora, de 17:00 a 19:00 · Precio fijo y ofertados',
+      ),
+    );
+    expect(
+      zoneExtraCardText(extras, driver: _mar).$1,
+      'Aquí no hay adicional ahora',
+    );
+    expect(
+      zoneExtraCardText(extras, slot: extras.slots.last, driver: _mercado),
+      (
+        'Mercado · sin adicional',
+        'De 19:00 a 21:00 · Precio fijo y ofertados',
+      ),
+    );
+    expect(
+      zoneExtraCardText(ZoneExtras.parse(_raw(capped: true))).$1,
       'Hoy ya no quedan adicionales',
     );
     expect(
-      zoneExtraCardText(ZoneExtras.parse(_raw(done: true)), now).$1,
+      zoneExtraCardText(ZoneExtras.parse(_raw(done: true))).$1,
       'Ya completaste tus adicionales de hoy',
     );
   });
 
-  test(
-    'al cambiar de horario la selección vuelve sola a la hora actual',
-    () async {
-      final service = _Service();
-      final controller = _controller(service);
-      addTearDown(controller.dispose);
-      await controller.refresh();
-      expect(controller.slot!.id, 's2');
-      controller.selectSlot('s3');
-      await controller.refresh();
-      expect(controller.slot!.id, 's3', reason: 'se respeta lo que miraba');
-      service.extras = _raw(current: 's3');
-      await controller.refresh();
-      expect(controller.slot!.id, 's3');
-      controller.selectSlot('s2');
-      service.extras = _raw(current: 's2');
-      await controller.refresh();
-      expect(controller.slot!.id, 's2');
-    },
-  );
+  test('«Ahora» vuelve y al cambiar de horario la vista se pone al día', () async {
+    final service = _Service();
+    final controller = _controller(service);
+    addTearDown(controller.dispose);
+    await controller.refresh();
+    expect(controller.slot, isNull);
+    controller.selectSlot('s3');
+    await controller.refresh();
+    expect(controller.slot!.id, 's3', reason: 'se respeta lo que miraba');
+    controller.selectSlot('s2');
+    expect(controller.slot, isNull, reason: 's2 es ahora');
+    controller.selectSlot('s3');
+    service.extras = _raw(current: 's3');
+    await controller.refresh();
+    expect(controller.slot, isNull);
+  });
 
-  test('solo precio fijo, una sola consulta por lote', () async {
-    final service = _Service()..amounts = {'fijo': 2, 'oferta': 2};
+  test('precio fijo y ofertados, una consulta por lote', () async {
+    final service = _Service();
     final controller = _controller(service);
     addTearDown(controller.dispose);
     final rides = [
-      {'id': 'fijo', 'pricing_mode': 'fixed', 'proposed_fare': 5},
-      {'id': 'oferta', 'pricing_mode': 'offer', 'proposed_fare': 5},
+      {
+        'id': 'fijo',
+        'pricing_mode': 'fixed',
+        'proposed_fare': 2000,
+        'currency': 'CLP',
+      },
+      {
+        'id': 'oferta',
+        'pricing_mode': 'offer',
+        'proposed_fare': 2000,
+        'currency': 'CLP',
+      },
+      {'id': 'pedido', '_express_delivery': true},
     ];
     await controller.ensureRequests(rides);
     await controller.ensureRequests(rides);
     expect(service.asked, [
-      ['fijo'],
+      ['fijo', 'oferta'],
     ]);
     expect(
-      controller.requestNote(rides.first),
-      'Adicional de la zona: + Bs 2 a tu billetera. '
-      'Ganas Bs 7 en total.',
+      controller.requestNote(rides[0]),
+      r'Adicional de la zona: + $ 300 a tu billetera. '
+      r'Ganas $ 2.300 en total.',
     );
-    expect(controller.requestNote(rides.last), isNull);
+    expect(
+      controller.requestNote(rides[1]),
+      r'Adicional de la zona: + $ 300 a tu billetera. '
+      'Se suma a lo que acuerden.',
+    );
+    expect(controller.requestNote(rides[2]), isNull);
+  });
+
+  test('si cambia lo que paga, la solicitud se vuelve a consultar', () async {
+    final service = _Service();
+    final controller = _controller(service);
+    addTearDown(controller.dispose);
+    final rides = [
+      {'id': 'fijo', 'proposed_fare': 2000},
+    ];
+    await controller.refresh();
+    await controller.ensureRequests(rides);
+    await controller.refresh();
+    await controller.ensureRequests(rides);
+    expect(service.asked, hasLength(1));
+    service
+      ..extras = _raw(amounts: {})
+      ..amounts = {};
+    await controller.refresh();
+    await controller.ensureRequests(rides);
+    expect(service.asked, hasLength(2));
+    expect(controller.requestNote(rides.first), isNull);
+  });
+
+  test('apagado no vuelve a consultar solicitudes', () async {
+    final service = _Service()..extras = _raw(enabled: false);
+    final controller = _controller(service);
+    addTearDown(controller.dispose);
+    await controller.refresh();
+    expect(controller.showing, isFalse);
+    await controller.ensureRequests([
+      {'id': 'fijo'},
+    ]);
+    expect(service.asked, isEmpty);
   });
 
   test('viaje y cobro', () async {
-    final controller = _controller(_Service());
+    final controller = _controller();
     addTearDown(controller.dispose);
     await controller.ensureTrip('v1', 'in_progress');
     expect(
@@ -327,15 +404,29 @@ void main() {
     expect((text.label, text.note), ('Adicional de zona', 'Centro'));
   });
 
-  testWidgets('mapa: un monto por zona, se toca y muestra la tarjeta', (
+  test('el Inicio solo cambia con los adicionales a la vista', () {
+    final home = File('lib/video_style_home.dart').readAsStringSync();
+    expect(home, contains('zoneExtras.showing == _zoneNight'));
+    expect(
+      home,
+      contains('final night = _zoneNight && approved && showHeat;'),
+    );
+    expect(home, contains('night || _riderHomeDark(context)'));
+    // Apagado: el mapa de calor de siempre.
+    expect(home, contains('DriverHeatLayer(cells: driverHeatCells)'));
+    final ui = File('lib/driver_zone_extras_ui.dart').readAsStringSync();
+    expect(ui, isNot(contains('DriverZoneExtrasSwitch')));
+    expect(ui.toLowerCase(), isNot(contains('solo precio fijo')));
+    expect(ui.toLowerCase(), isNot(contains('pasajeros pidiendo')));
+  });
+
+  testWidgets('tarjeta: montos, toque, otra hora, Ahora y ayuda', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(360, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final controller = _controller(_Service());
+    _phone(tester);
+    final service = _Service();
+    final controller = _controller(service);
     await controller.refresh();
-    final driver = _grid.center((q: 0, r: 0));
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -346,39 +437,60 @@ void main() {
                 Expanded(
                   child: FlutterMap(
                     options: MapOptions(
-                      initialCenter: _grid.center((q: 2, r: 1)),
-                      initialZoom: 16,
+                      initialCenter: _medio,
+                      initialZoom: 13.6,
+                      onTap: (_, p) => controller.tapAt(p),
                     ),
                     children: [
                       DriverZoneExtrasLayer(
                         extras: controller.data,
-                        slot: controller.slot!,
+                        slot: controller.slot,
                         selectedZoneId: controller.selectedZoneId,
-                        driver: driver,
+                        driver: _mercado,
                         onZone: controller.toggleZone,
                       ),
                     ],
                   ),
                 ),
-                DriverZoneExtrasCard(controller: controller, driver: driver),
+                DriverZoneExtrasCard(controller: controller, driver: _mercado),
               ],
             ),
           ),
         ),
       ),
     );
-    expect(find.text('+ Bs 2'), findsOneWidget);
-    expect(find.text('Estás en + Bs 2 por viaje'), findsOneWidget);
-    await tester.tap(find.text('+ Bs 3'));
     await tester.pumpAndSettle();
-    expect(find.text('Terminal: + Bs 3 por viaje'), findsOneWidget);
+    expect(find.text(r'Estás en Mercado · + $300 por viaje'), findsOneWidget);
+    expect(find.text(r'Estás en Mercado · +$300'), findsOneWidget);
+    await tester.tap(find.text(r'+$500'));
+    await tester.pumpAndSettle();
+    expect(find.text(r'Cavancha · + $500 por viaje'), findsOneWidget);
     await tester.tap(find.text('19 a 21'));
     await tester.pumpAndSettle();
-    expect(find.text('+ Bs 1'), findsOneWidget);
-    expect(find.text('Aquí pagará sin adicional'), findsOneWidget);
+    expect(find.text(r'+$800'), findsOneWidget);
+    expect(find.text(r'+$500'), findsNothing);
+    expect(find.text('Mercado · sin adicional'), findsOneWidget);
+    await tester.tap(find.text('17 a 19'));
+    await tester.pumpAndSettle();
+    expect(find.text(r'+$500'), findsOneWidget);
+    // Entre horarios aparece «Ahora».
+    expect(find.text('Ahora'), findsNothing);
+    service.extras = _raw(current: null, source: 'demand');
+    await controller.refresh();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('19 a 21'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ahora'));
+    await tester.pumpAndSettle();
+    expect(find.text(r'+$500'), findsOneWidget);
     await tester.tap(find.byTooltip('Cómo funcionan los adicionales'));
     await tester.pumpAndSettle();
-    expect(find.text('Solo viajes a precio fijo'), findsOneWidget);
+    expect(find.text('El azul muestra dónde piden'), findsOneWidget);
+    expect(find.text('Precio fijo y ofertados'), findsOneWidget);
+    expect(find.textContaining('se paga el mayor'), findsOneWidget);
+    expect(find.textContaining('al terminar el viaje'), findsOneWidget);
+    expect(find.text('Tienen un tope'), findsOneWidget);
+    await tester.ensureVisible(find.text('Entendido'));
     await tester.tap(find.text('Entendido'));
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());
@@ -386,151 +498,225 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  group('nivel de detalle', () {
-    test('cuadritos de 50 m si el servidor no dice otra cosa', () {
-      final raw = _raw();
-      (raw['grid'] as Map).remove('radius');
-      expect(ZoneExtras.parse(raw).grid.radius, 50);
-      expect(
-        [zoneExtraDetail(8), zoneExtraDetail(18), zoneExtraDetail(60)],
-        [0, .5, 1],
-      );
-    });
-
-    test('misma cuenta de cuadritos que el panel (radio 50)', () {
-      // La misma tabla está en la prueba del panel.
-      expect(
-        [
-          for (final (x, y) in [(0, 0), (87, 0), (43, 75), (-260, 140)])
-            hexKey(_grid.cellAt(_grid.point(x * 1.0, y * 1.0))),
-          hexKey(_grid.cellAt(const LatLng(-14.8301, -64.8962))),
-          hexKey(_grid.cellAt(const LatLng(-14.84, -64.91))),
-        ],
-        ['0,0', '1,0', '0,1', '-4,2', '2,5', '-7,-10'],
-      );
-    });
-
-    test('el área de un anillo tiene hueco y al suavizar quedan rectas', () {
-      final ring = _grid.areas(_disc(6, from: 4)).single;
-      expect(ring.holes, hasLength(1));
-      expect(_grid.areas([(q: 0, r: 0), (q: 9, r: 0)]), hasLength(2));
-      // Una fila de cuadritos: el borde dentado se vuelve una línea recta.
-      final row = [for (var q = 0; q < 8; q++) (q: q, r: 0)];
-      int heights(double smooth) => _grid
-          .areas(row, smooth: smooth)
-          .single
-          .outer
-          .where(
-            (p) =>
-                p.latitude > _grid.lat &&
-                p.longitude > _grid.center((q: 1, r: 0)).longitude &&
-                p.longitude < _grid.center((q: 6, r: 0)).longitude,
-          )
-          .map((p) => (p.latitude * 1e7).round())
-          .toSet()
-          .length;
-      expect(heights(0), 2);
-      expect(heights(1), 1);
-    });
-
-    testWidgets('de lejos solo el polígono; de cerca, cuadritos a la vista', (
+  group('mapa', () {
+    testWidgets('calor sin monto se pinta; sin nada, solo la línea', (
       tester,
     ) async {
-      final cells = _disc(11);
-      final map = await _layer(tester, [_zone('z', 500, cells)], zoom: 12.5);
-      expect(_polygons(tester, 'zone-extra-cells'), isEmpty);
-      final area = _polygons(tester, 'zone-extra-areas').single;
-      expect(area.color!.a, inInclusiveRange(.35, .45));
-
-      map.move(_grid.center((q: 0, r: 0)), 14.5);
-      await tester.pump();
-      final half = _polygons(tester, 'zone-extra-cells');
-      expect(half, isNotEmpty);
-      expect(half.first.borderColor.a, inExclusiveRange(0, 1));
-
-      map.move(_grid.center((q: 0, r: 0)), 18);
-      await tester.pump();
-      final near = _polygons(tester, 'zone-extra-cells');
-      expect(near.length, inExclusiveRange(0, cells.length / 3));
-      expect(near.first.borderStrokeWidth, 1);
-      expect(_polygons(tester, 'zone-extra-areas'), hasLength(1));
+      _phone(tester);
+      await tester.pumpWidget(
+        _map(MapController(), ZoneExtras.parse(_raw())),
+      );
+      final painter = _painter(tester);
+      expect(painter.intensity('Centro'), closeTo(.3, 1e-9));
+      expect(painter.intensity('Norte'), 0);
+      expect(painter.intensity('Zofri'), 0);
+      expect(painter.intensity('Cavancha'), greaterThan(.89));
+      expect(_labels(tester).keys, unorderedEquals(['Mercado', 'Cavancha']));
+      await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('cada monto dentro de su zona y sin pisarse', (tester) async {
-      final ring = _disc(9, from: 5), inner = _disc(4);
-      final zones = [_zone('anillo', 200, ring), _zone('centro', 500, inner)];
-      final driver = _grid.center((q: 0, r: 0));
-      for (final zoom in [13.5, 14.5, 16.0]) {
-        await _layer(tester, zones, zoom: zoom, driver: driver);
-        final markers = tester
-            .widget<MarkerLayer>(find.byType(MarkerLayer))
-            .markers;
-        expect(markers, isNotEmpty);
-        for (final marker in markers) {
-          final key = (marker.child as Center).child!.key! as ValueKey<String>;
-          final zone = zones.firstWhere((z) => key.value.endsWith(z.id));
-          expect(
-            zone.contains(_grid.cellAt(marker.point)),
-            isTrue,
-            reason: '${zone.id} a $zoom',
+    testWidgets('demanda sin horarios muestra su monto', (tester) async {
+      _phone(tester);
+      await tester.pumpWidget(
+        _map(
+          MapController(),
+          ZoneExtras.parse(
+            _raw(
+              slots: [],
+              current: null,
+              source: 'demand',
+              amounts: {'Centro': 400},
+              heat: {},
+            ),
+          ),
+        ),
+      );
+      expect(_labels(tester).keys, ['Centro']);
+      expect(_painter(tester).intensity('Centro'), greaterThan(.5));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('otra hora: sus montos y sin el calor de ahora', (
+      tester,
+    ) async {
+      _phone(tester);
+      final extras = ZoneExtras.parse(_raw());
+      await tester.pumpWidget(
+        _map(MapController(), extras, slot: extras.slots.last),
+      );
+      expect(_labels(tester).keys, ['Zofri']);
+      expect(_painter(tester).intensity('Centro'), 0);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('con tope no hay montos, pero sí calor', (tester) async {
+      _phone(tester);
+      await tester.pumpWidget(
+        _map(MapController(), ZoneExtras.parse(_raw(capped: true))),
+      );
+      expect(_labels(tester), isEmpty);
+      expect(_painter(tester).intensity('Cavancha'), closeTo(.9, 1e-9));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('el panal aparece de cerca, anclado y de 10 a 14 px', (
+      tester,
+    ) async {
+      for (var zoom = 12.0; zoom < 18; zoom += .07) {
+        expect(zoneExtraHexPx(zoom), inInclusiveRange(10, 14.3));
+      }
+      expect(
+        [zoneExtraDetail(13), zoneExtraDetail(14.95), zoneExtraDetail(17)],
+        [0, closeTo(.5, 1e-9), 1],
+      );
+      _phone(tester);
+      final map = MapController();
+      await tester.pumpWidget(_map(map, ZoneExtras.parse(_raw())));
+      expect(_painter(tester).lastCells, 0);
+      map.move(_cavancha, 14.9);
+      await tester.pump();
+      final half = _painter(tester).lastCells;
+      expect(half, greaterThan(50));
+      map.move(_cavancha, 16.5);
+      await tester.pump();
+      // Solo las celdas que se ven: nunca las de toda la ciudad.
+      expect(_painter(tester).lastCells, inExclusiveRange(200, 3500));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('montos dentro de su barrio, sin pisarse ni tapar, y girado', (
+      tester,
+    ) async {
+      _phone(tester);
+      final extras = ZoneExtras.parse(
+        _raw(
+          amounts: {
+            for (final b in _barrios) b['name'] as String: 300,
+          },
+        ),
+      );
+      final map = MapController();
+      await tester.pumpWidget(_map(map, extras, driver: _mercado));
+      for (final (zoom, turn) in [
+        (12.6, 0.0),
+        (13.6, 0.0),
+        (13.6, 70.0),
+        (15.0, 200.0),
+      ]) {
+        map.moveAndRotate(_medio, zoom, turn);
+        await tester.pumpAndSettle();
+        final labels = _labels(tester);
+        expect(labels, isNotEmpty);
+        expect(labels.keys, isNot(contains('Mercado')), reason: 'va el globo');
+        final me = map.camera.latLngToScreenOffset(_mercado);
+        final boxes = <Rect>[];
+        for (final entry in labels.entries) {
+          final place = extras.places.firstWhere((p) => p.id == entry.key);
+          expect(place.contains(entry.value.point), isTrue, reason: entry.key);
+          final finder = find.byKey(ValueKey('zone-extra-${entry.key}'));
+          // Fuera de la pantalla no se dibuja.
+          if (finder.evaluate().isEmpty) continue;
+          expect(tester.getSize(finder).height, greaterThanOrEqualTo(44));
+          final box = tester.getRect(
+            find.descendant(of: finder, matching: find.byType(Text)),
           );
-        }
-        final pills = _pills(tester);
-        final me = MapCamera.of(
-          tester.element(find.byType(MarkerLayer)),
-        ).latLngToScreenOffset(driver);
-        for (var i = 0; i < pills.length; i++) {
-          expect(pills[i].contains(me), isFalse, reason: 'tapa al conductor');
-          for (var j = i + 1; j < pills.length; j++) {
-            expect(pills[i].overlaps(pills[j]), isFalse);
+          expect(box.contains(me), isFalse, reason: 'tapa al conductor');
+          for (final other in boxes) {
+            expect(box.overlaps(other), isFalse, reason: '$zoom $turn');
           }
+          boxes.add(box);
         }
-        await tester.pumpWidget(const SizedBox());
       }
+      map.moveAndRotate(_medio, 9.5, 0);
+      await tester.pumpAndSettle();
+      expect(_labels(tester), isEmpty, reason: 'muy lejos se ocultan');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('de lejos se achica, se oculta o queda la de mayor monto', (
+    testWidgets('al mover y acercar, el monto no salta', (tester) async {
+      _phone(tester);
+      final map = MapController();
+      await tester.pumpWidget(
+        _map(map, ZoneExtras.parse(_raw()), center: _cavancha, zoom: 14),
+      );
+      final before = _labels(tester)['Cavancha']!.point;
+      for (var zoom = 14.1; zoom < 15.4; zoom += .1) {
+        map.move(
+          LatLng(_cavancha.latitude + (zoom - 14) / 3000, _cavancha.longitude),
+          zoom,
+        );
+        await tester.pump();
+        expect(_labels(tester)['Cavancha']!.point, before, reason: '$zoom');
+      }
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('sube y se apaga suave; en reposo no redibuja', (
       tester,
     ) async {
-      final zones = [
-        _zone('menor', 100, [for (final c in _disc(2)) (q: c.q - 3, r: c.r)]),
-        _zone('mayor', 300, [for (final c in _disc(2)) (q: c.q + 3, r: c.r)]),
-      ];
-      await _layer(tester, zones, zoom: 16);
-      expect(_pills(tester), hasLength(2));
-      expect(_pills(tester).first.height, 30);
-      expect(
-        tester.getSize(find.byKey(const ValueKey('zone-extra-mayor'))).height,
-        greaterThanOrEqualTo(44),
+      _phone(tester);
+      final map = MapController();
+      await tester.pumpWidget(_map(map, ZoneExtras.parse(_raw())));
+      await tester.pumpAndSettle();
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      await tester.pumpWidget(
+        _map(map, ZoneExtras.parse(_raw(amounts: {}, heat: {}))),
       );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(
+        _painter(tester).intensity('Cavancha'),
+        inExclusiveRange(0.05, .95),
+      );
+      expect(find.byKey(const ValueKey('zone-extra-gone-Cavancha')), findsOne);
+      await tester.pumpAndSettle();
+      expect(_painter(tester).intensity('Cavancha'), 0);
+      expect(find.text(r'+$500'), findsNothing);
       await tester.pumpWidget(const SizedBox());
-      await _layer(tester, zones, zoom: 13.4);
-      expect(find.byKey(const ValueKey('zone-extra-mayor')), findsOneWidget);
-      expect(find.byKey(const ValueKey('zone-extra-menor')), findsNothing);
-      expect(_pills(tester).single.height, 22);
-      await tester.pumpWidget(const SizedBox());
-      await _layer(tester, zones, zoom: 11);
-      expect(_pills(tester), isEmpty);
     });
 
-    testWidgets('al acercar, el monto no salta de cuadrito', (tester) async {
-      final map = await _layer(
-        tester,
-        [_zone('a', 300, _disc(4))],
-        zoom: 15.5,
-        driver: _grid.center((q: 0, r: 0)),
+    testWidgets('con movimiento reducido cambia de una vez', (tester) async {
+      _phone(tester);
+      final map = MapController();
+      await tester.pumpWidget(
+        _map(map, ZoneExtras.parse(_raw()), reduce: true),
       );
-      LatLng at() => tester
-          .widget<MarkerLayer>(find.byType(MarkerLayer).last)
-          .markers
-          .single
-          .point;
-      final before = at();
-      for (var zoom = 15.6; zoom < 17; zoom += .1) {
-        map.move(map.camera.center, zoom);
-        await tester.pump();
-        expect(at(), before, reason: 'zoom $zoom');
-      }
+      await tester.pumpWidget(
+        _map(map, ZoneExtras.parse(_raw(amounts: {}, heat: {})), reduce: true),
+      );
+      expect(_painter(tester).intensity('Cavancha'), 0);
+      expect(find.text(r'+$500'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('pide datos cada 45 s a la vista y al volver a la app', (
+      tester,
+    ) async {
+      _phone(tester);
+      var asked = 0;
+      final map = MapController();
+      final extras = ZoneExtras.parse(_raw());
+      await tester.pumpWidget(_map(map, extras, onRefresh: () => asked++));
+      await tester.pump(const Duration(seconds: 44));
+      expect(asked, 0);
+      await tester.pump(const Duration(seconds: 2));
+      expect(asked, 1);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump(const Duration(seconds: 90));
+      expect(asked, 1);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      expect(asked, 2);
+      // Otra pestaña encima: el mapa no está a la vista.
+      await tester.pumpWidget(
+        _map(map, extras, onRefresh: () => asked++, ticking: false),
+      );
+      await tester.pump(const Duration(seconds: 90));
+      expect(asked, 2);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 90));
+      expect(asked, 2);
     });
   });
 }
