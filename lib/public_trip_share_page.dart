@@ -21,7 +21,11 @@ class PublicTripSharePage extends StatefulWidget {
     super.key,
     required this.token,
     this.debugState,
+    this.debugProofUrl,
   });
+
+  /// Solo para pruebas: foto de entrega ya firmada.
+  final String? debugProofUrl;
 
   @override
   State<PublicTripSharePage> createState() => _PublicTripSharePageState();
@@ -39,7 +43,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
   bool _activeInForeground = true;
   int _requestRevision = 0;
 
-  /// Envío de empresa entregado: enlace temporal de la foto (se pide una vez).
+  /// Envío entregado: enlace temporal de la foto de entrega (se pide una vez).
   String? _proofUrl;
   bool _proofRequested = false;
 
@@ -48,6 +52,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
     super.initState();
     if (widget.debugState != null) {
       _state = widget.debugState;
+      _proofUrl = widget.debugProofUrl;
       _loading = false;
       return;
     }
@@ -356,6 +361,10 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                     ]),
                   ),
                 ),
+                if (delivered && _proofUrl != null) ...[
+                  const SizedBox(height: 12),
+                  _proofCard(_proofUrl!),
+                ],
                 const SizedBox(height: 12),
                 _downloadCard(),
               ],

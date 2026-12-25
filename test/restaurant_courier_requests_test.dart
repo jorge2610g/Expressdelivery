@@ -1,6 +1,7 @@
 import 'package:expressdelivery/design/express_tokens.dart';
 import 'package:expressdelivery/restaurant_courier_page.dart';
 import 'package:expressdelivery/restaurant_courier_profile.dart';
+import 'package:expressdelivery/shipping_detail.dart' show ShipmentPhotoDialog;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -87,6 +88,49 @@ void main() {
     await tester.pump();
     expect(find.text('Dos'), findsOneWidget);
     expect(find.text('Tres'), findsNothing);
+  });
+
+  Future<List<String>> details(WidgetTester tester, Map<String, dynamic>? photo) async {
+    final asked = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      theme: ExpressTheme.light(),
+      home: Scaffold(
+        body: CourierDetailsDialog(
+          row: {..._row('Dos', 'driver_selected', 'completed'), 'delivery_photo': photo},
+          proofUrl: (path) async {
+            asked.add(path);
+            return 'https://x.invalid/entrega.jpg';
+          },
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    return asked;
+  }
+
+  testWidgets('detalles: foto de la entrega con hora y en grande', (tester) async {
+    final asked = await details(tester,
+        {'path': 'd/shipment-proof/t-delivery.jpg', 'at': '2026-12-24T15:36:00', 'skip_reason': null});
+    tester.takeException();
+    expect(asked, ['d/shipment-proof/t-delivery.jpg']);
+    expect(find.text('Foto de la entrega · 2026-12-24 15:36'), findsOneWidget);
+    await tester.tap(find.byType(Image));
+    await tester.pumpAndSettle();
+    tester.takeException();
+    expect(find.byType(ShipmentPhotoDialog), findsOneWidget);
+  });
+
+  testWidgets('detalles: sin foto se dice el motivo', (tester) async {
+    final asked = await details(
+        tester, {'path': null, 'at': null, 'skip_reason': 'La cámara no funciona'});
+    expect(find.text('Sin foto: La cámara no funciona'), findsOneWidget);
+    expect(asked, isEmpty);
+  });
+
+  testWidgets('detalles: sin registro no queda hueco', (tester) async {
+    await details(tester, null);
+    expect(find.textContaining('foto', findRichText: true), findsNothing);
+    expect(find.textContaining('Foto'), findsNothing);
   });
 
   testWidgets('perfil del local que solo pide repartidor', (tester) async {

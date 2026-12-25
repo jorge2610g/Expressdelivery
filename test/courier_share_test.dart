@@ -109,6 +109,26 @@ void main() {
     });
   }
 
+  testWidgets('entregado: foto de la entrega para el cliente', (tester) async {
+    await phone(
+        tester,
+        PublicTripSharePage(
+            token: token,
+            debugState: {...shared('completed'), 'has_proof': true},
+            debugProofUrl: 'https://x.invalid/entrega.jpg'));
+    await tester.pump();
+    expect(find.text('Tu pedido fue entregado'), findsOneWidget);
+    expect(find.text('Foto de la entrega'), findsOneWidget);
+    expect(find.text('Descarga Express'), findsOneWidget);
+    tester.takeException();
+  });
+
+  testWidgets('entregado sin foto: sin hueco', (tester) async {
+    await phone(tester,
+        PublicTripSharePage(token: token, debugState: shared('completed')));
+    expect(find.text('Foto de la entrega'), findsNothing);
+  });
+
   testWidgets('un viaje compartido sigue igual, sin invitación', (tester) async {
     await phone(
         tester,

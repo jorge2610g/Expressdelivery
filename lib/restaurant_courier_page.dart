@@ -19,6 +19,8 @@ import 'map_provider.dart';
 import 'money_format.dart';
 import 'restaurant_courier_live_map.dart';
 import 'restaurant_ui.dart';
+import 'shipping_data.dart' show ShippingDeps;
+import 'shipping_detail.dart' show ShipmentPhotoDialog;
 
 Future<dynamic> _rpc(String fn, Map<String, dynamic> params) => supabase.rpc(
       fn,
@@ -2050,9 +2052,13 @@ class CourierShareDialog extends StatelessWidget {
 
 /// Pop-up con los detalles de un pedido ya entregado.
 class CourierDetailsDialog extends StatelessWidget {
-  const CourierDetailsDialog({super.key, required this.row, this.categoryKey});
+  const CourierDetailsDialog(
+      {super.key, required this.row, this.categoryKey, this.proofUrl});
   final Map<String, dynamic> row;
   final String? categoryKey;
+
+  /// Enlace temporal de la foto de entrega; en pruebas se inyecta.
+  final Future<String?> Function(String path)? proofUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -2072,6 +2078,10 @@ class CourierDetailsDialog extends StatelessWidget {
             Expanded(child: Text(v, style: const TextStyle(fontWeight: FontWeight.w800))),
           ]),
         );
+    // El servidor solo manda la foto de entrega; la de recogida el local no la ve.
+    final photo = r['delivery_photo'] is Map ? r['delivery_photo'] as Map : const {};
+    final path = photo['path']?.toString() ?? '';
+    final skipped = photo['skip_reason']?.toString() ?? '';
     return AlertDialog(
       title: Text(courierWording('Detalles del pedido', categoryKey)),
       content: SingleChildScrollView(
@@ -2085,11 +2095,80 @@ class CourierDetailsDialog extends StatelessWidget {
           if (collects) line('Cobrado al cliente', expressMoney(collect + fee, r['currency'])),
           line('Delivery', expressMoney(fee, r['currency'])),
           line('Pedido hecho', when),
+          if (path.isNotEmpty)
+            _DeliveryProof(
+                path: path,
+                when: photo['at'] == null ? '' : courierLocalTime(photo['at']),
+                url: proofUrl ?? ShippingDeps().proofUrl)
+          else if (skipped.isNotEmpty)
+            line('Foto', 'Sin foto: $skipped'),
         ]),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cerrar')),
       ],
+    );
+  }
+}
+
+/// Foto de la entrega en los detalles; al tocarla se ve grande.
+class _DeliveryProof extends StatefulWidget {
+  const _DeliveryProof({required this.path, required this.when, required this.url});
+  final String path;
+  final String when;
+  final Future<String?> Function(String path) url;
+
+  @override
+  State<_DeliveryProof> createState() => _DeliveryProofState();
+}
+
+class _DeliveryProofState extends State<_DeliveryProof> {
+  // Se firma una sola vez mientras la ventana está abierta.
+  late final Future<String?> _url = widget.url(widget.path);
+
+  @override
+  Widget build(BuildContext context) {
+    const muted = TextStyle(color: ExpressColors.textMuted);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(
+            widget.when.isEmpty
+                ? 'Foto de la entrega'
+                : 'Foto de la entrega · ${widget.when}',
+            style: muted),
+        const SizedBox(height: 8),
+        FutureBuilder<String?>(
+          future: _url,
+          builder: (context, snap) {
+            final url = snap.data;
+            if (url == null) {
+              return Text(
+                  snap.connectionState == ConnectionState.done
+                      ? 'No se pudo cargar la foto.'
+                      : 'Cargando foto…',
+                  style: muted);
+            }
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => ShipmentPhotoDialog(
+                        title: 'Foto de la entrega', when: widget.when, url: url)),
+                // Ancho fijo: la ventana mide su contenido y no admite «todo el ancho».
+                child: Image.network(url,
+                    height: 180,
+                    width: 320,
+                    fit: BoxFit.cover,
+                    semanticLabel: 'Foto de la entrega',
+                    errorBuilder: (_, _, _) =>
+                        const Text('No se pudo cargar la foto.', style: muted)),
+              ),
+            );
+          },
+        ),
+      ]),
     );
   }
 }
