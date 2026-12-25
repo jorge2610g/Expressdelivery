@@ -8,18 +8,19 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 | Qué | Versión | Cómo llega |
 |---|---|---|
-| Web de pasajeros y conductores `https://expressviajes.online/` | 1.6.21+210, con todo lo de `main` | Sola, al unir en `main` |
+| Web de pasajeros y conductores `https://expressviajes.online/` | 1.6.22+211, con todo lo de `main` | Sola, al unir en `main` |
 | Portal de comercios `https://expressviajes.online/restaurantes/` y menú propio `/local/<nombre>` | El mismo despliegue de la web | Sola, al unir en `main` |
 | Panel `https://admin.expressviajes.online/` | 1.1.7+55 | Al unir en Adminexpress con `[deploy-admin-central]` |
 | Android Express `com.express.usuario1` | 1.6.19 (208), en Google Play Producción al 100 % desde el 2026-12-22, marcada crítica y avisada | Solo si el propietario escribe «genera APK» |
 | Android del panel `com.expressdelivery.admin` | 1.1.7 (55) | Se ofrece dentro de la app. No está en Google Play |
-| Android de restaurantes `com.expressdelivery.restaurante` | 2.0.5 (2005) | Se instala a mano hasta que Google acepte la clave nueva |
+| Android de restaurantes `com.expressdelivery.restaurante` | 2.0.6 (2006) | Se instala a mano hasta que Google acepte la clave nueva |
 
 ## En espera del próximo APK
 
+- **Express 1.6.22 (211), pedida el 2026-12-24 para Prueba interna.** Lleva #1188: las fotos en los pedidos de restaurante y súper. Falta la prueba en teléfono; no se promueve a Producción sin orden del propietario.
 - **Express 1.6.21 (210), subida el 2026-12-24 a Prueba interna.** Lleva #1179, #1180, #1182, #1184 y #1185. Falta la prueba en teléfono; no se promueve a Producción sin orden del propietario.
 - **Express 1.6.20 (209), subida el 2026-12-24 a Prueba interna.** El inicio con los 4 servicios (#1179) no va en ella. Falta la prueba en teléfono; no se promueve a Producción sin orden del propietario. Lleva #1177 y además: #1118 a #1121, #1124 a #1129, #1131, #1132, #1137 y #1138, el ícono navideño, #1161 (la app se cerraba al elegir el destino en Android 14 o superior; arreglo probable, falta confirmarlo en un teléfono) y #1162 (esqueleto del Inicio del conductor).
-- **Panel y Restaurantes:** nada pendiente. Express Admin 1.1.7 (55) lleva las fotos del vehículo y de los envíos y los adicionales por zona; Express Restaurante 2.0.5 (2005), el módulo de envíos y la foto de la entrega. Generados el 2026-12-24, sin probar en teléfono. El rediseño igual a la maqueta va en Express Admin 1.1.6 (54) y en Express Restaurante 2.0.4 (2004), generados el 2026-12-24. Qué quedó distinto en el panel y por qué: `Adminexpress/docs/CONTINUAR_MAQUETA_PANEL.md`.
+- **Panel y Restaurantes:** nada pendiente. Express Admin 1.1.7 (55) lleva las fotos del vehículo y de los envíos y los adicionales por zona; Express Restaurante 2.0.6 (2006), el módulo de envíos y la foto de la entrega, también en los pedidos de la app. Generados el 2026-12-24, sin probar en teléfono. El rediseño igual a la maqueta va en Express Admin 1.1.6 (54) y en Express Restaurante 2.0.4 (2004), generados el 2026-12-24. Qué quedó distinto en el panel y por qué: `Adminexpress/docs/CONTINUAR_MAQUETA_PANEL.md`.
 
 ## Servicios por ciudad
 
@@ -40,7 +41,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 - **Fotos del conductor pedidas otra vez (2026-12-24).** Rechazar o pedir otra foto de perfil, documento o vehículo lo desconecta hasta que la mande (`driver_pending_photo_requests_v1`). Migración `20261226090000`, registrada como `20261224234649`.
 - **Envíos para empresas y fotos de envío (2026-12-24).** Migraciones `20261226080000` (registrada como `20261224235943`), `20261226100000` (registrada como `20261225000334`) y `20261226110000` (registrada como `20261225000520`). Solo lo ven los comercios de la categoría `companies`; todavía no hay ninguno creado. Falta la prueba en teléfono, con el próximo APK.
 - **Fotos del repartidor que pide un restaurante (2026-12-24).** Migración `20261227080000_fotos_repartidor_de_restaurante` aplicada (registrada como `20261225003952`) y probada en la base con cuentas de Prueba, deshecho. La de entrega la ven el cliente y el local; las dos, solo el administrador. La foto la toma la app nueva (próximo APK).
-- **Fotos de los pedidos de restaurante y súper (2026-12-24).** Migración `20261228080000_fotos_de_pedidos` aplicada (registrada como `20261225013843`) y probada en la base con cuentas de Prueba, deshecho. La de entrega la ven el cliente y el local; las dos, solo el administrador. La foto la toma la app nueva (próximo APK). Falta probar en teléfono.
+- **Fotos de los pedidos de restaurante y súper (2026-12-24).** Migración `20261228080000_fotos_de_pedidos` aplicada (registrada como `20261225013843`) y probada en la base con cuentas de Prueba, deshecho. La de entrega la ven el cliente y el local; las dos, solo el administrador. La foto la toma Android 1.6.22 (211). Falta probar en teléfono.
 - **Interruptores por alcance:** 43 claves en `feature_switch_scoped_keys_v1()`. `marketplace_fixed_dispatch_enabled` está encendido solo en Prueba. `whatsapp_verification_enabled`, solo en Producción. `zego_calls_enabled`, en los dos. La verificación de carnet del pasajero la pide solo Iquique Producción.
 - **Tareas programadas activas: 22.**
 - **Funciones de los últimos días:** `admin-restaurant-access` v85 (acceso temporal por entorno), `admin-order-refund`, `admin-build-worker`, `merchant-build-worker`, `merchant-push` y `express-push-dispatch` v129.

@@ -1,5 +1,5 @@
 {
-  "version_name": "1.6.21",
-  "build_number": 210,
-  "changelog": "Express 1.6.21 build 210 para Prueba interna. El repartidor toma una foto al recoger y otra al entregar, también cuando lo pide un restaurante. Inicio con los cuatro servicios y sus banners, locales y ofertas. Adicionales por zona y hora para el conductor. Si se le pide otra foto, el conductor ve cuál y la sube. Las motos ya no se mueven con el mapa al fijar el destino. QA manual en Android pendiente."
+  "version_name": "1.6.22",
+  "build_number": 211,
+  "changelog": "Express 1.6.22 build 211 para Prueba interna. En los pedidos de restaurante y súper el repartidor también toma una foto al retirar y otra al entregar. El cliente ve la foto de la entrega en su pedido. QA manual en Android pendiente."
 }
