@@ -1045,6 +1045,19 @@ La pantalla de llamada es la de la app (`lib/express_call_page.dart`). El conduc
 - **En llamada con la app en segundo plano (`35f`):** aviso fijo con el nombre, el cronómetro y «Colgar». Tocarlo vuelve a la llamada.
 - Solo Android. Los cuadros de permiso los dibuja el teléfono: su texto exacto puede cambiar según la versión. Los botones «Simular: …» son de la maqueta y no van en la app.
 
+## Efectos de movimiento (maqueta, 2026-12-26)
+
+**Aprobación del propietario pendiente; no está en la app.** Código de la maqueta: `generador/efectos.py`. No cambian colores, tarjetas, textos, tamaños ni el flujo: al terminar, cada pantalla queda igual que sin efectos. Solo se anima `transform`, `opacity` y `stroke-dashoffset` (y el radio de las esquinas de la foto que vuela). Ningún efecto bloquea toques.
+
+| Efecto | Qué hace | Duración y curva | Archivo de la app |
+|---|---|---|---|
+| La foto crece | Al tocar un local en la portada (tarjeta o anuncio), su foto crece desde su sitio hasta la portada del local; las esquinas pasan de redondeadas a rectas. El resto del local entra después, con opacidad y 12 px de subida, escalonado 40 ms. Entrando así no se muestra el esqueleto de carga del local. | Foto 380 ms, `cubic-bezier(.2,.8,.2,1)`; resto desde 300 ms; total menor de 700 ms | `lib/market_service_home.dart` → `lib/market_store_page.dart` |
+| Vuelta | Con la flecha, la foto regresa a su tarjeta si sigue a la vista; si no, un fundido. En la maqueta la portada vuelve arriba del todo; en la app conserva su posición. | 300 ms (fundido 250 ms) | Los mismos |
+| El producto vuela | Al agregar de verdad («+» de la tienda del súper o «Agregar» de la hoja del producto), una miniatura redonda de 44 px va en arco hasta «Ver carrito». El carrito cambia al instante; al llegar la miniatura, la barra late y la cifra rueda de la anterior a la nueva. La barra sube suave la primera vez. Sin la opción obligatoria no vuela; quitar tampoco. | Vuelo 520 ms; latido 1→1.06→1 en 180 ms; cifra 350 ms; subida 260 ms | `lib/market_store_page.dart`, `lib/express_delivery_v2_page.dart` |
+| La ruta se dibuja | Solo al abrir el seguimiento: la línea se traza, el pin de la casa aparece con un rebote, el repartidor aparece con fundido y las etapas se marcan una tras otra. Al avanzar de paso solo se anima la etapa nueva y el repartidor se desliza. | Línea 900 ms; pin 320 ms desde 820 ms; repartidor 350 ms desde 500 ms; etapas cada 90 ms; deslizamiento 600 ms | `lib/tracked_market_order.dart` |
+
+**Accesibilidad:** con «reducir movimiento» (`prefers-reduced-motion: reduce` en la web; `MediaQuery.disableAnimations` en la app) todo aparece directo, sin animar.
+
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
 - **D1 – Letra.** La maqueta usa Inter en el inicio y el mapa, y Roboto en el resto; la app usa la letra del sistema. ¿Se agrega Inter o todo queda con la del sistema?
