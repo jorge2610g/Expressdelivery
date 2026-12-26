@@ -2,7 +2,7 @@
 
 Este documento dice **qué** hay que pasar de la maqueta a la app y **cómo**, pantalla por pantalla. Es para el propietario y para cualquier IA o programador que haga el rediseño.
 
-- Maqueta interactiva: https://claude.ai/artifact/LSo89XUuLrchi3nLBeosJ3. Copia en el repo: `proyecto/Prototipo.dc.html`. Fuente: `generador/proto.py`.
+- Maqueta interactiva: https://claude.ai/artifact/PATx5rGfZU7jFY8GEcZ2Wa. Copia en el repo: `proyecto/Prototipo.dc.html`. Fuente: `generador/proto.py`.
 - Capturas de cada pantalla: `capturas/` (nombre = número de pantalla).
 - Última revisión: 2026-12-21.
 
@@ -171,6 +171,17 @@ En la app hoy: `PassengerMapHome` y `_PassengerInitialPanel` (`lib/video_style_h
 - «Ver todo» abre la portada de ese servicio con el filtro puesto; una categoría la abre con esa categoría.
 - Una sección sin datos no se muestra.
 - Orden, títulos y qué se ve: panel, «Restaurantes y Súper › Portada y categorías › General» (maqueta del panel, R16), por ciudad y por Prueba/Producción.
+
+#### 4.1.0b Inicio sin cobertura (captura `01q-inicio-sin-cobertura`; pasos «1q» y «1r» de la maqueta)
+
+Es **el mismo inicio** de 4.1, no otra pantalla (propietario, 2026-12-26). Sale fuera de cobertura o en una zona sin ningún servicio activo.
+
+- Igual que siempre: cabecera «Express» con campana, buscador «¿A dónde vas?», Casa, Trabajo y el reciente, «En curso» si hay algo y la barra inferior (Billetera, Historial y Perfil funcionan).
+- No se ven: el botón «Ahora», «Servicios», «Cerca de ti» con conductores, viaje gratis o cupón ni publicidad. Nunca «No disponible» ni «Próximamente». No se piden tarifas, anuncios ni conductores.
+- En el sitio de «Cerca de ti»: el mismo mapa de 178 px solo con tu punto y, debajo, una tarjeta (borde, radio 16): título «Aún no llegamos a esta zona» (18 px, 800), «Express todavía no tiene servicio donde estás.» (14 px, gris), botón principal «Elegir otra ubicación» y secundario «Actualizar», con indicador mientras busca. Sin servicios activos el título es «Aún no hay servicios aquí».
+- Tocar el buscador o un lugar guardado abre una hoja (radio 28) con el mismo título y texto, «Elegir otra ubicación» y «Entendido». Lo mismo con «Ir a este lugar» y con «Usar» en un cupón de viaje. «Agregar» (Casa o Trabajo sin guardar) sigue abriendo Lugares guardados.
+- «Actualizar» no borra la pantalla. Al llegar a la cobertura pasa solo al inicio normal (al volver a la app, cuando el panel enciende un servicio o en la revisión de cada 30 segundos).
+- En el código: `lib/passenger_outside_coverage.dart`, que usa `PassengerHomeView`.
 
 #### 4.1.0 «En curso» en el inicio (capturas `01i-en-curso-uno`, `01j-en-curso-mezcla`, `01k-en-curso-varios`, `01l-en-curso-todos`)
 

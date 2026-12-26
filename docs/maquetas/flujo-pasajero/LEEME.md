@@ -2,7 +2,7 @@
 
 Copia en el repositorio de la maqueta interactiva «Express · Editar origen y destino» (artifact de Claude, lienzo de diseño). Se guarda aquí para que no se pierda cuando termina una sesión.
 
-- Artifact: https://claude.ai/artifact/LSo89XUuLrchi3nLBeosJ3
+- Artifact: https://claude.ai/artifact/PATx5rGfZU7jFY8GEcZ2Wa
 - Es solo diseño: no es código de la app ni se publica en la web.
 - **Para pasar la maqueta a la app, leer primero [`ESPECIFICACION.md`](ESPECIFICACION.md)**: reglas, pantalla por pantalla, dónde está cada cosa en el código, decisiones pendientes y lista de verificación.
 
@@ -26,7 +26,7 @@ Copia en el repositorio de la maqueta interactiva «Express · Editar origen y d
 | `generador/arranque.py`, `generador/ilustraciones/` | Dibujos de categorías, animaciones de arranque e ícono navideño (`docs/maquetas/icono-navidad/`). |
 | `generador/registro.py` | Registro de conductor rediseñado. |
 | `generador/vehdoc.py` | Vehículo y documentos: corregir lo rechazado. |
-| `generador/cerca.py` | «Cerca de ti» y «Fija tu destino»: mapa vivo con conductores. |
+| `generador/cerca.py` | «Cerca de ti» y «Fija tu destino»: mapa vivo con conductores. También el inicio sin cobertura o sin servicios activos (pasos «1q» y «1r», y el botón «Simular» del inicio). |
 | `generador/inicio4.py` | Inicio con los 4 servicios: secciones debajo del mapa. |
 | `generador/perfil.py` | Editar perfil, foto y verificación por WhatsApp. |
 | `generador/gen.py` | Generador antiguo de `Main` e `Inicio-A…E`. Solo historia: si se corre, reescribe esos tableros y `canvas.json`. |

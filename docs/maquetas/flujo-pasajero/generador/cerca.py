@@ -46,6 +46,24 @@ CARD = ('<div style="display:flex;align-items:center;justify-content:space-betwe
 BIG = '<div aria-hidden="true" style="position:absolute;inset:0;background:#E3E7EC;overflow:hidden"><div style="{{mapPan}}"><div style="position:absolute;left:50%;top:304px;width:0;height:0">' + TURN('<div class="nbw" style="{{nbWBig}}">' + streets(.62, 13, 14, True) + IF('nbShow', VEH('nbBig'), 'true') + IF('nbGps', '<div class="nbv" data-me="1" style="{{nbMe}}">' + ME(18) + '</div>', 'true') + '</div>') + '</div></div></div>'
 PILL = f'<div role="status" style="position:absolute;left:70px;right:12px;top:20px;z-index:3;display:flex;justify-content:center;pointer-events:none"><span style="min-height:36px;padding:5px 13px;border-radius:18px;background:#FFFFFF;box-shadow:0 2px 8px rgba(17,24,39,.16);display:flex;align-items:center;gap:6px;font-size:12.5px;white-space:nowrap;font-weight:700;color:#111827;font-family:Roboto,sans-serif"><span class="mi" style="font-size:18px;color:{B}">{{{{nbIc}}}}</span>{{{{nbTx}}}}</span></div>'
 
+# ---- Inicio sin cobertura (o sin servicios activos) ----
+# El mismo mapa de «Cerca de ti», solo con tu punto, y la tarjeta. Sin conductores.
+_BOTON = 'width:100%;box-sizing:border-box;border-radius:25px;font-family:inherit;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;'
+_PRINCIPAL = _BOTON + f'min-height:50px;border:none;background:{B};color:#FFFFFF;font-weight:800'
+_GIRO = '<span aria-hidden="true" style="width:16px;height:16px;box-sizing:border-box;border-radius:50%;border:2px solid #D1D5DB;border-top-color:' + B + ';animation:hspin .8s linear infinite"></span>'
+OUT = IF('ncOn', '<div style="padding:14px 18px 0;display:flex;flex-direction:column;gap:10px">'
+  + '<div aria-hidden="true" style="flex:none;position:relative;height:178px;border-radius:16px;overflow:hidden;background:#E3E7EC"><span style="position:absolute;left:50%;top:50%;display:block;width:0;height:0">' + TURN('<div class="nbw" style="{{nbWMini}}">' + streets(.27, 9, 7, False) + '</div>') + ME(18) + '</span></div>'
+  + '<div style="border:1px solid #E5E7EB;border-radius:16px;padding:16px;display:flex;flex-direction:column"><p style="margin:0;font-size:18px;font-weight:800">{{ncTitle}}</p><p style="margin:6px 0 14px;font-size:14px;color:#4B5563">Express todavía no tiene servicio donde estás.</p>'
+  + BT('ncChoose', _PRINCIPAL, 'Elegir otra ubicación')
+  + BT('ncRefresh', _BOTON + 'min-height:48px;margin-top:8px;border:1px solid #D1D5DB;background:#FFFFFF;color:#111827;font-weight:700', IF('ncBusy', _GIRO) + 'Actualizar')
+  + '</div></div>', 'false')
+SHEET = IF('ncSheet', BT('ncClose', 'position:absolute;inset:0;z-index:8;width:100%;border:none;padding:0;background:rgba(17,24,39,0.35)', '', 'aria-label="Cerrar"')
+  + '<div role="dialog" aria-label="{{ncTitle}}" style="position:absolute;left:0;right:0;bottom:0;z-index:9;background:#FFFFFF;border-radius:28px 28px 0 0;padding:14px 20px 16px;display:flex;flex-direction:column;font-family:Roboto,sans-serif;color:#111827">'
+  + '<span style="width:44px;height:5px;border-radius:3px;background:#D1D5DB;align-self:center"></span><p style="margin:18px 0 0;font-size:20px;font-weight:800">{{ncTitle}}</p><p style="margin:6px 0 16px;font-size:14px;color:#4B5563">Express todavía no tiene servicio donde estás.</p>'
+  + BT('ncChoose', _PRINCIPAL, 'Elegir otra ubicación')
+  + BT('ncClose', _BOTON + f'min-height:46px;margin-top:4px;border:none;background:transparent;color:{B};font-weight:700', 'Entendido')
+  + '</div>')
+
 # métodos de la clase: reloj y movimiento
 CLASS = r"""
   nbStart(n) { const r = [[-3, -1, 0], [2, -2, 1], [1, 1, 2], [-2, 2, 3], [4, 0, 2], [-4, 1, 0], [3, 2, 3], [0, -3, 1]];
@@ -81,4 +99,10 @@ JS = r"""
     v.nbDown = (e) => { this.nbD = { x: e.clientX, y: e.clientY }; };
     v.nbOpen = (e) => { const d = this.nbD; this.nbD = null; if (d && e && e.detail && Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 8) return; v.openPlan(); };
     v.nbAria = 'Cerca de ti: ' + v.nbTx + '. Abrir el mapa para fijar tu destino';
+    // ---- Inicio sin cobertura (6) o sin servicios activos (7): buscar o tocar un lugar solo avisa ----
+    const ncOn = st.homeSet === 6 || st.homeSet === 7, ncNo = () => set({ ncSheet: true });
+    Object.assign(v, { ncOn, ncHay: !ncOn, ncTitle: st.homeSet === 7 ? 'Aún no hay servicios aquí' : 'Aún no llegamos a esta zona', ncSheet: ncOn && !!st.ncSheet, ncBusy: !!st.ncBusy,
+      ncClose: () => set({ ncSheet: false }), ncChoose: () => set({ homeSet: 0, ncSheet: false }),
+      ncRefresh: () => { set({ ncBusy: true }); clearTimeout(this.ncT); this.ncT = setTimeout(() => set({ ncBusy: false }), 1500); } });
+    if (ncOn) Object.assign(v, { openPlan: ncNo, pickCasa: ncNo, pickTrabajo: ncNo, pickZofri: ncNo });
 """

@@ -603,7 +603,6 @@ class _NearbyCardState extends State<NearbyCard> {
 
   @override
   Widget build(BuildContext context) {
-    final dark = PassengerPalette.isDark(context);
     return NearbyWatch(
       controller: widget.controller,
       active: widget.active,
@@ -653,29 +652,52 @@ class _NearbyCardState extends State<NearbyCard> {
             ),
           );
         },
-        child: IgnorePointer(
-          child: FlutterMap(
-            mapController: _map,
-            options: MapOptions(
-              initialCenter:
-                  widget.controller.position ?? widget.fallbackCenter,
-              initialZoom: 14.4,
-              backgroundColor: ExpressMapProvider.mapBackground(dark),
-              interactionOptions:
-                  const InteractionOptions(flags: InteractiveFlag.none),
-              onMapReady: () {
-                _ready = true;
-                _follow();
-              },
-            ),
-            children: [
-              ExpressBaseTileLayer(
-                tileBuilder: dark ? darkModeTileBuilder : null,
-              ),
-              NearbyMarkersLayer(controller: widget.controller),
-            ],
-          ),
+        child: PassengerCardMap(
+          controller: _map,
+          center: widget.controller.position ?? widget.fallbackCenter,
+          onReady: () {
+            _ready = true;
+            _follow();
+          },
+          markers: NearbyMarkersLayer(controller: widget.controller),
         ),
+      ),
+    );
+  }
+}
+
+/// El mapa quieto de las tarjetas del inicio.
+class PassengerCardMap extends StatelessWidget {
+  final MapController? controller;
+  final LatLng center;
+  final VoidCallback? onReady;
+  final Widget markers;
+  const PassengerCardMap({
+    super.key,
+    this.controller,
+    required this.center,
+    this.onReady,
+    required this.markers,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = PassengerPalette.isDark(context);
+    return IgnorePointer(
+      child: FlutterMap(
+        mapController: controller,
+        options: MapOptions(
+          initialCenter: center,
+          initialZoom: 14.4,
+          backgroundColor: ExpressMapProvider.mapBackground(dark),
+          interactionOptions:
+              const InteractionOptions(flags: InteractiveFlag.none),
+          onMapReady: onReady,
+        ),
+        children: [
+          ExpressBaseTileLayer(tileBuilder: dark ? darkModeTileBuilder : null),
+          markers,
+        ],
       ),
     );
   }

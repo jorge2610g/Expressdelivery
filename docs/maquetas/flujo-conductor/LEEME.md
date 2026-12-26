@@ -210,7 +210,7 @@ Pedido: aprovechar todo el mapa y que se vea dónde hay más solicitudes para qu
 
 ## Ver la maqueta
 
-https://claude.ai/artifact/GLw4nstMTvdeNeRK713n3t (privada del propietario)
+https://claude.ai/artifact/TV7zWYKz48vUEp2UJtUSA8 (privada del propietario)
 
 ## Archivos
 

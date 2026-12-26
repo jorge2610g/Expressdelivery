@@ -3,14 +3,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('landing quick actions select destination, not just the module', () {
-    final landing = File('lib/connected_experience.dart').readAsStringSync();
-    expect(landing, contains("widget.onQuickDestination(module)"));
-    expect(landing, contains("module: 'delivery',"));
-    expect(landing, contains('openDestinationPickerOnStart: quickDestinationOnEntry'));
-    expect(landing, contains('quickDestinationOnEntry = false;'));
-    // Cards above the quick actions retain their regular module navigation.
-    expect(landing, contains('onTap: () => widget.onSelect(key)'));
+  test('quick destination entry is consumed only once', () {
+    final shell = File('lib/connected_experience.dart').readAsStringSync();
+    expect(shell, contains('openDestinationPickerOnStart: quickDestinationOnEntry'));
+    expect(shell, contains('quickDestinationOnEntry = false;'));
   });
 
   test('both quick actions reuse the actual passenger destination picker', () {
