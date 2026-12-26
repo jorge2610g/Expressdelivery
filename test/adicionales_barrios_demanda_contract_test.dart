@@ -113,9 +113,9 @@ void main() {
     () {
       expect(seed, isNot(contains("'production'")));
       expect(seed, contains("z.zone_key = 'iquique'"));
-      final polygons = RegExp(r"\((\d+), '([^']+)', '(\[\[.*?\]\])'\)")
-          .allMatches(seed)
-          .toList();
+      final polygons = RegExp(
+        r"\((\d+), '([^']+)', '(\[\[.*?\]\])'\)",
+      ).allMatches(seed).toList();
       expect(polygons.length, 11);
       for (final m in polygons) {
         final points = jsonDecode(m[3]!) as List;
@@ -125,4 +125,23 @@ void main() {
       expect(seed, contains('1020, 1140'));
     },
   );
+
+  test('interruptor por barrio: apagado no paga, conserva el monto', () {
+    final one = read('20261231170000_adicionales_interruptor_por_barrio.sql');
+    expect(one, contains('active boolean not null default true'));
+    // Si un fragmento no aparece una sola vez, la migración se detiene.
+    expect(one, contains('No se encontró una sola vez'));
+    for (final m in RegExp(
+      r"\('(\w+)\([^']*\)',\s+\$a\$([\s\S]*?)\$a\$",
+    ).allMatches(one)) {
+      expect(m[2]!.allMatches(body(m[1]!)).length, 1, reason: m[1]);
+    }
+    final set = one.substring(one.indexOf('admin_zone_extras_place_set_v1'));
+    expect(set, contains("<> 'super_admin'"));
+    expect(set, contains('from public, anon;'));
+    expect(set, contains("end_reason = 'admin'"));
+    expect(set, isNot(contains('delete from')));
+    // Guardar no puede encender un barrio apagado.
+    expect(body('admin_zone_extras_save_v1'), isNot(contains('active')));
+  });
 }
