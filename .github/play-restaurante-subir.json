@@ -1,8 +1,8 @@
 {
-  "version": "2.0.9",
-  "codigo": 2009,
-  "ejecucion": 51915348583,
-  "sha256": "88e0db1cb2bdc4d06c5c91985db136d2e9ebf7d2749ea5fb847bc19994311d11",
-  "notas": "Si tu sesión se cierra, la app vuelve sola al ingreso en vez de quedarse sin actualizar.",
+  "version": "2.0.10",
+  "codigo": 2010,
+  "ejecucion": 51921085867,
+  "sha256": "918783d1252f65b7aae65e2f663dda693274a5b0c0373d96ea72e936051b7ee5",
+  "notas": "Al ingresar con Google, vuelves directo a Express Aliados. Mensaje más claro si el correo no está registrado como restaurante.",
   "publicar": true
 }
