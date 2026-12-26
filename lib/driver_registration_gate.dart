@@ -1,4 +1,5 @@
 import 'core/supabase_client.dart';
+import 'driver_work_modes.dart';
 import 'services/express_service.dart';
 
 /// Requisitos que faltan para que un conductor pueda conectarse.
@@ -163,6 +164,8 @@ Future<List<String>> driverRegistrationMissing(ExpressService service) async {
   // Debe coincidir con la compuerta real de conexión y despacho del backend.
   // Los fallos del RPC se propagan para impedir conectarse sin validar.
   final subscriptionAllowed = await service.driverSubscriptionAllowsDispatch();
+  // Con «Qué viajes recibo» el plan solo es para ofertados: decide el servidor.
+  final workModes = await loadDriverWorkModes(service);
   // The shared database is rolling out expiry enforcement Preview-first.
   // The server trigger remains authoritative if the status RPC fails.
   var expirationEnforced = false;
@@ -175,7 +178,7 @@ Future<List<String>> driverRegistrationMissing(ExpressService service) async {
     requirements: _asList(catalog['document_requirements']),
     subscriptionUsable: subscriptionAllowed,
     // El servidor ya calculó si se exige el plan: no duplicar la política.
-    subscriptionRequired: true,
+    subscriptionRequired: workModes?.enabled != true,
     expirationEnforced: expirationEnforced,
   );
 }

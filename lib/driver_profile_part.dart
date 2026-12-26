@@ -8,7 +8,9 @@ class _DriverProfileExtras {
   final List<Map<String, dynamic>> notices;
   final Map<String, dynamic> level;
   final Map<String, dynamic> subscription;
+  final DriverWorkModes workModes;
   const _DriverProfileExtras({
+    this.workModes = DriverWorkModes.off,
     this.notices = const [],
     this.level = const {},
     this.subscription = const {},
@@ -16,15 +18,19 @@ class _DriverProfileExtras {
 
   static Future<_DriverProfileExtras> load(ExpressService service) async {
     const none = <String, dynamic>{};
-    final (notices, level, subscription) = await (
+    final (notices, level, subscription, workModes) = await (
       service
           .driverExpirationNotices()
           .catchError((_) => <Map<String, dynamic>>[]),
       service.myDriverLevel().catchError((_) => none),
       service.driverSubscriptionState().catchError((_) => none),
+      loadDriverWorkModes(service),
     ).wait;
     return _DriverProfileExtras(
-        notices: notices, level: level, subscription: subscription);
+        notices: notices,
+        level: level,
+        subscription: subscription,
+        workModes: workModes ?? DriverWorkModes.off);
   }
 }
 
@@ -92,11 +98,14 @@ class _DriverProfileBody extends StatelessWidget {
           if (refreshAfter) onRefresh();
         });
     Widget row(IconData icon, String title, VoidCallback onTap,
-            {(String, DriverTone)? chip, bool danger = false}) =>
+            {(String, DriverTone)? chip,
+            bool danger = false,
+            String? subtitle}) =>
         DriverRow(
           icon: icon,
           plain: true,
           title: title,
+          subtitle: subtitle,
           chip: chip?.$1,
           chipTone: chip?.$2 ?? DriverTone.off,
           chevron: true,
@@ -199,6 +208,14 @@ class _DriverProfileBody extends StatelessWidget {
                   'Métodos de cobro',
                   () => open(ExpressPaymentMethodsPage(
                       service: service, driver: true))),
+              if (x.workModes.enabled)
+                row(
+                  Icons.swap_vert_rounded,
+                  'Qué viajes recibo',
+                  () => open(DriverWorkModesPage(service: service),
+                      refreshAfter: true),
+                  subtitle: x.workModes.label,
+                ),
               row(Icons.account_balance_wallet_outlined, 'Mi billetera',
                   () => open(ExpressWalletPage(service: service, driver: true))),
               // El cobro con QR de pago solo existe en Bolivia.

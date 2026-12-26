@@ -44,7 +44,7 @@ class ZoneExtraTrip {
   }
 }
 
-/// Cuenta en precio fijo y en ofertados; quién paga lo decide el servidor.
+/// Quién paga (precio fijo u ofertado) lo decide el servidor.
 bool zoneExtraEligible(Map<String, dynamic> ride) =>
     ride['_express_delivery'] != true;
 
@@ -64,7 +64,11 @@ String zoneExtraRequestNote(
   String? selectedZoneId,
   LatLng? driver,
 }) {
-  final kind = extras.paysRides ? 'Precio fijo y ofertados' : 'Envíos';
+  final kind = !extras.paysRides
+      ? 'Envíos'
+      : extras.fixedOnly
+          ? 'Precio fijo'
+          : 'Precio fijo y ofertados';
   ZoneExtraSlot? current;
   for (final s in extras.slots) {
     if (s.id == extras.currentSlotId) current = s;
@@ -255,6 +259,12 @@ class DriverZoneExtrasController extends ChangeNotifier {
   String? requestNote(Map<String, dynamic> ride) {
     final amount = _requests[ride['id']?.toString()];
     if (amount == null || !zoneExtraEligible(ride)) return null;
+    // Con los dos modos, un ofertado no paga adicional.
+    if (data.fixedOnly &&
+        ride['pricing_mode'] != 'fixed' &&
+        ride['service_mode'] != 'parcel') {
+      return null;
+    }
     return zoneExtraRequestNote(
       amount,
       double.tryParse('${ride['proposed_fare']}') ?? 0,
@@ -536,7 +546,8 @@ class DriverZoneExtrasCard extends StatelessWidget {
                 constraints:
                     const BoxConstraints.tightFor(width: 44, height: 44),
                 padding: EdgeInsets.zero,
-                onPressed: () => showDriverZoneExtrasHelp(context),
+                onPressed: () =>
+                    showDriverZoneExtrasHelp(context, fixedOnly: data.fixedOnly),
                 icon: Icon(
                   Icons.help_outline_rounded,
                   size: 24,
@@ -578,7 +589,8 @@ class DriverZoneExtrasCard extends StatelessWidget {
 }
 
 /// Hoja «Cómo funcionan los adicionales».
-Future<void> showDriverZoneExtrasHelp(BuildContext context) =>
+Future<void> showDriverZoneExtrasHelp(BuildContext context,
+        {bool fixedOnly = false}) =>
     showDriverSheet<void>(context, plain: true, builder: (context) {
       Widget step(IconData icon, String title, String text) => Padding(
             padding: const EdgeInsets.only(bottom: 18),
@@ -641,9 +653,10 @@ Future<void> showDriverZoneExtrasHelp(BuildContext context) =>
                 'fijos.'),
         step(
             Icons.sell_rounded,
-            'Precio fijo y ofertados',
-            'Cuenta en los dos. Si en un barrio coinciden horario y demanda, '
-                'se paga el mayor, no la suma.'),
+            fixedOnly ? 'Precio fijo' : 'Precio fijo y ofertados',
+            '${fixedOnly ? 'No cuenta en ofertados.' : 'Cuenta en los dos.'} '
+                'Si en un barrio coinciden horario y demanda, se paga el '
+                'mayor, no la suma.'),
         step(
             Icons.place_rounded,
             'Cuenta dónde recoges',

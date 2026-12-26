@@ -73,6 +73,7 @@ import 'express_account_pages.dart';
 import 'driver_blocker_actions.dart';
 import 'driver_setup.dart' show DriverVehicleDocumentsPage;
 import 'driver_subscription_page.dart' show DriverSubscriptionPage;
+import 'driver_work_modes.dart';
 import 'core/driver_work_scope.dart';
 import 'express_boarding_pin_dialog.dart';
 import 'driver_payment_qr.dart';
@@ -9604,7 +9605,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
       ),
       paymentLabel: _paymentLabel,
       categoryLabel: _rideCategoryLabel,
-      noteOf: _driverOfferNoteText,
+      noteOf: (row) =>
+          _driverOfferNoteText(row, money: workModes.moneyFor(row)),
     );
     final handoff = _nativeHandoffDeadline;
     if (card != null &&
@@ -10299,6 +10301,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
       unawaited(_floatingOffers.close());
       unawaited(_checkDriverPopupValidity());
       unawaited(_checkIntegrityStatus());
+      unawaited(workModes.refresh());
       _consumePendingFloatingFocus();
       // Al volver, primero se procesa el ✕/deslizar de la tarjeta (marca la
       // oferta como vista) y enseguida se refresca la lista: sin esto la oferta
@@ -10681,6 +10684,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
   Timer? driverHeatTimer;
   late final DriverZoneExtrasController zoneExtras =
       DriverZoneExtrasController(widget.service);
+  late final DriverWorkModesController workModes =
+      DriverWorkModesController(widget.service);
+  void _onWorkModesRevision() => unawaited(zoneExtras.refresh());
   DateTime? driverLastLocationSyncAt;
   LatLng? driverLastSyncedPoint;
   double? driverLastSyncedHeading;
@@ -10695,6 +10701,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
   Future<void> _refreshDriverMapContext() async {
     if (!mounted) return;
     unawaited(zoneExtras.refresh());
+    unawaited(workModes.refresh());
     if (driverMapContextLoading) return;
     driverMapContextLoading = true;
     try {
@@ -11719,6 +11726,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
       if (_nativeActionResolvers > 0) _nativeActionResolvers--;
     }));
     _locate();
+    driverWorkModesRevision.addListener(_onWorkModesRevision);
     unawaited(_refreshDriverMapContext());
     driverHeatTimer = Timer.periodic(const Duration(seconds: 90), (_) {
       if (!mounted) return;
@@ -11873,6 +11881,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 driverOfferPendingRideId != null) {
               unawaited(_checkDriverOfferStatus());
             }
+            // Recargas, cobros y pausas cambian el saldo para precio fijo.
+            if (mounted) unawaited(workModes.refresh());
             if (!mounted || busy || driverRequestPopupId != null) return;
             // Solicitudes nuevas y cambios del viaje (iniciar, completar,
             // cancelar, reasignar, también desde soporte): refresca al instante.
@@ -11885,16 +11895,23 @@ class _DriverMapHomeState extends State<DriverMapHome>
               'ride_cancelled',
               'ride_assigned',
               'driver_subscription_expired',
+              'driver_balance_paused',
             };
             // El servidor desconectó al conductor porque venció su plan.
-            if (payload.newRecord['type']?.toString() ==
-                'driver_subscription_expired') {
+            final type = payload.newRecord['type']?.toString();
+            if (type == 'driver_subscription_expired' ||
+                type == 'driver_balance_paused') {
+              final metadata = payload.newRecord['metadata'];
               cachedData?.profile['online_status'] = 'offline';
               unawaited(positionSubscription?.cancel());
               positionSubscription = null;
               if (!_driverSubscriptionNoticeShown) {
                 _driverSubscriptionNoticeShown = true;
-                unawaited(_showSubscriptionExpiredDialog());
+                unawaited(_showDriverBlocked(type == 'driver_balance_paused'
+                    ? 'saldo'
+                    : metadata is Map
+                        ? metadata['cause']?.toString()
+                        : null));
               }
             }
             if (refreshTypes.contains(payload.newRecord['type']?.toString())) {
@@ -11984,14 +12001,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
     // Nunca se saca de línea a quien está en medio de un viaje o delivery.
     if (state.activeTrip != null || state.activeDelivery != null) return;
-    final bool allowed;
+    final String? block;
     try {
-      allowed = await widget.service.driverSubscriptionAllowsDispatch();
+      block = await _driverBlock();
     } catch (_) {
       return;
     }
     if (!mounted) return;
-    if (allowed) {
+    if (block == null) {
       _driverSubscriptionNoticeShown = false;
       return;
     }
@@ -12005,17 +12022,17 @@ class _DriverMapHomeState extends State<DriverMapHome>
     } catch (_) {}
     if (!mounted) return;
     widget.onChanged();
-    await _showSubscriptionExpiredDialog();
+    await _showDriverBlocked(block);
   }
 
   /// Tras finalizar un viaje (que nunca se bloquea), si la suscripción ya no
   /// permite despacho, el conductor queda desconectado y se le avisa.
   Future<void> _noticeSubscriptionAfterTrip() async {
     try {
-      final allowed = await widget.service.driverSubscriptionAllowsDispatch();
-      if (allowed || !mounted || _driverSubscriptionNoticeShown) return;
+      final block = await _driverBlock();
+      if (block == null || !mounted || _driverSubscriptionNoticeShown) return;
       _driverSubscriptionNoticeShown = true;
-      await _showSubscriptionExpiredDialog();
+      await _showDriverBlocked(block);
     } catch (_) {}
   }
 
@@ -12670,6 +12687,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
 
     unawaited(zoneExtras.ensureRequests(rides));
+    unawaited(workModes.ensureRides(rides));
     if (activeTrip != null) {
       unawaited(zoneExtras.ensureTrip(
           activeTrip['id'].toString(), activeTrip['status']?.toString()));
@@ -12789,6 +12807,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
     showDriverZoneExtraPaid(context, extra);
   }
 
+  /// «Viaje terminado» con el desglose (13i); false si no hubo comisión.
+  Future<bool> _showTripSummary(Map<String, dynamic> trip) async {
+    if (!mounted || !workModes.data.enabled || !workModes.data.fixed) {
+      return false;
+    }
+    return openDriverTripSummary(
+        context, widget.service, trip['id'].toString());
+  }
+
   Future<void> _ratePending(Map<String, dynamic> pending) async {
     final saved = await showExpressRatingDialog(
       context,
@@ -12903,6 +12930,64 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
     unawaited(_refreshMotoMode(force: true));
     return true;
+  }
+
+  Future<void> _rechargeDriver() => openDriverRecharge(
+        context,
+        widget.service,
+        currency: workModes.data.currency,
+      );
+
+  Future<void> _openWorkModes([String? message]) async {
+    if (!mounted) return;
+    if (message != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+          builder: (_) => DriverWorkModesPage(service: widget.service)),
+    );
+    if (mounted) widget.onChanged();
+  }
+
+  Future<void> _showBalancePaused([String? message]) async {
+    if (!mounted) return;
+    final recharge = await showDriverNotice(
+      context,
+      icon: Icons.pause_circle_filled_rounded,
+      title: 'Precio fijo en pausa',
+      message: message ?? 'Recarga tu saldo para recibir viajes de precio fijo',
+      primaryLabel: 'Recargar',
+    );
+    if (recharge && mounted) await _rechargeDriver();
+  }
+
+  /// Aviso según lo que dejó al conductor sin viajes ('plan', 'saldo' o 'ambos').
+  Future<void> _showDriverBlocked(String? block) async {
+    if (block == 'saldo') {
+      await _showBalancePaused();
+    } else if (block == 'ambos') {
+      await _openWorkModes(
+          'Elige un plan o recarga tu saldo para conectarte');
+    } else {
+      await _showSubscriptionExpiredDialog();
+    }
+  }
+
+  /// null: puede trabajar. Con «Qué viajes recibo» decide el servidor, no solo
+  /// el plan. Lanza si no se pudo consultar.
+  Future<String?> _driverBlock() async {
+    final modes = await loadDriverWorkModes(widget.service);
+    if (modes != null && modes.enabled) return modes.block;
+    if (modes == null && workModes.data.enabled) {
+      throw StateError('No se pudo validar el acceso del conductor');
+    }
+    return await widget.service.driverSubscriptionAllowsDispatch()
+        ? null
+        : 'plan';
   }
 
   /// Acceso directo desde un aviso que bloquea al conductor.
@@ -13130,6 +13215,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
           ? e.message.trim()
           : e.toString().replaceFirst('Bad state: ', '').trim();
       final normalized = rawMessage.toLowerCase();
+      if (normalized.contains('recarga tu saldo para recibir')) {
+        await _showBalancePaused(rawMessage);
+        return;
+      }
+      if (normalized.contains('elige un plan o recarga')) {
+        await _openWorkModes(rawMessage);
+        return;
+      }
       if (normalized.contains('no coincide con tu zona')) {
         final open = await showDriverNotice(
           context,
@@ -13754,6 +13847,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
         if (!mounted) return;
         final zoneExtra =
             zoneExtras.ensureTrip(trip['id'].toString(), 'completed');
+        // La comisión ya salió del saldo.
+        unawaited(workModes.refresh());
 
         // Antes se conservaba hasta 30 s el pendingRating=null leído mientras
         // el viaje seguía activo. Al completar forzamos una lectura fresca para
@@ -13794,13 +13889,19 @@ class _DriverMapHomeState extends State<DriverMapHome>
             }
             unawaited(() async {
               await _ratePending(currentPending!);
-              await _showZoneExtraPaid(zoneExtra);
+              if (!await _showTripSummary(trip)) {
+                await _showZoneExtraPaid(zoneExtra);
+              }
               await _noticeSubscriptionAfterTrip();
             }());
           });
         } else {
-          unawaited(_showZoneExtraPaid(zoneExtra));
-          unawaited(_noticeSubscriptionAfterTrip());
+          unawaited(() async {
+            if (!await _showTripSummary(trip)) {
+              await _showZoneExtraPaid(zoneExtra);
+            }
+            await _noticeSubscriptionAfterTrip();
+          }());
         }
       } catch (e) {
         if (!mounted) return;
@@ -14300,6 +14401,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
           service: widget.service,
           photoPath: data?.profile['profile_photo_path']?.toString(),
           actions: DriverMenuActions(
+            showChallenges: workModes.data.showsBenefits,
             onChallenges: () => push(const DriverChallengesPage()),
             onReferrals: () => push(const DriverReferralsPage()),
             onTutorials: () => openDriverTutorials(context, widget.service),
@@ -15276,6 +15378,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
     driverOfferPendingTimer?.cancel();
     driverHeatTimer?.cancel();
     zoneExtras.dispose();
+    driverWorkModesRevision.removeListener(_onWorkModesRevision);
+    workModes.dispose();
     positionSubscription?.cancel();
     driverForegroundPushSubscription?.cancel();
     driverCompassSubscription?.cancel();
@@ -15356,6 +15460,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
             driverPopupRide = queuedOfferRide;
             // El viaje en espera no viene en el lote de la carga.
             unawaited(zoneExtras.ensureRequests([queuedOfferRide!]));
+            unawaited(workModes.ensureRides([queuedOfferRide!]));
           }
         }
 
@@ -15865,10 +15970,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
               if (driverPopupRide != null)
                 Positioned.fill(
                   child: ListenableBuilder(
-                    listenable: zoneExtras,
+                    listenable: Listenable.merge([zoneExtras, workModes]),
                     builder: (context, _) => _DriverRequestPopup(
                     key: ValueKey('request-${driverPopupRide!['id']}'),
                     zoneExtraNote: zoneExtras.requestNote(driverPopupRide),
+                    money: workModes.moneyFor(driverPopupRide),
                     onHeight: _onRequestCardResized,
                     ride: driverPopupRide,
                     current: current,
@@ -16060,6 +16166,24 @@ class _DriverMapHomeState extends State<DriverMapHome>
                           },
                         ),
                       ),
+                      if (approved &&
+                          !hasActiveDriverService &&
+                          driverPopupJob == null)
+                        ListenableBuilder(
+                          listenable: workModes,
+                          builder: (context, _) => !DriverWorkModesNotice
+                                  .visible(workModes.data)
+                              ? const SizedBox.shrink()
+                              : Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                                  child: DriverWorkModesNotice(
+                                    modes: workModes.data,
+                                    onRecharge: () =>
+                                        unawaited(_rechargeDriver()),
+                                  ),
+                                ),
+                        ),
                       if (approved && showHeat && driverPopupJob == null)
                         ListenableBuilder(
                           listenable:
@@ -16265,9 +16389,13 @@ class _DriverRequestPopup extends StatelessWidget {
   final ValueChanged<double>? onHeight;
   final String? zoneExtraNote;
 
+  /// Montos de un viaje de precio fijo; null si no se muestra comisión.
+  final DriverRideMoney? money;
+
   const _DriverRequestPopup({
     super.key,
     this.zoneExtraNote,
+    this.money,
     required this.ride,
     required this.current,
     required this.remainingSeconds,
@@ -16325,6 +16453,8 @@ class _DriverRequestPopup extends StatelessWidget {
     final shopNote = merchantCourierOfferText(
         ride, (amount) => _rideMoney(amount, currency));
     final window = automatic && windowDeadline != null;
+    final money = this.money;
+    final shownFare = money?.value ?? fare;
 
     return DriverRequestView(
       wrapCard: onHeight == null
@@ -16369,13 +16499,23 @@ class _DriverRequestPopup extends StatelessWidget {
               : parcel
                   ? 'Llevar un paquete'
                   : ''),
-      priceLabel: driverFloatingPriceCaption(counterRules,
-          market: marketplaceOrder, parcel: parcel),
+      priceLabel: money != null
+          ? 'Viaje'
+          : driverFloatingPriceCaption(counterRules,
+              market: marketplaceOrder, parcel: parcel),
       price: _rideMoney(
-          rainExtra > 0 && rainExtra < fare ? fare - rainExtra : fare,
+          rainExtra > 0 && rainExtra < shownFare
+              ? shownFare - rainExtra
+              : shownFare,
           currency),
       fixed: fixedCoupon || couponFree || sequentialFixed || marketplaceOrder,
       category: parcel || marketplaceOrder ? null : category,
+      headline: money?.couponLine(currency),
+      tags: [
+        if (money != null) (label: 'Precio fijo', strong: false),
+        if (money?.extraLabel(currency) case final extra?)
+          (label: extra, strong: true),
+      ],
       notes: [
         if (scheduleLabel != null)
           DriverRequestNote(
@@ -16417,21 +16557,28 @@ class _DriverRequestPopup extends StatelessWidget {
             icon: Icons.inventory_2_outlined,
             text: shipmentParcel,
           ),
-        if (couponFree)
+        if (money != null)
+          DriverRequestNote(
+            key: const ValueKey('driver-commission-offer-line'),
+            icon: Icons.percent_rounded,
+            text: money.commissionLine(currency),
+          ),
+        // Con los montos del servidor, el cupón y el adicional ya van arriba.
+        if (money == null && couponFree)
           DriverRequestNote(
             key: const ValueKey('free-coupon-offer-line'),
             icon: Icons.card_giftcard_rounded,
             tone: DriverRequestNoteTone.money,
             text: couponNote!,
           ),
-        if (fixedCoupon)
+        if (money == null && fixedCoupon)
           DriverRequestNote(
             key: const ValueKey('fixed-coupon-offer-line'),
             icon: Icons.confirmation_number_rounded,
             tone: DriverRequestNoteTone.money,
             text: couponNote!,
           ),
-        if (zoneExtraNote != null)
+        if (money == null && zoneExtraNote != null)
           DriverRequestNote(
             key: const ValueKey('driver-zone-extra-offer-line'),
             icon: Icons.add_circle_rounded,
@@ -16463,7 +16610,7 @@ class _DriverRequestPopup extends StatelessWidget {
           : payment == null
               ? '—'
               : _paymentLabel(payment),
-      fare: fare,
+      fare: shownFare,
       steps: counterRules.steps,
       money: (amount) => _rideMoney(amount, currency),
       scheduleLabel: scheduleLabel,
@@ -23579,14 +23726,19 @@ String? _driverCouponNote(Map<String, dynamic> ride) {
 
 /// Avisos de la oferta en la tarjeta flotante, uno por línea: los mismos que
 /// muestra la oferta dentro de la app.
-String? _driverOfferNoteText(Map<String, dynamic> ride) {
+String? _driverOfferNoteText(Map<String, dynamic> ride,
+    {DriverRideMoney? money}) {
   final at = _driverScheduledAt(ride);
   final rain = asDouble(ride['rain_surcharge']) ?? 0;
   final lines = <String>[
     if (at != null) 'Viaje programado: sale a las ${_driverScheduleLabel(at)}.',
     if (rain > 0) 'Incluye adicional por lluvia: ${_rideMoney(rain, ride['currency'])}.',
     ?_driverWalletNote(ride, asDouble(ride['proposed_fare']) ?? 0),
-    ?_driverCouponNote(ride),
+    ?(money == null
+        ? _driverCouponNote(ride)
+        : money.couponLine(ride['currency'])),
+    ?money?.extraLabel(ride['currency']),
+    ?money?.commissionLine(ride['currency']),
     ?merchantCourierOfferText(
         ride, (amount) => _rideMoney(amount, ride['currency'])),
   ];

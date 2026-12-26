@@ -8,9 +8,19 @@ const _zoneExtraReference = 'zone_extra:';
 ({IconData icon, String label, String? note}) driverMovementText(
   Map<String, dynamic> row, {
   bool plan = false,
+  bool workModes = false,
 }) {
   final reference = row['reference']?.toString().trim() ?? '';
   if (reference.startsWith(_zoneExtraReference)) {
+    // Con «Qué viajes recibo»: «Adicional <barrio>».
+    final zone = reference.substring(_zoneExtraReference.length).trim();
+    if (workModes && zone.isNotEmpty) {
+      return (
+        icon: Icons.add_circle_rounded,
+        label: 'Adicional $zone',
+        note: null,
+      );
+    }
     return (
       icon: Icons.add_circle_rounded,
       label: 'Adicional de zona',
@@ -20,7 +30,7 @@ const _zoneExtraReference = 'zone_extra:';
   final (icon, label) = switch (row['type']?.toString()) {
     _ when reference.startsWith('benefit:coupon:') => (
         Icons.local_offer_rounded,
-        'Cupón Express acreditado'
+        workModes ? 'Cupón de Express' : 'Cupón Express acreditado'
       ),
     _ when reference.startsWith('benefit:challenge:') => (
         Icons.emoji_events_rounded,
@@ -268,7 +278,8 @@ class _DriverWalletView extends StatelessWidget {
           DriverSheetCard(children: [
             for (final row in data.movements)
               Builder(builder: (context) {
-                final t = driverMovementText(row, plan: plan);
+                final t = driverMovementText(row,
+                    plan: plan, workModes: data.workModes);
                 final amount = _money(row['amount']);
                 final zone = '${row['reference']}'
                     .startsWith(_zoneExtraReference);
@@ -277,7 +288,8 @@ class _DriverWalletView extends StatelessWidget {
                   icon: t.icon,
                   tone: amount > 0 ? DriverTone.ok : DriverTone.off,
                   title: t.label,
-                  subtitle: zone ? '$when · ${t.note}' : when,
+                  subtitle:
+                      zone && t.note != null ? '$when · ${t.note}' : when,
                   subtitle2: zone ? null : t.note,
                   value: '${amount > 0 ? '+ ' : ''}${m(amount)}',
                   valueGreen: amount > 0,

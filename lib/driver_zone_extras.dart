@@ -150,6 +150,9 @@ class ZoneExtras {
   final bool driverDone;
   final bool paysRides;
   final bool paysParcels;
+
+  /// Con «Ofertado y precio fijo» encendido, solo pagan los de precio fijo.
+  final bool fixedOnly;
   final List<ZonePlace> places;
   final List<ZoneExtraSlot> slots;
 
@@ -161,6 +164,7 @@ class ZoneExtras {
     this.driverDone = false,
     this.paysRides = true,
     this.paysParcels = false,
+    this.fixedOnly = false,
     this.places = const [],
     this.slots = const [],
   });
@@ -237,6 +241,7 @@ class ZoneExtras {
       driverDone: raw['driver_done'] == true,
       paysRides: raw['pays_rides'] != false,
       paysParcels: raw['pays_parcels'] == true,
+      fixedOnly: raw['fixed_only'] == true,
       places: places,
       slots: slots,
     );
