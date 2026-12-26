@@ -10718,12 +10718,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
   late final DriverZoneExtrasController zoneExtras =
       DriverZoneExtrasController(widget.service)
         ..addListener(_onZoneExtrasChanged);
-  // Con los barrios a la vista, el mapa del Inicio va en oscuro («Noche»).
-  bool _zoneNight = false;
+  // Con los barrios a la vista y el tema oscuro, el mapa base va en «Noche».
+  bool _zonesShown = false;
 
   void _onZoneExtrasChanged() {
-    if (!mounted || zoneExtras.showing == _zoneNight) return;
-    setState(() => _zoneNight = zoneExtras.showing);
+    if (!mounted || zoneExtras.showing == _zonesShown) return;
+    setState(() => _zonesShown = zoneExtras.showing);
   }
   DateTime? driverLastLocationSyncAt;
   LatLng? driverLastSyncedPoint;
@@ -15383,10 +15383,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
         final markers = <Marker>[];
         final showHeat = data?.activeTrip == null && data?.activeDelivery == null;
         final approved = data?.profile['approval_status'] == 'approved';
-        final night = _zoneNight && approved && showHeat;
-        final baseTheme = Theme.of(context);
-        final mapTheme = night ? _driverNightTheme(baseTheme) : baseTheme;
-        final mapDark = night || _riderHomeDark(context);
+        final night = _zonesShown &&
+            approved &&
+            showHeat &&
+            _riderHomeDark(context);
 
 
         Map<String, dynamic>? driverPopupRide;
@@ -15561,13 +15561,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   child: ColoredBox(
                     color: night
                         ? expressNightLand
-                        : mapDark
+                        : _riderHomeDark(context)
                             ? const Color(0xFF17233A)
                             : const Color(0xFFF2EFE9),
                     child: ExpressVectorBasemap(
                       controller: driverVectorMap,
                       token: ExpressMapProvider.publicTokenForVectorMap,
-                      dark: mapDark,
+                      dark: _riderHomeDark(context),
                       night: night,
                       latitude: (current ?? expressFallback).latitude,
                       longitude: (current ?? expressFallback).longitude,
@@ -15593,15 +15593,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 // Siempre presente: cambiar de tema no recrea el mapa.
                 child: ExpressNightBasemap(
                   night: night,
-                  child: Theme(
-                  data: mapTheme,
                   child: FlutterMap(
                   mapController: mapController,
                   options: MapOptions(
                     minZoom: 9,
                     backgroundColor: driverVectorMapTest
                         ? Colors.transparent
-                        : ExpressMapProvider.mapBackground(mapDark,
+                        : ExpressMapProvider.mapBackground(
+                            _riderHomeDark(context),
                             night: night),
                     initialCenter: current ?? expressFallback,
                     initialZoom: current == null ? 13 : 15,
@@ -15632,7 +15631,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   ),
                   children: [
                     if (!driverVectorMapTest)
-                      const Builder(builder: _expressMapTileLayer),
+                      _expressMapTileLayer(context),
                     if (driverPopupJob == null && showHeat)
                       ListenableBuilder(
                         listenable:
@@ -15817,7 +15816,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   ],
                 ),
                 ),
-                ),
               ),
               if (driverVectorMapTest)
                 Positioned(
@@ -15857,9 +15855,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   top: 8,
                   left: 12,
                   right: 12,
-                  child: Theme(
-                    data: mapTheme,
-                    child: SafeArea(
+                  child: SafeArea(
                     bottom: false,
                     child: _DriverHomeHeader(
                       idle: !hasActiveDriverService && driverPopupJob == null,
@@ -15910,7 +15906,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
                           ? null
                           : DriverPhotoReuploadBanner(service: widget.service),
                     ),
-                  ),
                   ),
                 ),
               if (driverNav.active)
@@ -16008,9 +16003,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   !offerWaiting)
                 Align(
                   alignment: Alignment.bottomCenter,
-                  child: Theme(
-                    data: mapTheme,
-                    child: _MeasureSize(
+                  child: _MeasureSize(
                     enabled: true,
                     onChange: (size) => _onDriverPanelResized(size.height),
                     child: KeyedSubtree(
@@ -16226,7 +16219,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     ),
                   ),
                     ],
-                  ),
                   ),
                   ),
                   ),
@@ -23285,24 +23277,6 @@ String _deliveryStatus(String? value, {bool restaurantOrder = false}) {
 bool _riderHomeDark(BuildContext context) {
   return Theme.of(context).brightness == Brightness.dark;
 }
-
-/// Tema oscuro del Inicio del conductor cuando el mapa va en «Noche».
-ThemeData _driverNightTheme(ThemeData base) =>
-    base.brightness == Brightness.dark
-    ? base
-    : base.copyWith(
-        brightness: Brightness.dark,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF1A73E8),
-          brightness: Brightness.dark,
-        ),
-        scaffoldBackgroundColor: const Color(0xFF14161A),
-        iconTheme: const IconThemeData(color: Colors.white),
-        textTheme: base.textTheme.apply(
-          bodyColor: Colors.white,
-          displayColor: Colors.white,
-        ),
-      );
 
 Widget _expressMapTileLayer(BuildContext context) {
   final dark = _riderHomeDark(context);

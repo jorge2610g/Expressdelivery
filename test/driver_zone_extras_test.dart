@@ -11,9 +11,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 
 /// Los 11 barrios de Iquique del modelo aprobado.
-final _barrios = (jsonDecode(
-  File('test/fixtures/barrios_iquique.json').readAsStringSync(),
-) as List).cast<Map<String, dynamic>>();
+final _barrios =
+    (jsonDecode(File('test/fixtures/barrios_iquique.json').readAsStringSync())
+            as List)
+        .cast<Map<String, dynamic>>();
 
 /// Dentro de Mercado y dentro de Cavancha.
 const _mercado = LatLng(-20.2258, -70.1403);
@@ -27,11 +28,7 @@ Map<String, dynamic> _raw({
   bool capped = false,
   bool done = false,
   Map<String, num> amounts = const {'Mercado': 300, 'Cavancha': 500},
-  Map<String, num> heat = const {
-    'Mercado': .6,
-    'Cavancha': .9,
-    'Centro': .3,
-  },
+  Map<String, num> heat = const {'Mercado': .6, 'Cavancha': .9, 'Centro': .3},
   String source = 'schedule',
   List<Object>? slots,
 }) => {
@@ -159,10 +156,10 @@ ZoneExtrasPainter _painter(WidgetTester tester) =>
 
 /// Los montos a la vista, por barrio.
 Map<String, Marker> _labels(WidgetTester tester) => {
-  for (final m
-      in tester.widget<MarkerLayer>(find.byType(MarkerLayer)).markers)
-    if (m.key case ValueKey<String>(:final value)
-        when value.startsWith('zone-label-'))
+  for (final m in tester.widget<MarkerLayer>(find.byType(MarkerLayer)).markers)
+    if (m.key case ValueKey<String>(
+      :final value,
+    ) when value.startsWith('zone-label-'))
       value.substring('zone-label-'.length): m,
 };
 
@@ -173,7 +170,13 @@ void main() {
       raw['places'] = <Object>[
         ...raw['places'] as List,
         {'id': 'x', 'polygon': 'mal'},
-        {'id': 'y', 'polygon': [[1, 2], [3, 4]]},
+        {
+          'id': 'y',
+          'polygon': [
+            [1, 2],
+            [3, 4],
+          ],
+        },
         {'polygon': []},
         'x',
       ];
@@ -200,7 +203,14 @@ void main() {
         {
           'enabled': true,
           'places': [
-            {'id': 'a', 'polygon': [null, 1, ['x', 'y']]},
+            {
+              'id': 'a',
+              'polygon': [
+                null,
+                1,
+                ['x', 'y'],
+              ],
+            },
           ],
         },
         // La forma vieja: rejilla y cuadritos.
@@ -212,7 +222,10 @@ void main() {
               'start': 1,
               'end': 2,
               'zones': [
-                {'amount': 2, 'cells': ['0,0']},
+                {
+                  'amount': 2,
+                  'cells': ['0,0'],
+                },
               ],
             },
           ],
@@ -263,10 +276,7 @@ void main() {
       ('Mercado · sin adicional ahora', r'Más cerca: Cavancha + $500'),
     );
     expect(
-      zoneExtraCardText(
-        ZoneExtras.parse(_raw(amounts: {})),
-        driver: _mercado,
-      ),
+      zoneExtraCardText(ZoneExtras.parse(_raw(amounts: {})), driver: _mercado),
       (
         'Mercado · sin adicional ahora',
         'Ahora, de 17:00 a 19:00 · Precio fijo y ofertados',
@@ -278,10 +288,7 @@ void main() {
     );
     expect(
       zoneExtraCardText(extras, slot: extras.slots.last, driver: _mercado),
-      (
-        'Mercado · sin adicional',
-        'De 19:00 a 21:00 · Precio fijo y ofertados',
-      ),
+      ('Mercado · sin adicional', 'De 19:00 a 21:00 · Precio fijo y ofertados'),
     );
     expect(
       zoneExtraCardText(ZoneExtras.parse(_raw(capped: true))).$1,
@@ -293,22 +300,25 @@ void main() {
     );
   });
 
-  test('«Ahora» vuelve y al cambiar de horario la vista se pone al día', () async {
-    final service = _Service();
-    final controller = _controller(service);
-    addTearDown(controller.dispose);
-    await controller.refresh();
-    expect(controller.slot, isNull);
-    controller.selectSlot('s3');
-    await controller.refresh();
-    expect(controller.slot!.id, 's3', reason: 'se respeta lo que miraba');
-    controller.selectSlot('s2');
-    expect(controller.slot, isNull, reason: 's2 es ahora');
-    controller.selectSlot('s3');
-    service.extras = _raw(current: 's3');
-    await controller.refresh();
-    expect(controller.slot, isNull);
-  });
+  test(
+    '«Ahora» vuelve y al cambiar de horario la vista se pone al día',
+    () async {
+      final service = _Service();
+      final controller = _controller(service);
+      addTearDown(controller.dispose);
+      await controller.refresh();
+      expect(controller.slot, isNull);
+      controller.selectSlot('s3');
+      await controller.refresh();
+      expect(controller.slot!.id, 's3', reason: 'se respeta lo que miraba');
+      controller.selectSlot('s2');
+      expect(controller.slot, isNull, reason: 's2 es ahora');
+      controller.selectSlot('s3');
+      service.extras = _raw(current: 's3');
+      await controller.refresh();
+      expect(controller.slot, isNull);
+    },
+  );
 
   test('precio fijo y ofertados, una consulta por lote', () async {
     final service = _Service();
@@ -406,12 +416,10 @@ void main() {
 
   test('el Inicio solo cambia con los adicionales a la vista', () {
     final home = File('lib/video_style_home.dart').readAsStringSync();
-    expect(home, contains('zoneExtras.showing == _zoneNight'));
-    expect(
-      home,
-      contains('final night = _zoneNight && approved && showHeat;'),
-    );
-    expect(home, contains('night || _riderHomeDark(context)'));
+    expect(home, contains('zoneExtras.showing == _zonesShown'));
+    expect(home, contains('_zonesShown &&'));
+    expect(home, isNot(contains('_driverNightTheme')));
+    expect(home, isNot(contains('data: mapTheme')));
     // Apagado: el mapa de calor de siempre.
     expect(home, contains('DriverHeatLayer(cells: driverHeatCells)'));
     final ui = File('lib/driver_zone_extras_ui.dart').readAsStringSync();
@@ -503,9 +511,7 @@ void main() {
       tester,
     ) async {
       _phone(tester);
-      await tester.pumpWidget(
-        _map(MapController(), ZoneExtras.parse(_raw())),
-      );
+      await tester.pumpWidget(_map(MapController(), ZoneExtras.parse(_raw())));
       final painter = _painter(tester);
       expect(painter.intensity('Centro'), closeTo(.3, 1e-9));
       expect(painter.intensity('Norte'), 0);
@@ -590,11 +596,7 @@ void main() {
     ) async {
       _phone(tester);
       final extras = ZoneExtras.parse(
-        _raw(
-          amounts: {
-            for (final b in _barrios) b['name'] as String: 300,
-          },
-        ),
+        _raw(amounts: {for (final b in _barrios) b['name'] as String: 300}),
       );
       final map = MapController();
       await tester.pumpWidget(_map(map, extras, driver: _mercado));
@@ -653,9 +655,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('sube y se apaga suave; en reposo no redibuja', (
-      tester,
-    ) async {
+    testWidgets('sube y se apaga suave; en reposo no redibuja', (tester) async {
       _phone(tester);
       final map = MapController();
       await tester.pumpWidget(_map(map, ZoneExtras.parse(_raw())));
@@ -717,6 +717,131 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 90));
       expect(asked, 2);
+    });
+  });
+
+  group('claro y oscuro', () {
+    Widget app(Brightness brightness, DriverZoneExtrasController controller) =>
+        MaterialApp(
+          themeAnimationDuration: Duration.zero,
+          theme: ThemeData(brightness: brightness),
+          home: Scaffold(
+            body: Column(
+              children: [
+                Expanded(
+                  child: FlutterMap(
+                    options: const MapOptions(
+                      initialCenter: _medio,
+                      initialZoom: 13.6,
+                    ),
+                    children: [
+                      DriverZoneExtrasLayer(
+                        extras: controller.data,
+                        selectedZoneId: null,
+                        driver: _mercado,
+                        onZone: (_) {},
+                      ),
+                    ],
+                  ),
+                ),
+                DriverZoneExtrasCard(controller: controller, driver: _mercado),
+              ],
+            ),
+          ),
+        );
+
+    double contrast(Color a, Color b) {
+      final x = a.computeLuminance() + .05, y = b.computeLuminance() + .05;
+      return x > y ? x / y : y / x;
+    }
+
+    Color ink(WidgetTester tester, String text) =>
+        tester.widget<Text>(find.text(text)).style!.color!;
+
+    /// El primer fondo pintado detrás de un texto.
+    Color back(WidgetTester tester, String text) {
+      Color? color;
+      tester.element(find.text(text)).visitAncestorElements((element) {
+        final widget = element.widget;
+        final found = switch (widget) {
+          Container(decoration: BoxDecoration(:final color)) => color,
+          Material(:final color) => color,
+          _ => null,
+        };
+        if (found == null || found.a < .5) return true;
+        color = found;
+        return false;
+      });
+      return color!;
+    }
+
+    for (final brightness in Brightness.values) {
+      testWidgets('textos legibles en ${brightness.name}', (tester) async {
+        _phone(tester);
+        final controller = _controller();
+        await controller.refresh();
+        await tester.pumpWidget(app(brightness, controller));
+        await tester.pumpAndSettle();
+        for (final text in [
+          r'Estás en Mercado · +$300',
+          r'Estás en Mercado · + $300 por viaje',
+          'Ahora, de 17:00 a 19:00 · Precio fijo y ofertados',
+          '17 a 19',
+          '19 a 21',
+        ]) {
+          expect(
+            contrast(ink(tester, text), back(tester, text)),
+            greaterThanOrEqualTo(4.5),
+            reason: text,
+          );
+        }
+        // El monto va sobre el mapa: claro con halo blanco, oscuro en blanco.
+        final style = tester.widget<Text>(find.text(r'+$500')).style!;
+        final light = brightness == Brightness.light;
+        expect(style.color, light ? zoneExtraNavy : Colors.white);
+        expect(
+          contrast(
+            style.color!,
+            style.shadows!.first.color.withValues(alpha: 1),
+          ),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(_painter(tester).dark, !light);
+        expect(
+          back(
+            tester,
+            r'Estás en Mercado · + $300 por viaje',
+          ).computeLuminance(),
+          light ? greaterThan(.9) : lessThan(.1),
+        );
+        await tester.pumpWidget(const SizedBox());
+        controller.dispose();
+      });
+    }
+
+    testWidgets('cambiar de tema con el mapa abierto no lo recrea', (
+      tester,
+    ) async {
+      _phone(tester);
+      final controller = _controller();
+      await controller.refresh();
+      await tester.pumpWidget(app(Brightness.light, controller));
+      await tester.pumpAndSettle();
+      final map = tester.state(find.byType(FlutterMap));
+      final layer = tester.state(find.byType(DriverZoneExtrasLayer));
+      final before = _painter(tester);
+      await tester.pumpWidget(app(Brightness.dark, controller));
+      await tester.pumpAndSettle();
+      expect(tester.state(find.byType(FlutterMap)), same(map));
+      expect(tester.state(find.byType(DriverZoneExtrasLayer)), same(layer));
+      expect(_painter(tester).dark, isTrue);
+      expect(_painter(tester).shouldRepaint(before), isTrue);
+      expect(
+        tester.widget<Text>(find.text(r'+$500')).style!.color,
+        Colors.white,
+      );
+      await tester.pumpWidget(const SizedBox());
+      controller.dispose();
     });
   });
 }

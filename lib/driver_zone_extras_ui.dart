@@ -417,7 +417,9 @@ const _night = Color(0xF5131A2A);
 const _nightSoft = Color(0xFF1F2940);
 const _nightText = Color(0xFFFFFFFF);
 const _nightMuted = Color(0xFFA9B6CF);
-const _nightBlue = Color(0xFF2F74EA);
+// Con texto blanco encima, 4,5:1 como mínimo.
+const _nightBlue = Color(0xFF1F66DD);
+const _nightChipText = Color(0xFFD5DEEF);
 
 /// Tarjeta con lo que paga el barrio, la barra de horas y la ayuda.
 class DriverZoneExtrasCard extends StatelessWidget {
@@ -434,6 +436,11 @@ class DriverZoneExtrasCard extends StatelessWidget {
     final data = controller.data;
     if (!data.visible) return const SizedBox.shrink();
     final slot = controller.slot;
+    // La tarjeta sigue el tema de la app.
+    final dark = PassengerPalette.isDark(context);
+    final text = dark ? _nightText : PassengerPalette.ink;
+    final muted = dark ? _nightMuted : PassengerPalette.inkSoft;
+    final chipOn = dark ? _nightBlue : PassengerPalette.blue;
     final (title, detail) = zoneExtraCardText(
       data,
       slot: slot,
@@ -456,7 +463,7 @@ class DriverZoneExtrasCard extends StatelessWidget {
         button: true,
         selected: on,
         child: Material(
-          color: on ? _nightBlue : Colors.transparent,
+          color: on ? chipOn : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -470,7 +477,9 @@ class DriverZoneExtrasCard extends StatelessWidget {
                     label,
                     maxLines: 1,
                     style: TextStyle(
-                      color: on ? _nightText : const Color(0xFFD5DEEF),
+                      color: on
+                          ? _nightText
+                          : (dark ? _nightChipText : PassengerPalette.ink),
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
                     ),
@@ -487,7 +496,7 @@ class DriverZoneExtrasCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       decoration: BoxDecoration(
-        color: _night,
+        color: dark ? _night : PassengerPalette.surface(context),
         borderRadius: BorderRadius.circular(24),
         boxShadow: driverFloatShadow,
       ),
@@ -502,8 +511,8 @@ class DriverZoneExtrasCard extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
-                        color: _nightText,
+                      style: TextStyle(
+                        color: text,
                         fontSize: 16.5,
                         height: 1.2,
                         fontWeight: FontWeight.w900,
@@ -512,8 +521,8 @@ class DriverZoneExtrasCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       detail,
-                      style: const TextStyle(
-                        color: _nightMuted,
+                      style: TextStyle(
+                        color: muted,
                         fontSize: 12.5,
                         height: 1.3,
                       ),
@@ -528,10 +537,10 @@ class DriverZoneExtrasCard extends StatelessWidget {
                     const BoxConstraints.tightFor(width: 44, height: 44),
                 padding: EdgeInsets.zero,
                 onPressed: () => showDriverZoneExtrasHelp(context),
-                icon: const Icon(
+                icon: Icon(
                   Icons.help_outline_rounded,
                   size: 24,
-                  color: _nightMuted,
+                  color: muted,
                 ),
               ),
             ],
@@ -541,7 +550,7 @@ class DriverZoneExtrasCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
-                color: _nightSoft,
+                color: dark ? _nightSoft : PassengerPalette.gray,
                 borderRadius: BorderRadius.circular(22),
               ),
               // Hasta 5 horarios se reparten el ancho; con más, se deslizan.
