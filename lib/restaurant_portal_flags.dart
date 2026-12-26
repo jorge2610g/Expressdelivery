@@ -7,7 +7,8 @@ const bool kMerchantSelfSignupEnabled = false;
 /// sin comercio vinculado se rechaza con [kMerchantNoAccessText].
 const bool kMerchantGoogleLoginEnabled = true;
 
-const kMerchantNoAccessText = 'Esta cuenta no tiene acceso de restaurante.';
+const kMerchantNoAccessText =
+    'Este correo no está registrado como restaurante. Entra con otra cuenta o pide a Express que registre tu local.';
 
 /// Pregunta al servidor qué comercios tiene la cuenta. Si no tiene ninguno, [reject] cierra
 /// la sesión. Un error de red no cierra nada: se relanza para poder reintentar.

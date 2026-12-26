@@ -23,10 +23,18 @@ void main() {
     expect(merchantNoun('companies'), 'empresa');
     expect(merchantNounThe('companies'), 'la empresa');
     expect(merchantNounOf('companies'), 'de la empresa');
-    expect(courierWording('Datos del cliente', 'companies'), 'Datos del destinatario');
-    expect(courierWording('Pedido contra entrega: cobra el pedido', 'companies'),
-        'Paquete contra entrega: cobra el paquete');
-    expect(courierWording('Datos del cliente', 'restaurants'), 'Datos del cliente');
+    expect(
+      courierWording('Datos del cliente', 'companies'),
+      'Datos del destinatario',
+    );
+    expect(
+      courierWording('Pedido contra entrega: cobra el pedido', 'companies'),
+      'Paquete contra entrega: cobra el paquete',
+    );
+    expect(
+      courierWording('Datos del cliente', 'restaurants'),
+      'Datos del cliente',
+    );
     expect(courierWording('Datos del cliente', null), 'Datos del cliente');
   });
 
@@ -57,7 +65,10 @@ void main() {
       throwsStateError,
     );
     expect(rejected, 1);
-    expect(kMerchantNoAccessText, 'Esta cuenta no tiene acceso de restaurante.');
+    expect(
+      kMerchantNoAccessText,
+      'Este correo no está registrado como restaurante. Entra con otra cuenta o pide a Express que registre tu local.',
+    );
   });
 
   testWidgets('login: correo o Google, sin registro', (tester) async {

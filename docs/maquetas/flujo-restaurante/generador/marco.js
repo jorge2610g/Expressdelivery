@@ -24,7 +24,7 @@ const BASE=()=>{const n=nuevoEstado();S=n;S.ses='dentro'};
 const salta=c=>{for(const[,l]of IDX)for(const x of l)if(x[0]===c){BASE();actual=c;x[2]();S.dg=structuredClone(S.dg);return}};
 const sello=(t,a)=>{S.snk={t,a};clearTimeout(sello.t);sello.t=setTimeout(()=>{S.snk=null;pinta()},4200)};
 const cierra=()=>{S.dg.pop();S.fbc='';S.adj=false;S.ca=undefined;S.hall=null};
-const SINACC='Esta cuenta no tiene acceso de restaurante.';
+const SINACC='Este correo no está registrado como restaurante. Entra con otra cuenta o pide a Express que registre tu local.';
 const A={
  manda(...t){cierra();sello(t.join(':'))},verMenu(){S.dg=[];S.ses='menu'},mpg(k){S.mpg=k},carM(i,d){S.car[i]=Math.max(0,(S.car[i]||0)+ +d)},
  envia(k){if(!nC())return sello('Agrega productos del menú.');S.fb='';const id='9C'+(41+S.peds.length)+'F1';S.peds.unshift(ped(id,{cash:'pending',transfer:'awaiting_merchant',mercado_pago:'awaiting_payment'}[k],k,k==='transfer'?'awaiting_merchant':'pending','Camila Reyes',0,carro().map(([p,n])=>it(n,p.t,p.p*n)),{dir:'Barros Arana 123, Iquique'}));S.mio=S.ped=id;S.car={};S.ses='sigue'},
