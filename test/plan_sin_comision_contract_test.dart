@@ -95,4 +95,15 @@ void main() {
     expect(save, contains("array['percent','debt_limit']"));
     expect(save, contains('admin_log_action'));
   });
+
+  test('comprar un plan enciende Ofertado; renovar respeta la elección', () {
+    final on = File(
+      'supabase/migrations/20261231235500_plan_enciende_ofertado.sql',
+    ).readAsStringSync();
+    expect(on, contains('on public.driver_zone_subscriptions'));
+    expect(on, contains("old.status is distinct from 'active'"));
+    expect(on, contains('old.expires_at <= now()'));
+    expect(on, contains('set offered = true'));
+    expect(on, isNot(contains('fixed = ')));
+  });
 }
