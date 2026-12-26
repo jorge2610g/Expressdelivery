@@ -37,7 +37,7 @@ Pedido por el propietario el 2026-12-26. Este documento es para la sesión que l
 
 - `ride_requests.pricing_mode`: `fixed` u `offer`. `service_mode`: `taxi`, `parcel`…
 - Métodos de cobro: `driver_profiles.accepted_payment_methods`, `set_my_driver_payment_methods`, `driver_accepts_ride_payment_v1` (patrón para el nuevo filtro). Pantalla en `lib/express_account_pages.dart`, llamada en `lib/services/express_service.dart`.
-- Plan: `driver_subscription_allows_dispatch(driver)`. Página `lib/driver_subscription_page.dart`. En Trinidad el plan es obligatorio; en Iquique no.
+- Plan: `driver_subscription_allows_dispatch(driver)`. Página `lib/driver_subscription_page.dart`. En Trinidad el plan es obligatorio; en Iquique, solo en Prueba (propietario, 2026-12-26; `enforce_access_preview`).
 - Billetera por país (`wallet_country_accounts`, `wallet_transactions`), recarga con QR VeriPagos en Bolivia y Mercado Pago en Chile, «Recargar» y tipo de movimiento `commission`: `lib/driver_wallet_part.dart`.
 - El detalle del viaje y las ganancias ya muestran «Comisión Express» si es mayor que cero: `lib/driver_money_part.dart`.
 - Oferta en la app y tarjeta flotante: `lib/driver_floating_offer_data.dart` (`driverCounterOfferRules`, `driverFloatingPriceCaption`).
