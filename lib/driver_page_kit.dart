@@ -110,7 +110,9 @@ class DriverPage extends StatelessWidget {
         elevation: 0,
         scrolledUnderElevation: 0,
         toolbarHeight: 60,
-        titleSpacing: Navigator.canPop(context) ? 0 : 18,
+        titleSpacing: ModalRoute.of(context)?.impliesAppBarDismissal ?? false
+            ? 0
+            : 18,
         title: Text(
           title,
           style: TextStyle(
