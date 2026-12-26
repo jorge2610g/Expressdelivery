@@ -2,7 +2,7 @@
 
 Aprobado por el propietario (2026-12-25): el modelo 1, en claro y en oscuro (sigue el tema de la app; el botón
 «Claro / Oscuro» de la maqueta cambia mapa y pantalla, y abre en claro). Barrios con su forma real, mancha azul donde piden,
-panal pequeño de cerca y el monto solo donde hay adicional. Cuenta en precio fijo y en ofertados.
+panal pequeño de cerca y el monto solo donde hay adicional. Cuenta solo en precio fijo cuando el conductor elige cómo trabaja (pantalla 13).
 El mapa vive en barrios/ (JS sobre el mapa base real de Mapbox, con los 11 barrios de Iquique en pesos) y ocupa todo el teléfono; se
 acerca, se aleja, se arrastra, se toca un barrio y «▶ Ver cómo funciona» muestra cómo se enciende y se apaga.
 «Ver cómo funciona» es una explicación de la maqueta: la app nunca le muestra al conductor cantidades de pasajeros.
