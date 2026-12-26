@@ -15617,14 +15617,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
                         listenable:
                             Listenable.merge([zoneExtras, driverPosition]),
                         builder: (context, _) {
-                          final slot = zoneExtras.slot;
-                          if (approved && zoneExtras.showing && slot != null) {
+                          if (approved && zoneExtras.showing) {
                             return DriverZoneExtrasLayer(
                               extras: zoneExtras.data,
-                              slot: slot,
+                              slot: zoneExtras.slot,
                               selectedZoneId: zoneExtras.selectedZoneId,
                               driver: driverPosition.value ?? current,
+                              heat: driverHeatCells,
                               onZone: zoneExtras.toggleZone,
+                              onRefresh: () => unawaited(zoneExtras.refresh()),
                             );
                           }
                           return driverHeatCells.isEmpty
@@ -16032,26 +16033,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                           margin:
                                               const EdgeInsets.only(right: 10),
                                         ),
-                                        if (approved &&
-                                            showHeat &&
-                                            driverPopupJob == null)
-                                          ListenableBuilder(
-                                            listenable: zoneExtras,
-                                            builder: (context, _) => !zoneExtras
-                                                    .data.visible
-                                                ? const SizedBox.shrink()
-                                                : Padding(
-                                                    padding:
-                                                        const EdgeInsets.only(
-                                                            top: 10, right: 10),
-                                                    child:
-                                                        DriverZoneExtrasSwitch(
-                                                      extras: zoneExtras.showing,
-                                                      onChanged: zoneExtras
-                                                          .setPreference,
-                                                    ),
-                                                  ),
-                                          ),
                                       ],
                                     ),
                                   ),

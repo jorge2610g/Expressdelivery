@@ -32,10 +32,10 @@ void main() {
     for (final delete in RegExp(r'delete from [^;]+;').allMatches(sql)) {
       expect(delete[0], contains("channel = 'preview'"));
     }
-    // La app usa 50 como respaldo, igual que el servidor.
-    expect(
-      File('lib/driver_zone_extras.dart').readAsStringSync(),
-      contains("_number(grid['radius']) ?? 50"),
-    );
+    // La app ya no dibuja cuadritos: lee barrios con su polígono.
+    final app = File('lib/driver_zone_extras.dart').readAsStringSync();
+    expect(app, contains("raw['places']"));
+    expect(app, contains("zone['place_id']"));
+    expect(app, isNot(contains("raw['grid']")));
   });
 }

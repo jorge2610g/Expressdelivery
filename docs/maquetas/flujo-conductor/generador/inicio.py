@@ -7,7 +7,7 @@ proto.py inserta HTML y JS; aquí las llaves van normales.
 from pedidos import B, I, IF, FOR, BT, SIM
 from cuenta import img
 from solicitudes import ROUTE
-from adicionales import PANAL, SEG, HORAS, INFO, ZOOM, CLASS as ZCLASS, ZMIN, ZMAX
+from adicionales import BARRIOS, CLASS as ZCLASS
 import re
 from cerca import streets, TURN, BX, BY, OX, OY
 import base64, os
@@ -46,11 +46,7 @@ def calles():
     lineas = lineas.replace('<svg ', '<svg class="zst" ', 1).replace('font-size="7.5"', 'font-size="9"').replace('<path ', '<path class="zr" ', 1)
     lineas = lineas.replace('<path d="M', '<path class="za" d="M', 1)
     return lineas.replace('</svg>', nombres + '</svg>')
-# borde del dibujo de calles, en los píxeles del mapa: hasta ahí se puede alejar y arrastrar
-ZCLASS = ZCLASS.replace('__ZMIN__', str(ZMIN)).replace('__ZMAX__', str(ZMAX))
-for n_, o_, b_, c_ in (('X', OX, BX, 22.5), ('Y', OY, BY, 34.5)):
-    ZCLASS = ZCLASS.replace(f'__{n_}0__', f'({(o_ - c_ * b_) * K:g})').replace(f'__{n_}1__', f'({(o_ + c_ * b_) * K:g})')
-MAP = f'<div data-zmap="{{{{zmap}}}}" style="position:absolute;inset:0;background:#E3E7EC;overflow:hidden;touch-action:{{{{zta}}}}"><div data-zpan="1" style="{{{{center}}}}">' + TURN('<div data-zw="1" style="position:absolute;left:0;top:0;width:0;height:0">' + calles() + IF('busy', glow('calor'), 'true') + IF('quiet', glow('calor_suave')) + PANAL + '</div><!--ruta-->') + ME + '</div></div>'
+MAP = f'<div style="position:absolute;inset:0;background:#E3E7EC;overflow:hidden"><div style="{{{{center}}}}">' + TURN('<div style="position:absolute;left:0;top:0;width:0;height:0">' + calles() + IF('busy', glow('calor'), 'true') + IF('quiet', glow('calor_suave')) + '</div><!--ruta-->') + ME + '</div></div>'
 
 # ---- Arriba: menú, ganancia de hoy, estado; debajo, el modo de la moto ----
 EARN = BT('openSum', f'height:48px;border:none;border-radius:24px;background:#FFFFFF;padding:0 14px 0 16px;display:flex;align-items:center;gap:7px;white-space:nowrap;color:{INK};{SH}', f'<span style="font-size:18px;font-weight:900">{{{{amount}}}}</span><span style="font-size:13px;color:{MUT}">hoy</span>{I("keyboard_arrow_down", 20, MUT)}', 'aria-label="Ganancia de hoy"')
@@ -73,10 +69,9 @@ RAIN = IF('rain', f'<div style="padding:9px 14px 9px 11px;border-radius:20px;bac
 # la aguja gira con el mapa: la punta roja marca el norte
 NEEDLE = '<svg aria-hidden="true" width="22" height="28" viewBox="0 0 22 28" style="{{needle}}"><path d="M11 28L22 14H0z" fill="#9CA3AF"></path><path d="M11 0L22 14H0z" fill="#E5483B"></path></svg>'
 BOTTOM = f'''<div class="pass" style="position:absolute;left:12px;right:12px;bottom:100px;z-index:3;display:flex;flex-direction:column;gap:10px">
-<div class="pass" style="display:flex;align-items:flex-end;gap:10px"><div class="pass" style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px">{RAIN}{SEG}</div><div class="pass" style="display:flex;flex-direction:column;gap:10px">{ZOOM}{circ('north', NEEDLE, '{{northTx}}')}{circ('noop', I('my_location', 24, INK), 'Mi ubicación')}</div></div>
+<div class="pass" style="display:flex;align-items:flex-end;gap:10px"><div class="pass" style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px">{RAIN}</div><div class="pass" style="display:flex;flex-direction:column;gap:10px">{circ('north', NEEDLE, '{{northTx}}')}{circ('noop', I('my_location', 24, INK), 'Mi ubicación')}</div></div>
 {IF('ad', f'<div style="position:relative;border-radius:24px;background:#0B3E91;color:#FFFFFF;padding:16px 56px 16px 18px;{SH}display:flex;flex-direction:column;gap:3px"><span style="font-size:12px;font-weight:700;color:#E6EEFC">Anuncio</span><span style="font-size:18px;line-height:1.2;font-weight:900">Aquí va el anuncio del panel</span><span style="font-size:13px;color:#E6EEFC">Imagen o video, para tu ciudad.</span>' + BT('adNo', 'position:absolute;right:6px;top:6px;width:44px;height:44px;border:none;border-radius:22px;background:transparent;padding:0', I('close', 22, '#FFFFFF'), 'aria-label="Cerrar anuncio"') + '</div>')}
 {IF('sched', f'<div style="border-radius:24px;background:#FFFFFF;{SH}padding:16px;display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:900;color:{B}">PROGRAMADO · 17:30</span><span style="font-size:19px;font-weight:900">Viaje programado aceptado</span><span style="font-size:14px;font-weight:700">18 de Septiembre con Sotomayor → Vivar con Serrano</span><span style="font-size:14px">Precio fijo $ 2.800</span><span style="font-size:13px;line-height:1.4;color:{MUT}">No recibirás otras solicitudes hasta entonces. El viaje se activará 3 minutos antes.</span><span style="margin-top:4px;min-height:48px;border-radius:24px;background:#E5E7EB;color:#4B5563;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center">Aún no puedes iniciar el viaje</span>' + BT('schedNo', 'min-height:48px;border:1px solid #D1D5DB;border-radius:24px;background:#FFFFFF;font-size:15px;font-weight:800;color:#111827', 'Liberar viaje') + '</div>')}
-{HORAS}
 {IF('isOff', GO, 'true')}
 {IF('isOnFree', IF('noReq', SEARCH, 'true') + IF('hasReq', card('inbox', 'Solicitudes', 'Toca para verlas todas', COUNT + CHEV, 'openList')))}
 {IF('isPend', card('hourglass_top', 'Aprobación pendiente', 'Ya recibimos tu solicitud. Te avisaremos cuando tu perfil esté listo.', CHEV).replace('border-radius:30px', 'border-radius:24px'))}
@@ -107,7 +102,7 @@ MENU = IF('menu', BT('closeMenu', 'position:absolute;inset:0;width:100%;border:n
 
 # la brújula alterna «norte arriba» y «rumbo arriba»: gira el mapa, la aguja y la franja del punto azul
 MAPN = MAP.replace('<!--ruta-->', ROUTE).replace('width:0;height:0;transform:rotate(-8deg)', 'width:0;height:0;{{turn}}', 1).replace(ME, IF('meOn', '<div style="position:absolute;{{mePos}}{{meTurn}}">' + ME + '</div>', 'true') + IF('navOn', NAVME), 1)
-HTML = MAPN + IF('isHome', TOP + BOTTOM + NAV, 'true') + SUM + MENU + INFO
+HTML = MAPN + IF('isHome', TOP + BOTTOM + NAV, 'true') + BARRIOS + SUM + MENU
 STEPS = [('off', '1. Inicio · fuera de línea'), ('on', '1b. En línea, buscando viajes'), ('quiet', '1c. En línea, poco movimiento'), ('req', '1d. Llegaron solicitudes'), ('sum', '1e. Resumen de hoy'), ('menu', '1f. Menú'), ('plus', '1h. Modo Express y Modo Plus (moto)'), ('rain', '1i. Está lloviendo'), ('pend', '1j. Aprobación pendiente'), ('h_sched', '1k. Viaje programado aceptado'), ('h_ad', '1l. Anuncio del panel')]
 CSS = ('@keyframes zP{50%{opacity:.7}}.zp{animation:zP 2.2s ease-in-out infinite}'
   '@keyframes bvg{to{transform:rotate(360deg)}}.bvg{animation:bvg 2s linear infinite}'
@@ -117,7 +112,7 @@ CSS = ('@keyframes zP{50%{opacity:.7}}.zp{animation:zP 2.2s ease-in-out infinite
   '@media (prefers-reduced-motion:reduce){.zp,.bvg,.bvo,.bvp1,.bvp2,.bvp3,.bvr{animation:none}}')
 
 JS = r"""
-    const base = { bs: null, adi: null, zgo: null, h: null, hex: null, ai: false, bl: null, tour: null, mfin: false, foto: false, fo: null, tr: 0, cco: false, solo: null, rt: null, rp: 0, rid: null, sv: null, n: 0, nav: false, ov: false, dl: null, up: false, vr: null, val: '', err: '', star: 0, sos: false, lock: false, w: 300, jb: null, fare: null, rs: null, svt: null, out: null, kill: false, nobub: false, job: null, ask: null, wait: false, list: false, manual: false, toast: null, sec: null, sec1: null, on: false, pend: false, req: 0, quiet: false, sum: false, menu: false, rate: false, plus: 0, rain: false, hid: false, dn: null, pg: null, sh: null, ws: null, per: null, bar: null, all10: false, dw: false, tb: null, acp: false, sched: false, ad: false, cod: '', cc: '+56', rfc: '', txt: '', sent: '', enr: false, mic: false, asked: false, con2: false, noqr: false, acc: null, ct: null, flt: null, it: null, amt: '', mt: null, qrok: false, from: null, faq: null, plan: null, wrd: '', nm: 'Diego Rojas', ph: '9 5555 0100', own: 'Diego Rojas', bank: 'BancoEstado', num: '123456789', ci: '12345678-9', c1: 'Honda', c2: 'CB190R', c3: 'KLRT-45', c4: 'Negra', c5: '2022', n1: 'Jorge Rojas', n2: '+56 9 5555 0102' };
+    const base = { bs: null, np: null, bl: null, tour: null, mfin: false, foto: false, fo: null, tr: 0, cco: false, solo: null, rt: null, rp: 0, rid: null, sv: null, n: 0, nav: false, ov: false, dl: null, up: false, vr: null, val: '', err: '', star: 0, sos: false, lock: false, w: 300, jb: null, fare: null, rs: null, svt: null, out: null, kill: false, nobub: false, job: null, ask: null, wait: false, list: false, manual: false, toast: null, sec: null, sec1: null, on: false, pend: false, req: 0, quiet: false, sum: false, menu: false, rate: false, plus: 0, rain: false, hid: false, dn: null, pg: null, sh: null, ws: null, per: null, bar: null, all10: false, dw: false, tb: null, acp: false, sched: false, ad: false, cod: '', cc: '+56', rfc: '', txt: '', sent: '', enr: false, mic: false, asked: false, con2: false, noqr: false, acc: null, ct: null, flt: null, it: null, amt: '', mt: null, qrok: false, from: null, faq: null, plan: null, wrd: '', nm: 'Diego Rojas', ph: '9 5555 0100', own: 'Diego Rojas', bank: 'BancoEstado', num: '123456789', ci: '12345678-9', c1: 'Honda', c2: 'CB190R', c3: 'KLRT-45', c4: 'Negra', c5: '2022', n1: 'Jorge Rojas', n2: '+56 9 5555 0102' };
     const jumps = { off: {}, on: { on: true }, req: { on: true, req: 4 }, quiet: { on: true, quiet: true }, sum: { on: true, sum: true }, menu: { menu: true }, plus: { on: true, plus: 1 }, rain: { on: true, rain: true }, pend: { pend: true }, h_sched: { on: true, sched: true }, h_ad: { on: true, ad: true } };
     const pill = (bg, fg) => 'height:44px;border:none;border-radius:22px;padding:0 15px 0 12px;display:flex;align-items:center;gap:5px;white-space:nowrap;font-family:inherit;font-size:14px;font-weight:900;cursor:pointer;box-shadow:0 3px 12px rgba(17,24,39,.18);background:' + bg + ';color:' + fg;
     const live = st.on && !st.pend;
