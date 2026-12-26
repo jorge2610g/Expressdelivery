@@ -37,18 +37,18 @@
 .noche nav svg{width:20px;height:20px}
 .noche .attr{position:absolute;right:62px;font-size:9px;color:#64748B;background:rgba(255,255,255,.7);padding:1px 5px;border-radius:5px;pointer-events:none;white-space:nowrap}
 .noche footer{display:none}
-.noche .ui{background:rgba(19,26,40,.95);color:#E8EDF7;box-shadow:0 4px 18px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.07)}
-.noche .ui.online{background:#0F7B3A;color:#fff}
-.noche .money span,.noche .head p{color:#93A1BC}
-.noche .seg>*{color:#B7C2D8}.noche .seg .on{background:#2F74EA;color:#fff}
-.noche .zoom button+button{border-color:#2A3650}
-.noche .q{border-color:#56658A;color:#93A1BC}
-.noche .bands{background:#232D43}.noche .bands button{color:#C5CFE2}
-.noche .bands button[aria-pressed=true]{background:#2F74EA;color:#fff}
-.noche nav span{color:#8E9BB5}.noche nav span.on{background:#1F2E4D;color:#7FB0FF}
-.noche .attr{background:rgba(19,26,40,.7);color:#8E9BB5}
+.noche:not(.claro) .ui{background:rgba(19,26,40,.95);color:#E8EDF7;box-shadow:0 4px 18px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.07)}
+.noche:not(.claro) .ui.online{background:#0F7B3A;color:#fff}
+.noche:not(.claro) .money span,.noche:not(.claro) .head p{color:#93A1BC}
+.noche:not(.claro) .seg>*{color:#B7C2D8}.noche:not(.claro) .seg .on{background:#1F66DD;color:#fff}
+.noche:not(.claro) .zoom button+button{border-color:#2A3650}
+.noche:not(.claro) .q{border-color:#56658A;color:#93A1BC}
+.noche:not(.claro) .bands{background:#232D43}.noche:not(.claro) .bands button{color:#C5CFE2}
+.noche:not(.claro) .bands button[aria-pressed=true]{background:#1F66DD;color:#fff}
+.noche:not(.claro) nav span{color:#8E9BB5}.noche:not(.claro) nav span.on{background:#1F2E4D;color:#7FB0FF}
+.noche:not(.claro) .attr{background:rgba(19,26,40,.7);color:#8E9BB5}
 .noche .play{display:flex;align-items:center;justify-content:center;pointer-events:auto;height:42px;padding:0 17px;border-radius:21px;font-size:13px;font-weight:750;color:#0B57D0;white-space:nowrap}
-.noche .ui.play{color:#8FBCFF}
+.noche:not(.claro) .ui.play{color:#8FBCFF}
 .noche .counts,.noche .simbar{display:none}
 .noche .playing .head p,.noche .playing .q,.noche .playing .bands{display:none}
 .noche .playing .head h2{white-space:normal;font-size:14.5px;line-height:1.25;min-height:36px;display:flex;align-items:center}
@@ -61,9 +61,9 @@
 .noche .prog{flex:1;display:flex;gap:4px}
 .noche .prog i{flex:1;height:5px;border-radius:3px;background:linear-gradient(#2F74EA,#2F74EA) 0/var(--p,0%) 100% no-repeat #E2E8F0}
 .noche .simbar button{font-size:12px;font-weight:700;color:#64748B;height:28px;padding:0 6px}
-.noche .counts span{background:#232D43;color:#AEBAD2}.noche .counts b{color:#fff}
-.noche .counts i.drv{background:#fff;border-color:#0F172A;box-shadow:0 0 0 1px #fff}
-.noche .prog i{background-color:#2A3650}.noche .simbar button{color:#AEBAD2}
+.noche:not(.claro) .counts span{background:#232D43;color:#AEBAD2}.noche:not(.claro) .counts b{color:#fff}
+.noche:not(.claro) .counts i.drv{background:#fff;border-color:#0F172A;box-shadow:0 0 0 1px #fff}
+.noche:not(.claro) .prog i{background-color:#2A3650}.noche:not(.claro) .simbar button{color:#AEBAD2}
 @container (max-width:380px){.noche .head h2{font-size:14px}.noche .counts span{font-size:10.5px;gap:3px}.noche .playing .head h2{font-size:13.5px}}
 .noche{position:absolute;inset:0;z-index:20;background:#1E2636;font-family:system-ui,-apple-system,Roboto,"Segoe UI",sans-serif;color:#0F172A;-webkit-font-smoothing:antialiased}
 .noche *{box-sizing:border-box;margin:0;padding:0}
@@ -79,4 +79,11 @@
 .noche .hoja h3{font-size:20px}
 .noche .hoja div{display:flex;flex-direction:column;gap:2px}
 .noche .hoja b{font-size:15px}.noche .hoja span{font-size:13.5px;line-height:1.4;color:#93A1BC}
-.noche .hoja .ok{min-height:52px;border-radius:26px;background:#2F74EA;color:#fff;font-weight:800}
+.noche .hoja .ok{min-height:52px;border-radius:26px;background:#1F66DD;color:#fff;font-weight:800}
+.noche .tema{right:10px;top:78px;display:flex;padding:4px;border-radius:24px;gap:2px}
+.noche .tema button{height:34px;padding:0 13px;border-radius:17px;font-size:12.5px;font-weight:750;color:#475569}
+.noche:not(.claro) .tema button{color:#C5CFE2}
+.noche .tema button.on,.noche:not(.claro) .tema button.on{background:#0B57D0;color:#fff}
+.noche.claro{background:#F2F4F8}
+.noche.claro .hoja{background:#fff;color:#111827}.noche.claro .hoja span{color:#4B5563}.noche.claro .hoja .ok{background:#0B57D0}
+.noche.claro .velo{background:rgba(15,23,42,.45)}

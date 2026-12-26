@@ -86,7 +86,7 @@ function drawCar(g,x,y,moto,k,dark){
  g.restore();
 }
 function drawSim(g,v,m){
- const s=sim,dark=m===0,t=s.el,lift=v.liftOf?v.liftOf[SIMZ]:0,at=(x,y)=>proj(v,x,y,lift);
+ const s=sim,dark=!claro,t=s.el,lift=v.liftOf?v.liftOf[SIMZ]:0,at=(x,y)=>proj(v,x,y,lift);
  const clear=(x,y)=>!v.obst.some(o=>x>o[0]-8&&x<o[2]+8&&y>o[1]-8&&y<o[3]+8);
  for(let i=0;i<s.ask;i++){const[x,y]=at(...ASKERS[i]);if(!clear(x,y))continue;
   if(!REDUCE){const u=(t*.8+i*.37)%1;g.beginPath();g.arc(x,y,6+u*14,0,7);g.strokeStyle=dark?`rgba(255,255,255,${.85*(1-u)})`:`rgba(11,70,180,${.8*(1-u)})`;g.lineWidth=2;g.stroke()}

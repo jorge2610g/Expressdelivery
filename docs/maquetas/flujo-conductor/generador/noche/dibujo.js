@@ -2,6 +2,8 @@
 /* ---------- dibujo ---------- */
 function world(g,v){const k=cam.s*v.dpr;g.setTransform(k,0,0,k,v.cv.width/2-cam.x*k,v.cv.height/2-cam.y*k)}
 const screen=(g,v)=>g.setTransform(v.dpr,0,0,v.dpr,0,0);
+/* la pantalla abre en claro; el botón «Claro / Oscuro» la cambia entera */
+let claro=true;
 const PAL=[
  {land:'#1E2636',park:'#1F3138',sea:'#0B2A6B',shore:'#163B85',beach:'#2B3143',s0:'#46546F',s1:'#38445D',s2:'#2C364C',name:'#8D9BB7',halo:'rgba(24,31,46,.9)'},
  {land:'#F2F4F8',park:'#E0EFE3',sea:'#CDE1F5',shore:'#F3EDDC',beach:'#F3ECD9',s0:'#FFFFFF',s1:'#FFFFFF',s2:'#FFFFFF',name:'#667085',halo:'rgba(255,255,255,.92)'},
@@ -75,29 +77,48 @@ const selK=now=>DUR(240)?smooth(clamp((now-selT0)/240,0,1)):1;
 const shimmerAmt=()=>REDUCE?0:ramp(cam.s,.2,.32);
 const wave=(c,t)=>Math.sin(c.x*.0125+c.y*.008-t*2.4)*.6+Math.sin(c.x*-.006+c.y*.013-t*1.5)*.4;
 
-/* 1 · Noche */
+/* 1 · Noche y su versión clara: el mismo diseño con la paleta del tema */
 function drawNight(g,v,q,now,L){
- drawGround(g,v,0);
+ const pal=claro?1:0;drawGround(g,v,pal);
  world(g,v);const px=1/cam.s,me=zoneAt(...DRIVER),ha=ramp(cam.s,.17,.3),sh=shimmerAmt(),t=now/1000;
+ /* en claro las calles van debajo del azul, para que el barrio se tiña sobre ellas y los nombres se lean */
+ if(claro){drawStreetsLight(g,v);world(g,v)}
  for(const z of Z){const s=state(z.id,q);
-  g.fillStyle=`rgba(148,170,215,${me===z?.17:.055})`;g.fill(z.path);
+  if(!claro){g.fillStyle=`rgba(148,170,215,${me===z?.17:.055})`;g.fill(z.path)}
+  else if(me===z){g.fillStyle='rgba(11,87,208,.05)';g.fill(z.path)}
   if(s.on<=.001)continue;
   g.save();g.clip(z.path);
-  g.fillStyle=`rgba(37,104,240,${at([.27,.27,.34,.42],s.lv)*s.on})`;g.fill(z.path);
-  /* mancha viva solo donde hay más demanda */
+  g.fillStyle=claro?`rgba(11,87,208,${at([.1,.1,.17,.27],s.lv)*s.on*(1-.4*ha)})`:`rgba(37,104,240,${at([.27,.27,.34,.42],s.lv)*s.on})`;g.fill(z.path);
+  /* mancha viva solo donde hay más demanda: en claro es azul más intenso, no más claro */
   const fade=1-ha*.65,off=4000;
   for(const bl of z.blobs){const k=at([.85,.85,1,1.14],s.lv),a=bl.w*s.on*fade;
    /* la sombra dibuja la mancha ya difuminada: la forma queda fuera de la vista */
-   g.save();g.shadowColor=`rgba(46,132,255,${.85*a})`;g.shadowBlur=clamp(150*cam.s*v.dpr,6,60);g.shadowOffsetX=off*v.dpr;
+   g.save();g.shadowColor=claro?`rgba(11,87,208,${.42*a})`:`rgba(46,132,255,${.85*a})`;g.shadowBlur=clamp(150*cam.s*v.dpr,6,60);g.shadowOffsetX=off*v.dpr;
    g.beginPath();bl.p.forEach((p,i)=>{const X=bl.x+(p[0]-bl.x)*k-off/cam.s,Y=bl.y+(p[1]-bl.y)*k;i?g.lineTo(X,Y):g.moveTo(X,Y)});g.closePath();g.fillStyle='#000';g.fill();g.restore();
-   const R=bl.r*k*.8,gr=g.createRadialGradient(bl.x,bl.y,0,bl.x,bl.y,R);gr.addColorStop(0,`rgba(125,190,255,${.6*a})`);gr.addColorStop(1,'rgba(125,190,255,0)');g.fillStyle=gr;g.fillRect(bl.x-R,bl.y-R,2*R,2*R)}
+   const R=bl.r*k*.8,gr=g.createRadialGradient(bl.x,bl.y,0,bl.x,bl.y,R);gr.addColorStop(0,claro?`rgba(8,52,150,${.4*a})`:`rgba(125,190,255,${.6*a})`);gr.addColorStop(1,claro?'rgba(8,52,150,0)':'rgba(125,190,255,0)');g.fillStyle=gr;g.fillRect(bl.x-R,bl.y-R,2*R,2*R)}
   g.restore();
  }
- drawStreets(g,v,0);
- if(ha>0)paintCells(g,v,L,c=>{const s=state(c.z,q);if(s.on<=.001)return null;const w=wave(c,t)*sh;
-  return[c.f>.62?'130,190,255':c.f>.32?'86,156,255':'62,134,250',ha*s.on*(.2+c.f*(.28+.07*s.lv)+w*.15),1-sh*.1*(1-w)]});
+ if(!claro)drawStreets(g,v,0);
+ if(ha>0){const cells=c=>{const s=state(c.z,q);if(s.on<=.001)return null;const w=wave(c,t)*sh;
+  const col=claro?(c.f>.62?'9,60,160':c.f>.32?'11,74,186':'11,87,208'):(c.f>.62?'130,190,255':c.f>.32?'86,156,255':'62,134,250');
+  return[col,ha*s.on*(.2+c.f*(.28+.07*s.lv)+w*.15)*(claro?.55:1),1-sh*.1*(1-w)]};
+  paintCells(g,v,L,cells);
+  /* en claro, una línea blanca suave separa las celdas */
+  if(claro)paintCells(g,v,L,c=>cells(c)&&['255,255,255',.4*ha,1],true)}
  world(g,v);g.lineJoin=g.lineCap='round';
- g.lineWidth=1.15*px;g.strokeStyle='rgba(235,242,255,.66)';for(const z of Z)g.stroke(z.path);
- g.lineWidth=1.5*px;for(const z of Z){const s=state(z.id,q);if(s.on>.001){g.strokeStyle=`rgba(191,219,254,${.95*s.on})`;g.stroke(z.path)}}
- if(sel!=null){const k=selK(now),z=Z[sel];g.save();g.globalAlpha=k;g.fillStyle='rgba(191,219,254,.13)';g.fill(z.path);g.shadowColor='rgba(96,165,250,.95)';g.shadowBlur=18*v.dpr;g.lineWidth=2.6*px;g.strokeStyle='#fff';g.stroke(z.path);g.restore()}
+ if(claro){for(const z of Z){const on=clamp(state(z.id,q).on*5,0,1);
+   g.lineWidth=(3.5+2*on)*px;g.strokeStyle=`rgba(255,255,255,${.45+.45*on})`;g.stroke(z.path);
+   g.lineWidth=(1+on)*px;g.strokeStyle=`rgba(11,87,208,${lerp(.3,1,on)})`;g.stroke(z.path)}}
+ else{g.lineWidth=1.15*px;g.strokeStyle='rgba(235,242,255,.66)';for(const z of Z)g.stroke(z.path);
+  g.lineWidth=1.5*px;for(const z of Z){const s=state(z.id,q);if(s.on>.001){g.strokeStyle=`rgba(191,219,254,${.95*s.on})`;g.stroke(z.path)}}}
+ if(sel!=null){const k=selK(now),z=Z[sel];g.save();g.globalAlpha=k;g.fillStyle=claro?'rgba(11,42,91,.10)':'rgba(191,219,254,.13)';g.fill(z.path);
+  if(claro){g.lineWidth=9*px;g.strokeStyle='rgba(255,255,255,.9)';g.stroke(z.path);g.lineWidth=4*px;g.strokeStyle='#0B2A5B';g.stroke(z.path)}
+  else{g.shadowColor='rgba(96,165,250,.95)';g.shadowBlur=18*v.dpr;g.lineWidth=2.6*px;g.strokeStyle='#fff';g.stroke(z.path)}g.restore()}
+}
+/* calles del modo claro: borde gris y relleno blanco para que se lean */
+function drawStreetsLight(g,v){
+ world(g,v);const px=1/cam.s,w=widths(cam.s),a2=ramp(cam.s,.14,.28);g.lineJoin=g.lineCap='round';
+ for(const[c,a]of[[2,a2],[1,1],[0,1]]){if(a<=0)continue;g.globalAlpha=a;g.lineWidth=(w[c]+1.4)*px;g.strokeStyle='#D3D9E3';g.stroke(FLAT[c])}
+ for(const[c,a]of[[2,a2],[1,1],[0,1]]){if(a<=0)continue;g.globalAlpha=a;g.lineWidth=w[c]*px;g.strokeStyle='#FFFFFF';g.stroke(FLAT[c])}
+ g.globalAlpha=1;
 }

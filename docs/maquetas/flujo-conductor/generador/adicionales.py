@@ -1,6 +1,7 @@
 """Pantalla 12 del conductor: calor y adicionales en un solo mapa («Noche»).
 
-Aprobado por el propietario (2026-12-25): el modelo 1. Mapa oscuro, barrios con su forma real, mancha azul donde piden,
+Aprobado por el propietario (2026-12-25): el modelo 1, en claro y en oscuro (sigue el tema de la app; el botón
+«Claro / Oscuro» de la maqueta cambia mapa y pantalla, y abre en claro). Barrios con su forma real, mancha azul donde piden,
 panal pequeño de cerca y el monto solo donde hay adicional. Cuenta en precio fijo y en ofertados.
 El mapa vive en noche/ (JS del modelo aprobado, con los 11 barrios de Iquique en pesos) y ocupa todo el teléfono; se
 acerca, se aleja, se arrastra, se toca un barrio y «▶ Ver cómo funciona» muestra cómo se enciende y se apaga.

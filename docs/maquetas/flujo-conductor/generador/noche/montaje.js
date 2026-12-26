@@ -2,7 +2,8 @@
 let lastW=0;
 const RO=new ResizeObserver(()=>{if(root.clientWidth&&root.clientWidth!==lastW){lastW=root.clientWidth;layout(false)}});
 RO.observe(root);
-card();layout(false);lastW=root.clientWidth;
+root.querySelectorAll('[data-modo]').forEach(b=>b.onclick=()=>modo(b.dataset.modo==='claro'));
+card();modo(true);layout(false);lastW=root.clientWidth;
 /* cada paso de la maqueta deja el mapa en su estado */
 function paso(p){
  const v=views[0];stopSim();ayuda(false);anim=vel=null;sel=null;

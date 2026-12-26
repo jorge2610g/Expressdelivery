@@ -45,6 +45,9 @@ root.innerHTML=PLANTILLA;
  n.querySelectorAll('[data-cerrar]').forEach(b=>b.onclick=()=>ayuda(false));
  bind(v);views.push(v);
 }
+function modo(si){claro=si;root.classList.toggle('claro',si);
+ root.querySelectorAll('[data-modo]').forEach(b=>{const on=(b.dataset.modo==='claro')===si;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+ shown='';if(sim)simCard();request()}
 function ayuda(si){root.querySelector('.ayuda').hidden=!si}
 function theme(){}
 function card(){
