@@ -24,6 +24,7 @@ def big(h):
 PHOTO = f'<span role="img" aria-label="Foto del pasajero" style="width:44px;height:44px;flex:none;border-radius:22px;background:{SOFT};color:#0B3E91;font-size:15px;font-weight:900;display:flex;align-items:center;justify-content:center">{{{{j.ini}}}}</span>'
 HEAD = f'''<div style="flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px">{ring(56)}{IF('j.ok', PHOTO, 'true')}<div style="flex:1;min-width:{{{{nameW}}}};display:flex;flex-direction:column;gap:3px"><span style="display:flex;align-items:center;gap:5px;font-size:18px;font-weight:900"><span style="{CUT}">{{{{j.name}}}}</span>{IF('j.ok', I('verified', 18, B), 'true')}</span><span style="font-size:13px;color:{MUT};{CUT}">{{{{j.sub}}}}</span></div><div style="{{{{priceBox}}}}"><span style="font-size:12px;font-weight:700;color:{MUT}">{{{{j.priceL}}}}</span><span style="{{{{j.priceSt}}}}">{{{{j.price}}}}</span></div></div>'''
 MID = f'''<div data-mid="1" class="nosb" tabindex="0" aria-label="Detalle de la solicitud" style="flex:0 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;{{{{fade}}}}">
+{IF('j.under', '<span style="flex:none;font-size:14.5px;line-height:1.35;font-weight:800;color:#14522C;text-align:center;text-wrap:balance">{{{{j.under}}}}</span>'.replace('{{{{', '{{').replace('}}}}', '}}'))}
 {IF('j.hasTag', '<div style="flex:none;display:flex;flex-wrap:wrap;gap:6px">' + FOR('j.tags', 't', '<span style="{{t.st}}">{{t.t}}</span>', 1) + '</div>')}
 {FOR('j.notes', 'n', '<div style="{{n.st}}"><span class="mi" style="font-size:19px">{{n.ic}}</span><span>{{n.t}}</span></div>', 1)}
 <div style="flex:none;display:flex;gap:8px">{dots()}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px"><span style="display:flex;flex-direction:column"><span style="font-size:12px;color:{MUT}">{{{{j.fromL}}}}</span><span style="font-size:15px;font-weight:800">{{{{j.from}}}}</span></span><span style="display:flex;flex-direction:column"><span style="font-size:12px;color:{MUT}">{{{{j.toL}}}}</span><span style="font-size:15px;font-weight:800">{{{{j.to}}}}</span></span></div></div>
@@ -50,7 +51,7 @@ STEPS = [('list', '2. Solicitudes activas (solo ofertados)'), ('empty', '2b. No 
 
 JS = r"""
     // ---- Solicitudes ---- metros en el mapa; go: del conductor a la recogida, trip: de A a B
-    const M = (n) => (st.bs ? 'Bs ' : '$ ') + String(n).replace(/\B(?=(\d{3})+$)/g, '.');
+    const M = (n) => (st.bs || st.md ? 'Bs ' : '$ ') + String(n).replace(/\B(?=(\d{3})+$)/g, '.');
     const R = { a: { go: [[0, 0], [0, -45], [-310, -45], [-310, -165]], trip: [[-310, -165], [290, -165], [290, -525]], from: '18 de Septiembre con Sotomayor', to: 'Vivar con Serrano', pick: '350 m', km: '1,0 km', min: '3 min' },
       b: { go: [[0, 0], [0, -45], [50, -45], [50, 315]], trip: [[50, 315], [-430, 315], [-430, 75]], from: 'Obispo Labbé con O’Higgins', to: 'Juan Martínez con Zegers', pick: '320 m', km: '0,7 km', min: '2 min' },
       c: { go: [[0, 0], [0, -45], [170, -45], [170, 195]], trip: [[170, 195], [530, 195], [530, -285]], from: 'Ramírez con Orella', to: 'Amunátegui con Bolívar', pick: '260 m', km: '0,8 km', min: '3 min' },
@@ -72,7 +73,9 @@ JS = r"""
     J.parcelshop = { ...J.parcelfix, name: 'La Caleta', secs: 15, note: ['payments', 'Adelantas $ 9.500 al local al recoger. Al entregar cobras $ 10.700.', 1] };
     J.offer2 = { ...P, r: 'c', name: 'Rosa T.', ok: false, sub: 'Sin calificaciones aún', kind: 'Confort', fare: 3200 };
     J.sched.r = 'd';
-    const job = J[st.job], r = job && R[job.r], tot = job ? job.fare + (job.extra || 0) : 0, up = st.bs ? [1, 2, 3] : [250, 500, 750], ask = st.ask == null ? tot : tot + up[st.ask];
+    J.mdfix = { ...F, fare: 7, priceL: 'Viaje', under: 'El pasajero te paga Bs\u00a05\u00a0· Express te pone Bs\u00a02', pill: '+ Bs 1 adicional Centro', note: ['percent', 'Comisión Bs 0,70 · Te quedan Bs 7,30', 0] };
+    J.mdof = { ...P, fare: 7 };
+    const job = J[st.job], r = job && R[job.r], tot = job ? job.fare + (job.extra || 0) : 0, up = st.bs || st.md ? [1, 2, 3] : [250, 500, 750], ask = st.ask == null ? tot : tot + up[st.ask];
     const green = '#16A34A', full = st.wait ? 30 : job ? job.secs : 30, sec = st.sec == null ? full : st.sec, red = sec <= 5 || (job && job.fixed && !st.wait);
     // desde la lista no hay aviso de segundos: se ve lo que le queda a la solicitud. Un programado a más de una hora dice «Abierta»
     const open = job && job.at, slow = !st.wait && st.manual && !open, mm = 180 + sec;
@@ -86,13 +89,14 @@ JS = r"""
       ring: 'flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;width:' + (st.wait ? 72 : 56) + 'px;height:' + (st.wait ? 72 : 56) + 'px;background:conic-gradient(' + (slow || (open && !st.wait) ? '#0B57D0 100%' : (red ? '#D92D20 ' : '#0B57D0 ') + (sec / full * 100).toFixed(1) + '%') + ',#E5E7EB 0)',
       sent: M(ask), go: '', reject: () => set({ job: null, ask: null, wait: false, list: !!st.manual, manual: false, sec: null }),
       // ofertado: espera al pasajero. Precio fijo: queda asignado al aceptar
-      accept: () => job.fixed ? enter(tot) : set({ wait: true, sec: 30, out: null, dl: null, on: true }), simYes: () => enter(ask),
+      // propuesta (13g y 13h): el fijo salta al viaje terminado; el ofertado vuelve al Inicio
+      accept: () => st.md && job.fixed ? set({ job: null, pg: 'det', sec: null }) : job.fixed ? enter(tot) : set({ wait: true, sec: 30, out: null, dl: null, on: true }), simYes: () => st.md ? set({ job: null, wait: false, ask: null, sec: null, toast: ['¡Viaje confirmado!', ''] }) : enter(ask),
       openList: () => set({ list: true }), closeList: () => set({ list: false }), cntBg: st.req ? '#0B57D0' : '#F1F3F6', cntFg: st.req ? '#FFFFFF' : '#4B5563' });
     if (job) {
       const shown = job.fare;
       Object.assign(v, { busy: false, quiet: false, dGo: D(r.go), dTrip: D(r.trip), rA: at(r.trip[0]), rB: at(r.trip[2]),
         j: { ...job, from: r.from, to: r.to, pick: r.pick, km: r.km, fromL: job.shop ? 'Recoger en el local' : 'Recogida', toL: job.shop || job.drop ? 'Entrega' : 'Destino', price: M(shown), priceSt: 'font-size:' + px(26) + ';line-height:1.1;font-weight:900;white-space:nowrap;color:' + (job.fixed ? green : '#0B57D0').replace(green, '#0F7A37'),
-          hasTag: !job.shop && !job.drop, tags: [tag(job.kind)], noTx: job.fixed ? 'Rechazar' : 'Ignorar oferta',
+          hasTag: !job.shop && !job.drop, tags: [tag(job.kind), ...(job.pill ? [tag('Precio fijo'), tag(job.pill, 1)] : [])], noTx: job.fixed ? 'Rechazar' : 'Ignorar oferta',
           notes: job.note ? [{ ic: job.note[0], t: job.note[1], st: 'padding:9px 12px;border-radius:14px;display:flex;align-items:center;gap:9px;flex:none;font-size:' + px(13) + ';line-height:1.35;font-weight:700;' + ['background:#E6EEFC;color:#0B3E91', 'background:#ECFDF3;color:#14522C', 'background:#FEF3C7;color:#92400E'][job.note[2]] }] : [] },
         steps: up.map((n, i) => ({ t: '+ ' + M(n), on: st.ask === i, pick: () => set({ ask: st.ask === i ? null : i }), st: 'flex:1;min-width:0;min-height:44px;border-radius:22px;padding:0;white-space:nowrap;font-size:' + px(14.5) + ';font-weight:800;color:' + (st.ask === i ? '#0B57D0' : '#111827') + ';background:' + (st.ask === i ? '#E6EEFC' : '#FFFFFF') + ';border:' + (st.ask === i ? '2px solid #0B57D0' : '1px solid #D1D5DB') })),
         go: (st.ask == null ? 'Aceptar · ' : 'Contraofertar · ') + M(ask) + (job.at && st.ask == null ? ' · ' + job.at : '') });
@@ -108,5 +112,5 @@ JS = r"""
     for (const [k, b] of [['n', false], ['g', true]]) { v['big_' + k] = () => set({ big: b }); v['bigSt_' + k] = 'min-height:36px;border:none;border-radius:10px;padding:0 12px;font-size:13px;font-weight:700;cursor:pointer;background:' + (!!st.big === b ? '#0B57D0' : 'transparent') + ';color:' + (!!st.big === b ? '#FFFFFF' : '#111827'); }
     v.count = String(v.reqs.length); v.isHome = !job;
     Object.assign(jumps, { list: { on: true, req: 4, list: true }, empty: { on: true, list: true }, counter: { on: true, req: 4, job: 'counter', ask: 1 }, wait: { on: true, req: 4, job: 'offer', wait: true, ask: 1 } });
-    for (const k of Object.keys(J)) if (k !== 'offer2' && k !== 'adi' && !jumps[k]) jumps[k] = { on: true, req: 4, job: k };
+    for (const k of Object.keys(J)) if (k !== 'offer2' && k !== 'adi' && !k.startsWith('md') && !jumps[k]) jumps[k] = { on: true, req: 4, job: k };
 """

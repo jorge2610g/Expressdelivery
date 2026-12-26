@@ -76,6 +76,8 @@ Las cuatro están completas en el repositorio: pasajero, conductor y restaurante
 
 ## Pendientes
 
+0. **Ofertado y precio fijo (encargo del propietario, 2026-12-26):** lo programa otra sesión con `docs/ENCARGO_OFERTADO_Y_PRECIO_FIJO.md`; maquetas 13a a 13j y R42 a R44 listas, código sin empezar.
+
 1. **Decisiones del propietario:**
    - Demanda: hoy casi nunca sube el precio (pide 3 solicitudes en 0,75 km y 5 minutos). Se recomendó 2 km y 10 minutos por ciudad, y decidir si se mantiene el −10 %.
    - Cobro al pasajero por cancelar: el servidor cobra solo si cancela en los primeros 5 minutos, la app avisa del cobro siempre y la maqueta dice «pasados 5 minutos». Falta decidir cuál vale.
