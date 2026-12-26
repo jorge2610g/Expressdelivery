@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Express Aliados · Ingreso</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F1F3F6;color:#111827;font-family:system-ui,-apple-system,Roboto,sans-serif}
+main{background:#fff;border-radius:20px;padding:28px 22px;margin:16px;max-width:360px;width:100%;box-sizing:border-box;text-align:center}
+h1{font-size:22px;margin:0 0 8px}
+p{color:#4B5563;font-size:16px;line-height:1.4;margin:0 0 20px}
+a{display:block;background:#003399;color:#fff;text-decoration:none;font-weight:800;font-size:17px;border-radius:14px;padding:16px}
+</style>
+</head>
+<body>
+<main>
+<h1>Volviendo a Express Aliados</h1>
+<p>Si la app no se abre sola, toca el botón.</p>
+<a id="b" href="https://expressviajes.online/restaurantes/">Abrir Express Aliados</a>
+</main>
+<script>
+// Regreso de Google para la app Express Aliados. Entrega el código a esa app y a
+// ninguna otra (package fijo); sin la clave guardada en la app, el código no sirve.
+(function () {
+  if (!/Android/i.test(navigator.userAgent)) return;
+  var code = new URLSearchParams(location.search).get('code') || '';
+  var ok = /^[A-Za-z0-9._~-]{1,512}$/.test(code);
+  // Si se canceló en Google, solo vuelve al ingreso de la app.
+  var app = 'intent://login-callback/' + (ok ? '?code=' + code : '') +
+    '#Intent;scheme=com.expressdelivery.restaurante;package=com.expressdelivery.restaurante;' +
+    'S.browser_fallback_url=' + encodeURIComponent('https://expressviajes.online/restaurantes/') + ';end';
+  document.getElementById('b').href = app;
+  history.replaceState(null, '', location.pathname);
+  // Con la página ya dibujada: si el navegador no salta solo, queda el botón.
+  window.addEventListener('load', function () {
+    setTimeout(function () { location.href = app; }, 200);
+  });
+})();
+</script>
+</body>
+</html>
