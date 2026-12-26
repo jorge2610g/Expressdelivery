@@ -138,6 +138,111 @@ void main() {
     await close(t);
   });
 
+  testWidgets('fijo más barato: dos filas y se puede tocar cualquiera',
+      (t) async {
+    var picked = 'offer';
+    await show(
+      t,
+      StatefulBuilder(
+        builder: (context, setState) => PassengerFlowPreview.routeCard(
+          priceChoice: picked,
+          fixedQuoteAmount: 2200,
+          onPrice: (mode) => setState(() => picked = mode),
+        ),
+      ),
+    );
+    expect(find.byKey(const ValueKey('route-card-offer')), findsOneWidget);
+    expect(find.byKey(const ValueKey('route-card-fixed')), findsOneWidget);
+    expect(find.text('\$ 2.200'), findsOneWidget);
+    expect(find.text('Confirmar · ofreces \$ 2.500'), findsOneWidget);
+    await t.tap(find.text('Precio fijo'));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(picked, 'fixed');
+    expect(find.byKey(const ValueKey('route-card-plus')), findsNothing);
+    expect(find.text('Confirmar · precio fijo \$ 2.200'), findsOneWidget);
+    await t.tap(find.text('Tú eliges tu precio'));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(picked, 'offer');
+    expect(find.byKey(const ValueKey('route-card-plus')), findsOneWidget);
+
+    // Cerrada: solo la fila elegida.
+    await t.tap(find.byKey(const ValueKey('route-card-handle')));
+    await t.pumpAndSettle();
+    expect(find.text('Tú eliges tu precio').hitTestable(), findsOneWidget);
+    expect(find.text('Precio fijo').hitTestable(), findsNothing);
+    await close(t);
+  });
+
+  testWidgets('fijo igual o más caro, o envío: una sola fila', (t) async {
+    for (final fixed in [2500.0, 3000.0]) {
+      await show(
+          t, PassengerFlowPreview.routeCard(fixedQuoteAmount: fixed));
+      expect(find.byKey(const ValueKey('route-card-offer')), findsOneWidget);
+      expect(find.byKey(const ValueKey('route-card-fixed')), findsNothing);
+    }
+    await show(
+        t,
+        PassengerFlowPreview.routeCard(
+            serviceType: 'delivery',
+            parcelMode: 'both',
+            fixedQuoteAmount: 2200));
+    expect(find.byKey(const ValueKey('route-card-fixed')), findsOneWidget);
+    expect(find.byKey(const ValueKey('route-card-offer')), findsNothing);
+    await close(t);
+  });
+
+  testWidgets('tocar la oferta con cupón o billetera los quita', (t) async {
+    for (final motive in ['cupón', 'billetera']) {
+      var coupon = motive == 'cupón';
+      var wallet = motive == 'billetera';
+      String? picked;
+      await show(t, const SizedBox());
+      await show(
+        t,
+        StatefulBuilder(
+          builder: (context, setState) => PassengerFlowPreview.routeCard(
+            priceChoice: ridePriceMode(
+                coupon: coupon,
+                wallet: wallet,
+                scheduledFixed: false,
+                motoPlus: false,
+                picked: picked),
+            fixedQuoteAmount: 2200,
+            couponCode: coupon ? 'BIENVENIDA' : '',
+            couponDiscount: coupon ? 1000 : 0,
+            payment: wallet ? 'wallet' : 'cash',
+            // Lo mismo que hace la app al tocar la oferta.
+            onPrice: (mode) => setState(() {
+              picked = mode;
+              if (mode == 'offer') coupon = wallet = false;
+            }),
+          ),
+        ),
+      );
+      expect(find.byKey(const ValueKey('route-card-offer')), findsOneWidget);
+      expect(find.byKey(const ValueKey('route-card-plus')), findsNothing);
+      await t.tap(find.text('Tú eliges tu precio'));
+      await t.pump(const Duration(milliseconds: 400));
+      expect((coupon, wallet), (false, false), reason: motive);
+      expect(find.byKey(const ValueKey('route-card-plus')), findsOneWidget);
+    }
+    await close(t);
+  });
+
+  testWidgets('tocar la oferta con Moto Plus cambia a moto normal', (t) async {
+    final categories = <String>[];
+    await show(
+        t,
+        PassengerFlowPreview.routeCard(
+            priceChoice: 'fixed',
+            fixedQuoteAmount: 2200,
+            category: 'motorcycle_comfort',
+            onCategory: categories.add));
+    await t.tap(find.text('Tú eliges tu precio'));
+    expect(categories, ['motorcycle']);
+    await close(t);
+  });
+
   testWidgets('envío: una sola fila a precio fijo, sin cupones ni − / +',
       (t) async {
     for (final mode in ['fixed', 'both']) {
@@ -390,6 +495,9 @@ void main() {
             couponCode: 'BIENVENIDA',
             couponDiscount: 1000),
         PassengerFlowPreview.routeCard(serviceType: 'delivery'),
+        PassengerFlowPreview.routeCard(fixedQuoteAmount: 2200),
+        PassengerFlowPreview.routeCard(
+            priceChoice: 'fixed', fixedQuoteAmount: 2200),
         PassengerFlowPreview.parcelDetails(complete: false),
         PassengerFlowPreview.searching(),
         PassengerFlowPreview.offers(),

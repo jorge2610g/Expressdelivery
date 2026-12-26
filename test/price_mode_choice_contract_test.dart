@@ -7,27 +7,60 @@ void main() {
   final card = File('lib/passenger_route_card.dart').readAsStringSync();
   final service = File('lib/services/express_service.dart').readAsStringSync();
 
-  test('con ambos precios se cotizan los dos y se dibuja una sola fila', () {
+  test('con ambos precios se cotizan los dos; dos filas solo si el fijo es más barato', () {
     expect(home, contains("quote['price_mode']?.toString() == 'both'"));
     expect(home, contains("priceMode: 'fixed'"));
     expect(card, contains("ValueKey('route-card-offer')"));
     expect(card, contains("ValueKey('route-card-fixed')"));
     expect(card, contains("'Tú eliges tu precio'"));
     expect(card, contains("'Precio fijo'"));
+    expect(card, contains('showBothRidePrices('));
+    expect(card, contains('offerSelected ? offerRow : _whenOpen(offerRow),'));
+    expect(card, contains('offerSelected ? _whenOpen(fixedRow) : fixedRow,'));
     expect(card, contains('offerSelected ? offerRow : fixedRow,'));
+    // Se compara con la tarifa cotizada, no con el monto editado.
+    expect(
+        home,
+        contains(
+            'fixedAmount: _fixedAmount(), offerAmount: _offerAmount());'));
   });
 
-  test('en viajes el precio fijo sale solo de un motivo, en cada setState', () {
+  test('en viajes mandan el motivo y la fila elegida, en cada setState', () {
     expect(home, contains('void _applyRidePriceMode() {'));
     expect(
         home,
         contains('void setState(VoidCallback fn) => super.setState(() {\n'
             '        fn();\n'
             '        _applyRidePriceMode();'));
-    // No queda elección a mano; los envíos van siempre a precio fijo.
-    expect(home, isNot(contains('_choosePriceMode')));
+    expect(home,
+        contains('picked: _showBothPrices ? _pickedPriceMode : null,'));
+    // Los envíos van siempre a precio fijo y no tienen dos filas.
+    expect(
+        home,
+        contains("serviceType != 'delivery' &&\n      _bothPrices &&"));
     expect(home,
         contains("final mode = serviceType == 'delivery'\n        ? 'fixed'"));
+  });
+
+  test('tocar la oferta quita cupón y billetera y el automático no vuelve', () {
+    final start = home.indexOf('void _choosePriceMode(String mode) {');
+    final body = home.substring(start, home.indexOf('@override', start));
+    expect(body, contains('_pendingCoupon = null;'));
+    expect(body, contains('_clearBenefitCoupon();'));
+    expect(body, contains('useWalletMixed = false;'));
+    expect(body, contains("if (payment == 'wallet') payment = 'cash';"));
+    expect(home,
+        contains('benefitCoupon.text.trim().isNotEmpty || _offerPicked'));
+    expect(home, contains('_couponValidations > 0 || _offerPicked'));
+    expect(card, contains("p.onCategory('motorcycle');"));
+  });
+
+  test('la fila elegida se olvida al empezar otro pedido', () {
+    expect('_pickedPriceMode = null;\n'.allMatches(home).length,
+        greaterThanOrEqualTo(2));
+    final back = home.indexOf('void _backFromPassengerSetup() {');
+    expect(home.substring(back, back + 600),
+        contains('_pickedPriceMode = null;'));
   });
 
   test('la fila elegida se resalta con borde y se anuncia como elegida', () {

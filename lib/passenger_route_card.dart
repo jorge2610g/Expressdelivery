@@ -345,7 +345,13 @@ class _RouteCardState extends State<_RouteCard>
     final busy = p.quoting || !p.fareReady;
     // La billetera o un viaje programado pueden obligar al precio fijo.
     final forcedFixed = p.fixedPrice && choice?.selected != 'fixed';
-    final both = choice != null && !forcedFixed;
+    final priced = choice != null && !forcedFixed;
+    // Las dos filas para elegir: solo viajes con el fijo más barato.
+    final both = priced &&
+        !parcel &&
+        choice.onSelect != null &&
+        showBothRidePrices(
+            fixedAmount: choice.fixedAmount, offerAmount: choice.offerAmount);
     final couponApplied = !parcel &&
         p.couponsAllowed &&
         !busy &&
@@ -353,7 +359,7 @@ class _RouteCardState extends State<_RouteCard>
         p.benefitCouponCode.isNotEmpty;
     // El precio ofertado nunca lleva cupón: con cupón el viaje es de precio fijo.
     final offerOnly = choice == null && !p.fixedPrice && !busy;
-    final offerSelected = both ? choice.selected == 'offer' : offerOnly;
+    final offerSelected = priced ? choice.selected == 'offer' : offerOnly;
     final modeUnknown = choice == null && !p.fixedPrice && busy;
     final fixedBase = both ? (choice.fixedAmount ?? p.fare) : p.fare;
     final fixedTotal =
@@ -387,6 +393,14 @@ class _RouteCardState extends State<_RouteCard>
         ? null
         : DateTime.now().add(Duration(minutes: p.routeDurationMinutes!));
 
+    void chooseMode(String mode) {
+      choice!.onSelect!(mode);
+      // La oferta de moto es una sola: Moto Plus solo existe a precio fijo.
+      if (mode == 'offer' && p.category == 'motorcycle_comfort') {
+        p.onCategory('motorcycle');
+      }
+    }
+
     final offerRow = _PriceRow(
       key: const ValueKey('route-card-offer'),
       service: current,
@@ -394,7 +408,10 @@ class _RouteCardState extends State<_RouteCard>
       parcel: parcel,
       subtitle: 'Tú eliges tu precio',
       selected: offerSelected,
-      trailing: _stepper(context, p, busy),
+      onTap: offerSelected || busy || !both ? null : () => chooseMode('offer'),
+      trailing: offerSelected
+          ? _stepper(context, p, busy)
+          : _plainPrice(context, choice?.offerAmount ?? p.fare, busy),
     );
     final fixedRow = _PriceRow(
       key: const ValueKey('route-card-fixed'),
@@ -403,6 +420,7 @@ class _RouteCardState extends State<_RouteCard>
       parcel: parcel,
       subtitle: 'Precio fijo',
       selected: !offerSelected,
+      onTap: !offerSelected || busy || !both ? null : () => chooseMode('fixed'),
       trailing: _fixedPrice(
         context,
         p,
@@ -421,8 +439,11 @@ class _RouteCardState extends State<_RouteCard>
           padding: EdgeInsets.only(bottom: 6),
           child: _RideShimmer(height: 64, radius: 18),
         )
-      // Una sola fila: la que corresponde al viaje o envío.
-      else
+      // Con la tarjeta cerrada solo se ve la fila elegida.
+      else if (both) ...[
+        offerSelected ? offerRow : _whenOpen(offerRow),
+        offerSelected ? _whenOpen(fixedRow) : fixedRow,
+      ] else
         offerSelected ? offerRow : fixedRow,
     ];
 
@@ -824,6 +845,17 @@ class _RouteCardState extends State<_RouteCard>
       ],
     );
   }
+
+  Widget _plainPrice(BuildContext context, num amount, bool busy) => busy
+      ? const _RideShimmer(width: 64, height: 18)
+      : Text(
+          _rideMoney(amount, widget.panel.currencyCode),
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: PassengerPalette.text(context),
+          ),
+        );
 
   Widget _fixedPrice(
     BuildContext context,
@@ -1246,6 +1278,7 @@ class _PriceRow extends StatelessWidget {
   final bool parcel;
   final String subtitle;
   final bool selected;
+  final VoidCallback? onTap;
   final Widget trailing;
 
   const _PriceRow({
@@ -1255,6 +1288,7 @@ class _PriceRow extends StatelessWidget {
     required this.parcel,
     required this.subtitle,
     required this.selected,
+    required this.onTap,
     required this.trailing,
   });
 
@@ -1268,6 +1302,7 @@ class _PriceRow extends StatelessWidget {
       // El anillo de la fila elegida ocupa 3 px alrededor.
       padding: const EdgeInsets.fromLTRB(3, 3, 3, 7),
       child: Semantics(
+        button: onTap != null,
         selected: selected,
         child: Container(
           decoration: BoxDecoration(
@@ -1292,83 +1327,87 @@ class _PriceRow extends StatelessWidget {
           ),
           child: Material(
             type: MaterialType.transparency,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-              child: Row(
-                children: [
-                  if (!tight) Container(
-                    width: 54,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? PassengerPalette.accentSoft(context)
-                          : PassengerPalette.soft(context),
-                      borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+                child: Row(
+                  children: [
+                    if (!tight) Container(
+                      width: 54,
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? PassengerPalette.accentSoft(context)
+                            : PassengerPalette.soft(context),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: _VehicleArt(service: service, active: true),
                     ),
-                    child: _VehicleArt(service: service, active: true),
-                  ),
-                  SizedBox(width: tight ? 4 : 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Row(
-                            children: [
-                              Text(
-                                name,
-                                style: TextStyle(
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: PassengerPalette.text(context),
+                    SizedBox(width: tight ? 4 : 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Row(
+                              children: [
+                                Text(
+                                  name,
+                                  style: TextStyle(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: PassengerPalette.text(context),
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 6),
-                              Icon(
-                                parcel
-                                    ? Icons.inventory_2_outlined
-                                    : Icons.person_rounded,
-                                size: 13,
-                                color: muted,
-                              ),
-                              const SizedBox(width: 2),
-                              Text(
-                                parcel
-                                    ? 'Paquete'
-                                    : '${_rideServiceSeats(service)}',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
+                                const SizedBox(width: 6),
+                                Icon(
+                                  parcel
+                                      ? Icons.inventory_2_outlined
+                                      : Icons.person_rounded,
+                                  size: 13,
                                   color: muted,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 2),
+                                Text(
+                                  parcel
+                                      ? 'Paquete'
+                                      : '${_rideServiceSeats(service)}',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: muted,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        Text(
-                          subtitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12.5, color: muted),
-                        ),
-                      ],
+                          Text(
+                            subtitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5, color: muted),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  if (tight)
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                          maxWidth: MediaQuery.sizeOf(context).width * .42),
-                      child: FittedBox(
-                          fit: BoxFit.scaleDown, child: trailing),
-                    )
-                  else
-                    trailing,
-                ],
+                    const SizedBox(width: 6),
+                    if (tight)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                            maxWidth: MediaQuery.sizeOf(context).width * .42),
+                        child: FittedBox(
+                            fit: BoxFit.scaleDown, child: trailing),
+                      )
+                    else
+                      trailing,
+                  ],
+                ),
               ),
             ),
           ),
