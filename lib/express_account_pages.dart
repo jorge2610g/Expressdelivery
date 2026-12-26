@@ -1197,8 +1197,9 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
 
     try {
       if (widget.service.runtimeChannel != 'production') {
-        throw StateError(
-          'Las recargas reales están desactivadas para cuentas Preview.');
+        await simulateDriverTopup(context, widget.service, amount);
+        if (mounted) setState(() => refresh++);
+        return;
       }
       final checkout = await widget.service.createDriverWalletGateway(amount);
       if (!mounted) return;

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'design/express_skeleton.dart';
 import 'design/passenger_palette.dart';
+import 'driver_home_pieces.dart' show DriverFloatPill;
 import 'driver_notice_sheet.dart';
 import 'driver_page_kit.dart';
 import 'driver_subscription_page.dart';
@@ -329,6 +330,24 @@ class DriverWorkModesController extends ChangeNotifier {
   }
 }
 
+/// Cuentas de Prueba: el saldo entra al momento y no se cobra nada.
+Future<void> simulateDriverTopup(
+  BuildContext context,
+  ExpressService service,
+  num amount,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  await service.simulateDriverTopup(amount);
+  driverWorkModesRevision.value++;
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      const SnackBar(
+        content: Text('Recarga simulada en Prueba; no hubo cobro real.'),
+      ),
+    );
+}
+
 /// Recarga de siempre. Con [amount] va directo al pago; sin él pide el monto.
 /// Devuelve false si no se llegó a abrir el pago.
 Future<bool> openDriverRecharge(
@@ -344,9 +363,8 @@ Future<bool> openDriverRecharge(
   if (amount == null || !context.mounted) return false;
   try {
     if (service.runtimeChannel != 'production') {
-      throw StateError(
-        'Las recargas reales están desactivadas para cuentas Preview.',
-      );
+      await simulateDriverTopup(context, service, amount);
+      return true;
     }
     final pending = await service.pendingDriverWalletGateway();
     final checkout = pending != null && pending['purpose'] == 'wallet_topup'
@@ -430,6 +448,46 @@ Future<num?> showDriverStartRecharge(
       ),
     ],
   );
+}
+
+/// Etiqueta del inicio con lo que recibe el conductor; al tocarla se cambia.
+class DriverWorkModesPill extends StatelessWidget {
+  final DriverWorkModes modes;
+  final VoidCallback onTap;
+  const DriverWorkModesPill({
+    super.key,
+    required this.modes,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = PassengerPalette.text(context);
+    return DriverFloatPill(
+      onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.swap_vert_rounded,
+            size: 18,
+            color: PassengerPalette.accent(context),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            modes.label,
+            style: TextStyle(
+              color: ink,
+              fontSize: 14,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, size: 20, color: ink),
+        ],
+      ),
+    );
+  }
 }
 
 /// Aviso del inicio: saldo bajo (13d) o precio fijo en pausa (13e).

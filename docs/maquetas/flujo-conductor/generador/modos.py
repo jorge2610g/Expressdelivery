@@ -50,4 +50,6 @@ JS = r"""
       mdMin: st.big ? '230px' : '150px', mdSt: '--f:' + (st.big ? 1.45 : 1) + ';border-radius:24px;padding:8px 8px 8px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;box-shadow:0 3px 12px rgba(17,24,39,.18);background:' + (mStop ? '#FEF3C7' : '#FFFFFF'),
       mdOpen: () => set({ pg: 'modos' }), mdTop: () => set({ sh: 'mtop', mneed: false, amt: '20' }) });
     else v.mdAviso = false;
+    // Etiqueta del Inicio: qué viajes recibe; abre 13b
+    Object.assign(v, { mdPill: !!st.md && !st.pend && !st.job, mdPillTx: st.mo && st.mf ? 'Ofertado y precio fijo' : st.mf ? 'Precio fijo' : 'Ofertado', mdPillSt: pill('#FFFFFF', '#111827') });
 """

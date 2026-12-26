@@ -15948,6 +15948,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                               onTap: _onMotoModePillTap,
                             )
                           : null,
+                      workModes: approved ? workModes : null,
+                      onWorkModes: () => unawaited(_openWorkModes()),
                       plusEnded: motoModeEndedBannerUntil != null &&
                           DateTime.now().isBefore(motoModeEndedBannerUntil!),
                       tutorials: DriverTutorialsFab(service: widget.service),
@@ -16892,6 +16894,10 @@ class _DriverHomeHeader extends StatelessWidget {
   final Widget earnings;
   final Widget status;
   final Widget? motoMode;
+
+  /// «Ofertado y precio fijo»: solo se ve si está encendido en su ciudad.
+  final DriverWorkModesController? workModes;
+  final VoidCallback onWorkModes;
   final bool plusEnded;
   final Widget tutorials;
 
@@ -16905,10 +16911,35 @@ class _DriverHomeHeader extends StatelessWidget {
     required this.earnings,
     required this.status,
     required this.motoMode,
+    required this.workModes,
+    required this.onWorkModes,
     required this.plusEnded,
     required this.tutorials,
     this.notice,
   });
+
+  /// Modo de la moto y, debajo, qué viajes recibe.
+  Widget? _modePills() {
+    Widget fit(Widget child) => FittedBox(fit: BoxFit.scaleDown, child: child);
+    final moto = motoMode, modes = idle ? workModes : null;
+    if (modes == null) return moto == null ? null : fit(moto);
+    return ListenableBuilder(
+      listenable: modes,
+      builder: (context, _) {
+        final shown = modes.data.enabled;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (moto != null) fit(moto),
+            if (moto != null && shown) const SizedBox(height: 8),
+            if (shown)
+              fit(DriverWorkModesPill(modes: modes.data, onTap: onWorkModes)),
+          ],
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -16947,9 +16978,7 @@ class _DriverHomeHeader extends StatelessWidget {
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: motoMode == null
-                          ? null
-                          : FittedBox(fit: BoxFit.scaleDown, child: motoMode),
+                      child: _modePills(),
                     ),
                   ),
                   if (idle) ...[const SizedBox(width: 10), tutorials],

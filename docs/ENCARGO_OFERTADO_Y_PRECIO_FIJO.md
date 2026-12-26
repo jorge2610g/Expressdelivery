@@ -117,7 +117,7 @@ Migraciones: `20261231180000_ofertado_y_precio_fijo` (registrada como `202612260
 **No probado:**
 
 - En teléfono: nada. Tampoco con una sesión real en la web ni en el panel; las pantallas se compararon con la maqueta en imágenes sacadas de las pruebas (13b, 13c, 13e, 13g y 13i).
-- Recarga real con QR y el encendido solo al entrar el dinero: en Prueba no se puede recargar desde la app; el saldo se da con un ajuste de billetera en el panel. El encendido solo tiene prueba automática.
+- Recarga real con QR y el encendido solo al entrar el dinero. En Prueba la recarga es simulada desde #1229 (el saldo entra al momento, sin cobro).
 - Dos aceptaciones en el mismo instante desde dos teléfonos (sí el viaje encadenado, que reserva las dos comisiones).
 - «Envíos con comisión» encendido, y un envío completo con el interruptor encendido: solo la regla que los deja fuera.
 
