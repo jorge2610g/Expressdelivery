@@ -77,7 +77,7 @@ Las cuatro están completas en el repositorio: pasajero, conductor y restaurante
 
 ## Pendientes
 
-0. **Ofertado y precio fijo: falta probarlo.** Publicado en la web y el panel; en teléfono llega con el próximo APK (215). Lo no probado y una nota de dinero están en la sección 8 de `docs/ENCARGO_OFERTADO_Y_PRECIO_FIJO.md`. No encender en Producción sin orden del propietario.
+0. **Ofertado y precio fijo: falta probarlo.** Publicado en la web y el panel; en teléfono llega con el próximo APK (215). Lo no probado y una nota de dinero están en la sección 8 de `docs/ENCARGO_OFERTADO_Y_PRECIO_FIJO.md`. No encender en Producción sin orden del propietario. Plan obligatorio en Iquique solo en Prueba: el panel muestra y cambia únicamente el valor de Producción. Registradas: `20261231210000` como `20261226031031` y `20261231220000` como `20261226034116`.
 
 1. **Decisiones del propietario:**
    - Demanda: hoy casi nunca sube el precio (pide 3 solicitudes en 0,75 km y 5 minutos). Se recomendó 2 km y 10 minutos por ciudad, y decidir si se mantiene el −10 %.
