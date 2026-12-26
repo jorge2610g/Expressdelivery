@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1246) **Android: el mapa ya no queda en blanco al volver al Inicio.** Al pasar de otra pestaña (por ejemplo Perfil) al Inicio, volver de otra pantalla o regresar a la app, se pide de nuevo el cuadro del mapa sin tener que moverlo. Llega con la próxima APK; falta probarlo en teléfono. Documentación: la 215 está en Producción de Google Play, obligatoria y avisada, y «Llamadas con Stream» quedó encendido en Producción (2026-12-26).
 - (PR #1245) **Express Aliados 2.0.10 (2010) a la prueba interna de Google Play.** Sin cambios en Producción.
 - (PR #1244) **Express Aliados: Google vuelve a la app, no a la web de pasajeros.** Página nueva `/aliados/entrar/`, que entrega el ingreso solo a la app Express Aliados. Los teléfonos lo reciben con la versión 2.0.10 (Express_Restaurante #31). Un correo sin restaurante ahora lee «Este correo no está registrado como restaurante. Entra con otra cuenta o pide a Express que registre tu local.» (web, app y maqueta).
 - (PR #1243) **Documentación: tres versiones entregadas el 2026-12-26.** Express 1.6.26 (215) y Express Aliados 2.0.9 (2009) en la prueba interna de Google Play; Express Admin 1.1.9 (57) ofrecida dentro de la app. Ninguna probada en teléfono; Producción no cambia.
