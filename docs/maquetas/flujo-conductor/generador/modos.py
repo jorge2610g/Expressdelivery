@@ -17,8 +17,8 @@ STEPS = [('md_a', '13a. Perfil: la fila'), ('md_b', '13b. Con plan'), ('md_c', '
 
 # Va dentro de paginas.py, donde viven list, note, kv, btn, seg, inp, page y say2
 PAGES = r"""
-    // Sin plan puede deber hasta Bs 10; en pausa cuando ya no alcanza ni la comisión más chica (Bs 0,50)
-    const BsN = (n) => 'Bs ' + (Number.isInteger(n) ? n : n.toFixed(2).replace('.', ',')), LIM = 10, COMMIN = .5, mPausa = !st.mp && st.ms + LIM < COMMIN;
+    // Sin plan puede deber hasta Bs 5; en pausa cuando ya no alcanza ni la comisión más chica (Bs 0,50)
+    const BsN = (n) => 'Bs ' + (Number.isInteger(n) ? n : n.toFixed(2).replace('.', ',')), LIM = 5, COMMIN = .5, mPausa = !st.mp && st.ms + LIM < COMMIN;
     const mTop = () => set({ sh: 'mtop', amt: '20' });
     PG.modos = () => {
       // efectivo: sin plan solo precio fijo, encendido solo; en pausa sale apagado
@@ -45,12 +45,12 @@ PAGES = r"""
 
 JS = r"""
     // ---- Ofertado y precio fijo ----
-    const M0 = { md: true, on: true }, MJ = { md_a: { pg: 'prof', dw: 'md' }, md_b: { pg: 'modos' }, md_c: { pg: 'modos', mp: false, ms: 0 }, md_d: { mp: false, ms: -8 }, md_e: { mp: false, ms: -10 }, md_e2: { pg: 'modos', mp: false, ms: -10 }, md_f: { job: 'mdfix', mp: false }, md_g: { job: 'mdfixp' }, md_h: { job: 'mdof' }, md_i: { pg: 'det', mp: false }, md_j: { pg: 'wal', mp: false, ms: -8 } };
+    const M0 = { md: true, on: true }, MJ = { md_a: { pg: 'prof', dw: 'md' }, md_b: { pg: 'modos' }, md_c: { pg: 'modos', mp: false, ms: 0 }, md_d: { mp: false, ms: -4 }, md_e: { mp: false, ms: -5 }, md_e2: { pg: 'modos', mp: false, ms: -5 }, md_f: { job: 'mdfix', mp: false }, md_g: { job: 'mdfixp' }, md_h: { job: 'mdof' }, md_i: { pg: 'det', mp: false }, md_j: { pg: 'wal', mp: false, ms: -4 } };
     for (const k of Object.keys(MJ)) jumps[k] = { ...M0, ...MJ[k] };
-    const mStop = !st.mp && st.ms + 10 < .5, mLow = !st.mp && !mStop && st.ms <= -7, mOff = !!st.mp && !!st.mo, mFix = st.mp ? !!st.mf : !mStop;
+    const mStop = !st.mp && st.ms + 5 < .5, mLow = !st.mp && !mStop && st.ms <= -3.5, mOff = !!st.mp && !!st.mo, mFix = st.mp ? !!st.mf : !mStop;
     const mdCur = !st.md ? null : st.job ? ({ mdfix: 'md_f', mdfixp: 'md_g' }[st.job] || 'md_h') : st.pg === 'prof' ? 'md_a' : st.pg === 'modos' ? (mStop ? 'md_e2' : st.mp ? 'md_b' : 'md_c') : st.pg === 'det' ? 'md_i' : st.pg === 'wal' ? 'md_j' : !st.pg && mStop ? 'md_e' : !st.pg && mLow ? 'md_d' : null;
     if (st.md) Object.assign(v, { amount: st.hid ? '••••' : 'Bs 46', mdAviso: (mStop || mLow) && !st.pend && !st.job,
-      mdT: mStop ? 'Precio fijo en pausa' : 'Debes Bs ' + String(-st.ms).replace('.', ',') + ' de comisiones', mdS: mStop ? 'Recarga o compra un plan' : 'Al llegar a Bs 10 se pausa', mdIc: mStop ? 'pause_circle' : 'account_balance_wallet', mdIcC: mStop ? '#92400E' : '#0B57D0',
+      mdT: mStop ? 'Precio fijo en pausa' : 'Debes Bs ' + String(-st.ms).replace('.', ',') + ' de comisiones', mdS: mStop ? 'Recarga o compra un plan' : 'Al llegar a Bs 5 se pausa', mdIc: mStop ? 'pause_circle' : 'account_balance_wallet', mdIcC: mStop ? '#92400E' : '#0B57D0',
       mdMin: st.big ? '230px' : '150px', mdSt: '--f:' + (st.big ? 1.45 : 1) + ';border-radius:24px;padding:8px 8px 8px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;box-shadow:0 3px 12px rgba(17,24,39,.18);background:' + (mStop ? '#FEF3C7' : '#FFFFFF'),
       mdOpen: () => set({ pg: 'modos' }), mdTop: () => set({ sh: 'mtop', amt: '20' }) });
     else v.mdAviso = false;

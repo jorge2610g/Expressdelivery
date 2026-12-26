@@ -106,4 +106,13 @@ void main() {
     expect(on, contains('set offered = true'));
     expect(on, isNot(contains('fixed = ')));
   });
+
+  test('en Bolivia el límite de fábrica es Bs 5; en Chile, CLP 1400', () {
+    expect(
+      File(
+        'supabase/migrations/20261231235800_limite_de_deuda_bs_5.sql',
+      ).readAsStringSync(),
+      contains("= 'CLP' then 1400 else 5 end"),
+    );
+  });
 }

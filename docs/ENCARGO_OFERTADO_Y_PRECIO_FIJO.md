@@ -12,7 +12,7 @@ Pedido por el propietario el 2026-12-26. Este documento es para la sesión que l
 |---|---|---|
 | Recibe | Solo precio fijo, encendido solo, sin poder apagarlo | Elige ofertado, precio fijo o los dos (sin elección guardada: los dos) |
 | Comisión | % por viaje (10) | Ninguna, tampoco en precio fijo |
-| Saldo | Puede deber hasta el límite (Bs 10 / CLP 1400) | No hace falta |
+| Saldo | Puede deber hasta el límite (Bs 5 / CLP 1400) | No hace falta |
 | Cupones, adicionales, retos | Sí | Sí, solo en viajes de precio fijo |
 
 - «En pausa» (sin plan): saldo libre + límite menor que la comisión mínima posible de la ciudad. Un viaje nunca pasa del límite y uno en curso no se corta.
