@@ -289,10 +289,16 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
    - Elegido: fondo `#E6EEFC`, borde azul de 1,5 px y texto azul. Los demás: fondo `#F1F3F6` y texto `#4B5563`.
    - Al cambiar de servicio cambian el ícono y el nombre en las filas, los precios, el mínimo y el ícono del medidor de demanda.
    - Ejemplo de la maqueta: Mototaxi (moto), Económico (hatchback) y Confort (SUV). Un servicio nuevo sin ilustración propia no se inventa: se pide su dibujo antes de activarlo. Los servicios reales salen de los servicios activos de la zona. Ver la decisión pendiente D4.
-3. **Una sola fila de precio** (propietario, 2026-12-25). El pasajero no la elige: se dibuja «Tú eliges tu precio» o «Precio fijo» según haya o no un motivo para precio fijo. La fila va siempre resaltada: borde de 2 px `#A9C2F0` y un anillo exterior de 3 px `#E6EEFC`.
-   - **Motivos para precio fijo en un viaje:** un cupón puesto (a mano, de regalo, desde «Cupones y beneficios» o el automático de primer viaje) o validándose, pagar con billetera o tener encendida la billetera mixta, un viaje programado en una zona que los cobra a precio fijo, o Moto Plus. Al desaparecer el último motivo vuelve solo la oferta, con la tarifa mínima (`lib/ride_price_mode.dart`).
+3. **Filas de precio** (propietario, 2026-12-26). En un viaje cuyo servicio tiene los dos precios se comparan las dos tarifas cotizadas: la fija y la mínima de la oferta (nunca el monto que el pasajero cambió con «−» y «+»).
+   - **Precio fijo estrictamente más barato: dos filas**, «Tú eliges tu precio» arriba y «Precio fijo» abajo, y se toca cualquiera. Al abrir queda elegida la oferta, salvo que haya un motivo para precio fijo. La fila no elegida muestra su precio en 15 px, peso 800, sin «−» ni «+».
+   - **Igual o más caro: una sola fila**, la que corresponde según haya o no un motivo para precio fijo. Los envíos tienen siempre una sola fila, a precio fijo.
+   - La fila elegida va resaltada: borde de 2 px `#A9C2F0` y un anillo exterior de 3 px `#E6EEFC`.
+   - **Motivos para precio fijo en un viaje:** un cupón puesto (a mano, de regalo, desde «Cupones y beneficios» o el automático de primer viaje) o validándose, pagar con billetera o tener encendida la billetera mixta, un viaje programado en una zona que los cobra a precio fijo, o Moto Plus. El motivo manda sobre la fila elegida (`lib/ride_price_mode.dart`).
+   - **Tocar «Tú eliges tu precio» con un motivo** lo quita: saca el cupón, apaga la billetera mixta, pasa «Billetera Express» a efectivo y Moto Plus a moto normal. El cupón automático de primer viaje ya no saca al pasajero de la oferta que tocó. Poner después un cupón a mano vuelve a precio fijo.
+   - Un viaje programado a precio fijo no se puede quitar tocando: muestra solo la fila «Precio fijo».
+   - La fila elegida se mantiene al recotizar y se olvida al empezar otro pedido. Si el fijo deja de ser más barato, vuelve la regla de una fila.
    - Si al confirmar el precio cambió entre oferta y fijo, no se envía: se muestra «El precio del viaje cambió. Revísalo y confirma otra vez.».
-4. **Fila «Tú eliges tu precio»** (sin motivo):
+4. **Fila «Tú eliges tu precio»** (elegida):
    - Recuadro de la ilustración del vehículo (la misma del carrusel, 44 px de ancho) de 54 × 44 px, radio 12, `#E6EEFC`.
    - Nombre del servicio (15,5 px, peso 800) con «👤 1» al lado (ícono `person` y la cantidad de pasajeros).
    - Debajo: «Tú eliges tu precio» (12,5 px, `#4B5563`).
@@ -301,7 +307,7 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
      - El «−» queda gris y desactivado al llegar al mínimo.
      - El monto va en 18 px, peso 900, azul.
      - Cada toque sube o baja 100 (el paso real de la moneda de la zona).
-   - **Fila «Precio fijo»** (con motivo): el mismo diseño. Debajo del nombre dice «Precio fijo» y a la derecha va el precio fijo (20 px, peso 900, azul), sin «+» ni «−».
+   - **Fila «Precio fijo»**: el mismo diseño. Debajo del nombre dice «Precio fijo» y a la derecha va el precio fijo (20 px, peso 900, azul), sin «+» ni «−».
      - **El cupón solo va con precio fijo.** Con cupón, se muestran:
        - el precio con descuento;
        - debajo, la píldora verde «−$ 1.000» (`#16A34A` sobre `#ECFDF3`);
@@ -310,7 +316,7 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
    - **Barra de cupones**, de 37 px de alto y radio 12, con el ícono `local_offer`:
      - **el precio ofertado nunca lleva cupón.** Si el servicio solo tiene precio ofertado, la barra no se muestra (captura `04j-solo-ofertado`);
      - sin cupón (haya oferta o precio fijo): «Disfruta los cupones disponibles», en azul sobre `#E6EEFC`;
-     - con cupón: el nombre del cupón («Cupón de primer viaje · −$ 1.000» o «Cupón BIENVENIDA · −$ 1.000») en verde sobre `#ECFDF3` y, al lado, **«Cambiar»** en azul. «Cambiar» abre la hoja, donde **«Quitar»** lo saca y vuelve la oferta; el cupón automático ya no se pone solo otra vez.
+     - con cupón: el nombre del cupón («Cupón de primer viaje · −$ 1.000» o «Cupón BIENVENIDA · −$ 1.000») en verde sobre `#ECFDF3` y, al lado, **«Cambiar»** en azul. «Cambiar» abre la hoja, donde **«Quitar»** lo saca y vuelve la fila que había elegido (la oferta si no tocó ninguna); el cupón automático ya no se pone solo otra vez.
      - Al tocar, abre la hoja de cupones (4.4.3).
    - Solo con la oferta: el texto «{Servicio} · mínimo $ 2.000» (11,5 px, peso 700, gris).
    - Una línea divisoria.
@@ -325,14 +331,14 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
      - Si el servicio solo tiene precio ofertado, la caja de billetera no se muestra.
      - Sin saldo o con total $ 0, no se muestra (captura `04m-viaje-gratis`).
    - **Cupón de primer viaje:** se pone solo y la tarjeta pasa a precio fijo (captura `04l-primer-viaje`).
-6. **Con la tarjeta cerrada**: solo se ve la fila de precio (oferta o precio fijo) y el botón. No se ven el carrusel, los cupones ni la fila de pago.
+6. **Con la tarjeta cerrada**: solo se ve la fila de precio elegida (oferta o precio fijo) y el botón. No se ven el carrusel, los cupones ni la fila de pago.
 7. **Botón principal**: azul, 52 px de alto, radio 26, 16 px, peso 900.
    - Oferta: **«Confirmar · ofreces $ 2.500»**.
    - Precio fijo: **«Confirmar · precio fijo $ 2.500»**.
    - Precio fijo con cupón: **«Confirmar · pagas $ 1.500»**.
    - Al tocarlo pasa a 5 «Punto de partida». Todavía no se envía el pedido.
    - Con «Ahora», va a 6. Con una hora programada, va a 12.
-8. Al poner un cupón desde la hoja, la tarjeta pasa a precio fijo; al quitarlo vuelve la oferta.
+8. Al poner un cupón desde la hoja, la tarjeta pasa a precio fijo; al quitarlo vuelve la fila que había elegido (la oferta si no tocó ninguna).
 
 #### 4.4.3 Hoja «Tus cupones» (capturas `04d-cupones`, `04e-cupon-aplicado`)
 

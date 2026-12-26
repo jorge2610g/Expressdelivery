@@ -39,6 +39,12 @@ class PassengerFlowPreview {
     ],
     String priceChoice = 'offer',
     bool offerOnly = false,
+    // Cotizaciones de cada precio; iguales = una sola fila.
+    double fixedQuoteAmount = 2500,
+    double offerQuoteAmount = 2500,
+    String category = 'motorcycle',
+    ValueChanged<String>? onPrice,
+    ValueChanged<String>? onCategory,
     // Cómo cotiza el envío: 'fixed', 'both' u 'offer' (ciudad sin cambiar).
     String parcelMode = 'fixed',
     String couponCode = '',
@@ -75,7 +81,7 @@ class PassengerFlowPreview {
           settings: const {},
           zoneName: 'Iquique',
           currencyCode: 'CLP',
-          category: 'motorcycle',
+          category: category,
           payment: payment,
           fare: 2500,
           minimumFare: 2000,
@@ -89,8 +95,9 @@ class PassengerFlowPreview {
               : RidePriceChoice(
                   selected:
                       serviceType == 'delivery' ? 'fixed' : priceChoice,
-                  fixedAmount: 2500,
-                  offerAmount: 2500,
+                  fixedAmount: fixedQuoteAmount,
+                  offerAmount: offerQuoteAmount,
+                  onSelect: onPrice ?? (_) {},
                 ),
           demandQuote: const {
             'dynamic_pricing_enabled': true,
@@ -104,7 +111,7 @@ class PassengerFlowPreview {
           creating: false,
           onReviewRoute: () {},
           onRetryFare: () {},
-          onCategory: (_) {},
+          onCategory: onCategory ?? (_) {},
           onFare: onFare ?? (_) {},
           onEditFare: () {},
           onSchedule: () {},

@@ -3635,6 +3635,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       destination = null;
       routeConfirmed = false;
       scheduledFor = null;
+      _pickedPriceMode = null;
       serviceType = _homeRideType;
       routeDistanceKm = null;
       routeDurationMinutes = null;
@@ -4587,8 +4588,42 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   bool get _offerOnScreen =>
       routeConfirmed && fixedQuote.isNotEmpty && priceChoice == 'offer';
 
-  /// La fila no se elige. Los envíos van a precio fijo; en los viajes sale de
-  /// los motivos para precio fijo.
+  /// Fila que tocó el pasajero cuando vio los dos precios. Vale durante este
+  /// pedido (también al recotizar) y se olvida al empezar otro.
+  String? _pickedPriceMode;
+
+  /// Los dos precios para elegir: solo en viajes y con el fijo más barato. Un
+  /// viaje programado a precio fijo no tiene oferta que elegir.
+  bool get _showBothPrices =>
+      serviceType != 'delivery' &&
+      _bothPrices &&
+      !(scheduledFor != null && scheduledFixedPrice) &&
+      showBothRidePrices(
+          fixedAmount: _fixedAmount(), offerAmount: _offerAmount());
+
+  /// El pasajero tocó la oferta: el cupón automático no lo saca de ahí.
+  bool get _offerPicked => _pickedPriceMode == 'offer' && _showBothPrices;
+
+  /// Tocar la oferta quita los motivos para precio fijo que se pueden quitar.
+  /// Moto Plus lo cambia la tarjeta a moto normal.
+  void _choosePriceMode(String mode) {
+    if (!_showBothPrices) return;
+    setState(() {
+      _pickedPriceMode = mode;
+      if (mode == 'offer') {
+        // La oferta nunca lleva cupón ni billetera (el servidor los rechaza).
+        _pendingCoupon = null;
+        _clearBenefitCoupon();
+        useWalletMixed = false;
+        walletFixedPrice = false;
+        if (payment == 'wallet') payment = 'cash';
+      }
+    });
+    if (mode == 'fixed') unawaited(_tryAutoFirstTripCoupon());
+  }
+
+  /// Los envíos van a precio fijo. En los viajes manda un motivo para precio
+  /// fijo; sin motivo vale la fila elegida o, si no eligió, la oferta.
   /// Corre en cada [setState], así ningún camino (quitar el cupón, apagar la
   /// billetera, quitar la programación, cambiar de vehículo) deja un precio
   /// fijo sin motivo.
@@ -4598,13 +4633,15 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         ? 'fixed'
         : ridePriceMode(
             coupon: benefitCoupon.text.trim().isNotEmpty ||
-                _couponValidations > 0 ||
+                // Tocar la oferta descarta la validación que venía en camino.
+                (_couponValidations > 0 && !_offerPicked) ||
                 _pendingCoupon != null,
             wallet: payment == 'wallet' ||
                 (useWalletMixed &&
                     (payment == 'cash' || payment == 'driver_qr')),
             scheduledFixed: scheduledFor != null && scheduledFixedPrice,
             motoPlus: category == 'motorcycle_comfort',
+            picked: _showBothPrices ? _pickedPriceMode : null,
           );
     if (mode == priceChoice) return;
     priceChoice = mode;
@@ -5702,7 +5739,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final origin = pickup;
     if (origin == null || serviceType == 'delivery') return;
     if (!_couponAllowed) return; // cupones: solo con precio fijo
-    if (benefitCoupon.text.trim().isNotEmpty) return;
+    if (benefitCoupon.text.trim().isNotEmpty || _offerPicked) return;
     _autoCouponChecking = true;
     try {
       // Con cupón la tarifa es la mínima del servidor: se consulta con esa tarifa.
@@ -5719,7 +5756,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       if (!mounted || check['valid'] != true) return;
       if (_autoCouponDismissed || benefitCoupon.text.trim().isNotEmpty) return;
       // Mientras tanto el pasajero confirmó o puso su propio cupón.
-      if (_createServiceInFlight || _couponValidations > 0) return;
+      if (_createServiceInFlight || _couponValidations > 0 || _offerPicked) {
+        return;
+      }
       final code = check['code']?.toString() ?? '';
       if (code.isEmpty) return;
       await _validateBenefitCoupon(code, announce: false);
@@ -5860,6 +5899,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
     benefitCouponAuto = false;
     _autoCouponDismissed = false;
+    // Poner un cupón manda sobre la oferta que había tocado.
+    if (_pickedPriceMode == 'offer') _pickedPriceMode = null;
     await _validateBenefitCoupon(code, announce: true);
   }
 
@@ -5914,6 +5955,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       setState(() => payment = 'cash');
     }
     // Cargando el regalo el cupón ya cuenta como puesto (precio fijo).
+    if (_pickedPriceMode == 'offer') _pickedPriceMode = null;
     _couponValidations++;
     setState(() {});
     try {
@@ -5939,6 +5981,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       } catch (_) {
         // Si falla la carga, se intenta validar como cupón normal.
       }
+      // Mientras se cargaba volvió a tocar la oferta: el cupón no se pone.
+      if (_offerPicked) return;
       await _validateBenefitCoupon(result, announce: true);
     } finally {
       _couponValidations--;
@@ -6359,6 +6403,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         destination = null;
         routeConfirmed = false;
         scheduledFor = null;
+        _pickedPriceMode = null;
         routeDistanceKm = null;
         routeDurationMinutes = null;
         roadRoute = const [];
@@ -7205,6 +7250,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                             selected: priceChoice,
                             fixedAmount: _fixedAmount(),
                             offerAmount: _offerAmount(),
+                            onSelect:
+                                _showBothPrices ? _choosePriceMode : null,
                           )
                         : null,
                     demandQuote: fareQuote,
@@ -23466,10 +23513,14 @@ class RidePriceChoice {
   final double? fixedAmount;
   final double? offerAmount;
 
+  /// Null cuando no hay nada que elegir: la tarjeta muestra una sola fila.
+  final ValueChanged<String>? onSelect;
+
   const RidePriceChoice({
     required this.selected,
     required this.fixedAmount,
     required this.offerAmount,
+    this.onSelect,
   });
 }
 
