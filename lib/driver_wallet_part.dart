@@ -53,6 +53,11 @@ const _zoneExtraReference = 'zone_extra:';
   return (icon: icon, label: label, note: readable ? reference : null);
 }
 
+/// Saldo que se puede usar: sin lo apartado para un retiro en revisión. Es el
+/// mismo número que «Qué viajes recibo».
+double driverAvailableBalance(double balance, double reserved) =>
+    balance > 0 && reserved > 0 ? balance - reserved : balance;
+
 class _DriverWalletView extends StatelessWidget {
   final _WalletBundle data;
   final Map<String, dynamic>? pending;
@@ -142,7 +147,9 @@ class _DriverWalletView extends StatelessWidget {
       children: [
         DriverHero(
           label: balance < 0 ? 'Saldo por regularizar' : 'Saldo disponible',
-          amount: m(balance),
+          amount: m(mismatch
+              ? balance
+              : driverAvailableBalance(balance, reserved)),
           actions: [
             if (!mismatch)
               DriverHeroButton(
@@ -230,7 +237,8 @@ class _DriverWalletView extends StatelessWidget {
             tone: DriverTone.wait,
             icon: Icons.schedule_rounded,
             title: 'Retiro en revisión: ${m(reserved, w['currency'])}',
-            text: 'El monto queda reservado. Te avisaremos cuando esté pagado.',
+            text: 'Ya está descontado de tu saldo disponible. Te avisaremos '
+                'cuando esté pagado.',
           ),
         if (data.movements.isNotEmpty)
           DriverTiles([

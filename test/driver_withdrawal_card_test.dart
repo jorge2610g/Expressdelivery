@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:expressdelivery/driver_withdrawal_card.dart';
+import 'package:expressdelivery/express_account_pages.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -48,6 +49,14 @@ void main() {
     final page = File('lib/express_account_pages.dart').readAsStringSync();
     expect(page, contains('driverWithdrawalStatus()'));
     expect(page, contains('openDriverWithdrawal('));
+  });
+
+  test('el saldo disponible no cuenta un retiro en revisión', () {
+    expect(driverAvailableBalance(6281, 3022), 3259);
+    expect(driverAvailableBalance(6281, 0), 6281);
+    expect(driverAvailableBalance(-500, 0), -500);
+    final view = File('lib/driver_wallet_part.dart').readAsStringSync();
+    expect(view, contains('driverAvailableBalance(balance, reserved)'));
   });
 
   test('número de cuenta: solo dígitos, entre 5 y 20, acepta espacios y guiones', () {
