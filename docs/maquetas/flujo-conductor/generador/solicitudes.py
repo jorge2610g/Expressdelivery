@@ -89,7 +89,7 @@ JS = r"""
       ring: 'flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;width:' + (st.wait ? 72 : 56) + 'px;height:' + (st.wait ? 72 : 56) + 'px;background:conic-gradient(' + (slow || (open && !st.wait) ? '#0B57D0 100%' : (red ? '#D92D20 ' : '#0B57D0 ') + (sec / full * 100).toFixed(1) + '%') + ',#E5E7EB 0)',
       sent: M(ask), go: '', reject: () => set({ job: null, ask: null, wait: false, list: !!st.manual, manual: false, sec: null }),
       // ofertado: espera al pasajero. Precio fijo: queda asignado al aceptar
-      // propuesta (13g y 13h): el fijo salta al viaje terminado; el ofertado vuelve al Inicio
+      // 13g y 13h: el fijo salta al viaje terminado; el ofertado vuelve al Inicio
       accept: () => st.md && job.fixed ? set({ job: null, pg: 'det', sec: null }) : job.fixed ? enter(tot) : set({ wait: true, sec: 30, out: null, dl: null, on: true }), simYes: () => st.md ? set({ job: null, wait: false, ask: null, sec: null, toast: ['¡Viaje confirmado!', ''] }) : enter(ask),
       openList: () => set({ list: true }), closeList: () => set({ list: false }), cntBg: st.req ? '#0B57D0' : '#F1F3F6', cntFg: st.req ? '#FFFFFF' : '#4B5563' });
     if (job) {

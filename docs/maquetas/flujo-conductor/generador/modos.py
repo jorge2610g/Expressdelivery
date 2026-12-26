@@ -1,9 +1,9 @@
-"""Pantalla 13 del conductor (PROPUESTA, 2026-12-26): elegir qué viajes recibe, «Ofertado» y «Precio fijo».
+"""Pantalla 13 del conductor (2026-12-26): elegir qué viajes recibe, «Ofertado» y «Precio fijo».
 
-No está en la app. Reutiliza las piezas de siempre: las filas con interruptor de «Métodos de cobro», la recarga con QR,
+En la app: lib/driver_work_modes.dart (PR #1226). Reutiliza las piezas de siempre: las filas con interruptor de «Métodos de cobro», la recarga con QR,
 la solicitud, el detalle del historial y la billetera. Aquí van el aviso del Inicio, las páginas y los pasos;
 paginas.py mete PAGES dentro de sus páginas y proto.py inserta JS.
-Estado: md (se está en la propuesta), mo/mf (interruptores), ms (saldo en Bs), mp (plan vigente), mneed (recarga para encender).
+Estado: md (se está en la pantalla 13), mo/mf (interruptores), ms (saldo en Bs), mp (plan vigente), mneed (recarga para encender).
 """
 from pedidos import I, IF, BT
 from solicitudes import INK, big
@@ -40,7 +40,7 @@ PAGES = r"""
 """
 
 JS = r"""
-    // ---- Ofertado y precio fijo (propuesta) ----
+    // ---- Ofertado y precio fijo ----
     const M0 = { md: true, on: true }, MJ = { md_a: { pg: 'prof', dw: 'md' }, md_b: { pg: 'modos' }, md_c: { pg: 'modos', sh: 'mtop', mneed: true, mf: false, ms: 0, amt: '20' }, md_d: { ms: 6 }, md_e: { ms: 3 }, md_e2: { pg: 'modos', ms: 3 }, md_f: { pg: 'modos', mp: false }, md_g: { job: 'mdfix' }, md_h: { job: 'mdof' }, md_i: { pg: 'det' }, md_j: { pg: 'wal', ms: 27.3 } };
     for (const k of Object.keys(MJ)) jumps[k] = { ...M0, ...MJ[k] };
     const mLow = !!st.mf && st.ms < 10, mStop = !!st.mf && st.ms < 5;

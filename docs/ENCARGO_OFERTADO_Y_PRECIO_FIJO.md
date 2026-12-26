@@ -2,7 +2,7 @@
 
 Pedido por el propietario el 2026-12-26. Este documento es para la sesión que lo programa. Otra sesión lo revisará al final con la lista de la sección 9.
 
-**Estado:** maquetas hechas; código sin empezar. Ir marcando el avance en la sección 8.
+**Estado:** programado el 2026-12-26. Encendido en Prueba y apagado en Producción. Avance y lo no probado, en la sección 8.
 
 ## 1. Antes de empezar
 
@@ -103,14 +103,30 @@ R42 a R44, con el patrón de «Adicionales» (`lib/admin_pricing_extras.dart` y 
 
 ## 8. Avance (lo llena la sesión que programa)
 
-- [ ] Servidor: interruptor, ajustes y elección — PR:
-- [ ] Servidor: quién recibe cada viaje — PR:
-- [ ] Servidor: cobro de la comisión y beneficios — PR:
-- [ ] App del conductor — PR:
-- [ ] Panel — PR:
-- [ ] Maquetas y documentación — PR:
+- [x] Servidor: interruptor, ajustes y elección — PR: #1225
+- [x] Servidor: quién recibe cada viaje — PR: #1225
+- [x] Servidor: cobro de la comisión y beneficios — PR: #1225 (dos ajustes en #1226)
+- [x] App del conductor — PR: #1226
+- [x] Panel — PR: Adminexpress #410
+- [x] Maquetas y documentación — PR: #1227 y Adminexpress #410
 
-Notas, dudas y lo que no se pudo probar:
+Migraciones: `20261231180000_ofertado_y_precio_fijo` (registrada como `20261226022647`), `20261231190000_ofertado_precio_fijo_ajustes` (registrada como `20261226024646`) y `20261231200000_ofertado_precio_fijo_plan_en_lista` (lista del panel con el plan).
+
+**Probado en el servidor**, con cuentas de Prueba y deshaciendo todo al final: apagado, igual que antes; efectivo, QR, billetera, mixto (parcial y completo); cupón fijo, en porcentaje y del 100 %; adicional; comisión de 0 %; pago repetido; cancelación; saldo insuficiente; viaje encadenado; viaje programado (reservar, liberar, activar y cobrar); cambio de comisión con el viaje ya asignado; permisos. La billetera completa con cupón la rechaza una regla que ya existía (el cupón solo va con efectivo o QR).
+
+**No probado:**
+
+- En teléfono: nada. Tampoco con una sesión real en la web ni en el panel; las pantallas se compararon con la maqueta en imágenes sacadas de las pruebas (13b, 13c, 13e, 13g y 13i).
+- Recarga real con QR y el encendido solo al entrar el dinero: en Prueba no se puede recargar desde la app; el saldo se da con un ajuste de billetera en el panel. El encendido solo tiene prueba automática.
+- Dos aceptaciones en el mismo instante desde dos teléfonos (sí el viaje encadenado, que reserva las dos comisiones).
+- «Envíos con comisión» encendido, y un envío completo con el interruptor encendido: solo la regla que los deja fuera.
+
+**Diferencias con la maqueta:** decimales con punto, como toda la app; la billetera (13j) conserva sus totales y su fila del plan; la tarjeta flotante de Android usa líneas de texto; «Viaje terminado» sale después de calificar y solo con comisión. El encendido solo tras recargar se recuerda 24 horas en ese teléfono.
+
+**Decisiones de dinero para el propietario:**
+
+1. Defecto anterior a este encargo: con un cupón de más del 50 % (sin llegar al 100 %), al conductor se le acredita como máximo lo que paga el pasajero. Ejemplo: viaje de Bs 7 y cupón de Bs 5; el pasajero paga 2 y Express acredita 2 en vez de 5. No se tocó.
+2. Los referidos de conductores que pagan un «% de la comisión» usan la comisión realmente cobrada: con esto encendido, solo cuentan los viajes de precio fijo. Hoy ningún programa activo lo usa.
 
 ## 9. Revisión final (se comprueba cada punto)
 

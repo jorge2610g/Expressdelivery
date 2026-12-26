@@ -178,13 +178,13 @@ Los montos cuadran entre pantallas: hoy $ 18.400 en Inicio, Historial y Ganancia
 - **Mapa base:** el de siempre de la app (Mapbox claro y el mismo oscuro azul marino); no hay un mapa propio. Los barrios van encima, con o sin adicionales la base es la misma.
 - **Capa de incentivos (claro y oscuro):** barrios con su forma real, relleno azul translúcido y calor suave (las calles y sus nombres se siguen leyendo), borde azul Express, panal suave de cerca, barrio tocado con borde grueso (azul marino en claro, blanco en oscuro) y monto solo donde hay adicional, en una píldora azul de Express con texto blanco («+$300»). Sin calor ni monto, solo la línea tenue. Globo «Estás en Mercado · +$300» sobre el conductor. Cabecera, tarjeta y ayuda siguen el tema.
 - **Tarjeta:** «Estás en Mercado · + $300 por viaje» y «Ahora, de 17:00 a 19:00 · Precio fijo y ofertados» (o «Ahora · Piden mucho aquí · …» si viene por demanda). Sin adicional: «Barrio Brasil · sin adicional ahora» y «Más cerca: Mercado + $300». La barra de horas solo sale si hay horarios.
-- **Cuenta en precio fijo y en ofertados.** Si coinciden horario y demanda, se paga el mayor. Se paga al terminar el viaje y tiene tope diario. Al conductor nunca se le muestran cantidades de pasajeros.
+- **Cuenta en precio fijo y en ofertados; solo en precio fijo si el conductor elige cómo trabaja (pantalla 13).** Si coinciden horario y demanda, se paga el mayor. Se paga al terminar el viaje y tiene tope diario. Al conductor nunca se le muestran cantidades de pasajeros.
 - **En la maqueta** el fondo son capturas de Mapbox GL v3.9.4 (streets-v12, y dark-v11 con `paintDark` de `web/index.html`) a tres acercamientos, en `generador/barrios/base/` con la caja que cubre cada una; llevan el logo y «© Mapbox © OpenStreetMap». Están los 11 barrios de Iquique en pesos: se acerca y se aleja (pellizco, rueda, «+» y «−»), se arrastra y se toca un barrio. El botón «Claro / Oscuro» (solo de la maqueta; en la app manda el tema) cambia el mapa y toda la pantalla, y abre en claro. «▶ Ver cómo funciona» es una explicación solo de la maqueta (muestra pasajeros y conductores de ejemplo); **la app no lo tiene**, ni los botones «+» y «−». Los pasos de solicitud, viaje, cobro y billetera (12g a 12k) siguen dibujados en bolivianos. Capturas `12*.png` (claro) y `12*-oscuro.png`.
 - **En la app:** se refresca cada 45 segundos con el mapa a la vista y al volver a la app. Falta probarlo en teléfono.
 
-## Pantalla 13: ofertado y precio fijo (PROPUESTA, 2026-12-26; sin aprobar)
+## Pantalla 13: ofertado y precio fijo (2026-12-26)
 
-Solo maqueta: no hay nada de esto en la app ni en la base de datos. Grupo «13. Ofertado y precio fijo (propuesta)».
+En la app (PR #1225 y #1226, `lib/driver_work_modes.dart`): encendido en Prueba y apagado en Producción; apagado, no se ve nada de esto. Grupo «13. Ofertado y precio fijo».
 
 **Reglas del propietario:**
 
@@ -196,7 +196,9 @@ Solo maqueta: no hay nada de esto en la app ni en la base de datos. Grupo «13. 
 - Envíos y pedidos de restaurante: sin comisión, como hoy.
 - El cupón es parte del precio (no se llama «adicional»); el adicional por barrio va en su propia línea. Ejemplo: viaje Bs 7 · el pasajero paga Bs 5 · Express pone Bs 2 · Adicional Centro + Bs 1 · Comisión − Bs 0,70 · te queda Bs 7,30.
 
-**Cambia respecto de hoy:** los adicionales de la pantalla 12 hoy cuentan también en ofertados; pasarán a solo precio fijo cuando se apruebe (la 12 no se tocó).
+**Adicionales (pantalla 12):** con esta función encendida cuentan solo en precio fijo; apagada, en precio fijo y ofertados.
+
+**La app se diferencia en:** los decimales van con punto (Bs 0.70), como en toda la app; la billetera (13j) conserva sus totales y su fila del plan; la tarjeta flotante de Android muestra cupón, adicional y comisión como líneas de texto; «Viaje terminado» (13i) sale después de calificar y solo si hubo comisión.
 
 Pasos: 13a fila «Qué viajes recibo» en Perfil, 13b la pantalla con los interruptores, 13c encender sin saldo (recarga con QR y vuelve encendido), 13d saldo bajo, 13e en pausa (Inicio y pantalla), 13f sin plan, 13g y 13h las dos solicitudes, 13i viaje terminado, 13j billetera. Solo en claro. Importes, planes y saldos son de ejemplo. Generador: `generador/modos.py`. Capturas `13*.png`.
 
