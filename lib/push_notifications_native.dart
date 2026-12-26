@@ -176,8 +176,10 @@ int _androidNotificationId(RemoteMessage message) {
 
 Future<void> _handleForegroundMessage(RemoteMessage message) async {
   // Llamadas con Stream: con la app abierta suena su pantalla, sin aviso.
+  // `calls_refresh` es interno (cambió el proveedor) y tampoco avisa.
   final callType = _messageType(message);
-  if (callType == 'incoming_call' || callType == 'call_ended') {
+  if (callType == 'incoming_call' || callType == 'call_ended' ||
+      callType == 'calls_refresh') {
     expressCallPushHandler?.call(message.data);
     return;
   }
@@ -602,6 +604,9 @@ Future<bool> _sendPushToken(String token, bool Function() stillCurrent) async {
 
 @pragma('vm:entry-point')
 Future<void> _expressFirebaseBackgroundHandler(RemoteMessage message) async {
+  // Interno de las llamadas: en segundo plano no muestra ni hace nada. Al
+  // volver a la app se vuelve a preguntar el proveedor.
+  if (message.data['type'] == 'calls_refresh') return;
   WidgetsFlutterBinding.ensureInitialized();
   debugPrint('[EXPRESS_DIAG] fcm_bg_enter id=${message.messageId} type=${message.data['type']} hasNotification=${message.notification != null} sentMs=${message.sentTime?.millisecondsSinceEpoch} nowMs=${DateTime.now().millisecondsSinceEpoch}');
   final options = await _resolveFirebaseOptions();

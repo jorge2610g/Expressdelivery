@@ -79,13 +79,15 @@ class ExpressPrivateVoiceCall {
   String? _webCallLogID;
   // Proveedor de la sesión en curso: 'stream' o 'zegocloud'.
   String? _provider;
-  DateTime? _streamSeenAt;
+  // Última vez que el servidor confirmó el proveedor conectado.
+  DateTime? _providerSeenAt;
   // Último proveedor que respondió el servidor: se sabe antes de conectar.
   static const String _providerPreference = 'express_call_provider';
   static const MethodChannel _callActions = MethodChannel('express/call_actions');
-  // El bootstrap de Stream anota que esta persona puede recibir; el servidor lo
-  // exige reciente (6 h), así que se renueva si hay un servicio en curso.
-  static const Duration _streamSeenRefresh = Duration(hours: 1);
+  // El bootstrap anota con qué proveedor puede recibir esta persona; el servidor
+  // lo exige reciente (6 h). Pasada 1 h se vuelve a preguntar si hay un servicio
+  // en curso: así quien quedó en ZEGO vuelve solo a Stream, y al revés.
+  static const Duration _providerRefresh = Duration(hours: 1);
 
   static const Duration _tripCallStepTimeout = Duration(seconds: 20);
   static const Duration _connectingCallUiTimeout = Duration(seconds: 20);
@@ -180,7 +182,19 @@ class ExpressPrivateVoiceCall {
     if (serviceKey == null || serviceKey == _lastServiceKey) return;
     _lastServiceKey = serviceKey;
     _memory.newService();
+    // El cupo agotado es de ZEGO: el servidor puede responder ya con Stream.
+    if (_callSupport.isNotEmpty) _memory.refreshed();
+    _providerSeenAt = null;
     unawaited(ensureConnectedForService());
+  }
+
+  /// El servidor avisó que cambió el proveedor. Solo conecta con un servicio en
+  /// curso y respeta una llamada activa.
+  Future<void> _refreshProvider() async {
+    await _syncing;
+    _memory.refreshed();
+    _providerSeenAt = null;
+    await ensureConnectedForService();
   }
 
   /// Reintento automático (latido): no hace nada si ya está conectado, si el
@@ -188,14 +202,14 @@ class ExpressPrivateVoiceCall {
   Future<void> ensureConnectedForService() async {
     final session = supabase.auth.currentSession;
     if (session == null || _memory.automaticRetryBlocked) return;
-    final streamSeen = _streamSeenAt;
-    final streamStale = _provider == 'stream' &&
-        (streamSeen == null ||
-            DateTime.now().difference(streamSeen) > _streamSeenRefresh);
+    final seen = _providerSeenAt;
+    // Donde solo hay ZEGO no hay proveedor que volver a preguntar.
+    final stale = _callSupport.isNotEmpty &&
+        (seen == null || DateTime.now().difference(seen) > _providerRefresh);
     if (_initialized &&
         _initializedSupabaseUserId == session.user.id &&
         (kIsWeb || _provider == 'stream' || _nativeSignalingConnected) &&
-        !streamStale) {
+        !stale) {
       return;
     }
     await syncForSession();
@@ -226,6 +240,10 @@ class ExpressPrivateVoiceCall {
   }
 
   void _onCallPush(Map<String, dynamic> data) {
+    if (data['type'] == 'calls_refresh') {
+      unawaited(_refreshProvider());
+      return;
+    }
     final callID = data['call_id']?.toString() ?? '';
     final expires =
         int.tryParse(data['expires_at_millis']?.toString() ?? '') ?? 0;
@@ -628,6 +646,8 @@ class ExpressPrivateVoiceCall {
                 ExpressStreamNativeCall.instance.isActive)) {
           return;
         }
+        // En la web tampoco: cambiar de proveedor colgaría la llamada.
+        if (kIsWeb && browser_voice.expressBrowserCallActive()) return;
 
         // Llamadas por internet apagadas en el admin: no se conecta con ZEGO
         // ni se pide nada al servidor (evita miles de errores al día).
@@ -708,6 +728,7 @@ class ExpressPrivateVoiceCall {
       _appID = appID;
       _zegoUserID = userID;
       _provider = 'zegocloud';
+      _providerSeenAt = DateTime.now();
       _scheduleTokenRefresh(result);
       _memory.connected();
       return;
@@ -723,6 +744,7 @@ class ExpressPrivateVoiceCall {
         _zegoUserID == userID) {
       if (await _waitForNativeSignalingConnected()) {
         await ZegoUIKitPrebuiltCallController().room.renewToken(token);
+        _providerSeenAt = DateTime.now();
         _scheduleTokenRefresh(result);
         return;
       }
@@ -792,6 +814,7 @@ class ExpressPrivateVoiceCall {
     _appID = appID;
     _zegoUserID = userID;
     _provider = 'zegocloud';
+    _providerSeenAt = DateTime.now();
     _scheduleTokenRefresh(result);
   }
 
@@ -870,7 +893,7 @@ class ExpressPrivateVoiceCall {
     _initializedSupabaseUserId = supabaseUserId;
     _appID = null;
     _zegoUserID = userID;
-    _streamSeenAt = DateTime.now();
+    _providerSeenAt = DateTime.now();
     _scheduleTokenRefresh(result);
     _memory.connected();
   }
@@ -884,7 +907,7 @@ class ExpressPrivateVoiceCall {
       await ExpressStreamNativeCall.instance.release();
     }
     _initialized = false;
-    _streamSeenAt = null;
+    _providerSeenAt = null;
     _provider = null;
   }
 
@@ -907,7 +930,7 @@ class ExpressPrivateVoiceCall {
       browser_voice.releaseExpressBrowserVoice();
       browser_voice.releaseExpressStreamVoice();
       _provider = null;
-      _streamSeenAt = null;
+      _providerSeenAt = null;
       _initialized = false;
       _initializedSupabaseUserId = null;
       _appID = null;
@@ -916,7 +939,7 @@ class ExpressPrivateVoiceCall {
     }
     await ExpressStreamNativeCall.instance.release();
     _provider = null;
-    _streamSeenAt = null;
+    _providerSeenAt = null;
     if (_initialized || ZegoUIKitPrebuiltCallInvitationService().isInit) {
       try {
         await ZegoUIKitPrebuiltCallInvitationService().uninit();
@@ -1486,6 +1509,7 @@ class ExpressPrivateVoiceCall {
         _appID = appID;
         _zegoUserID = userID;
         _provider = 'zegocloud';
+        _providerSeenAt = DateTime.now();
         _scheduleTokenRefresh(result);
       } else if (!_initialized ||
           _appID != appID ||
@@ -1532,9 +1556,11 @@ class ExpressPrivateVoiceCall {
         _appID = appID;
         _zegoUserID = userID;
         _provider = 'zegocloud';
+        _providerSeenAt = DateTime.now();
         _scheduleTokenRefresh(result);
       } else {
         await ZegoUIKitPrebuiltCallController().room.renewToken(token);
+        _providerSeenAt = DateTime.now();
       }
 
       if (!_isTripCallAttemptActive(attempt)) return;

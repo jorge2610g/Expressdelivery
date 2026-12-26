@@ -4,6 +4,8 @@
 
 // Versión de la app que ya sabe mostrar estos avisos.
 export const streamCallMinBuild = 212;
+// `calls_refresh` (volver a preguntar el proveedor) solo se entiende desde aquí.
+export const callsRefreshMinBuild = 215;
 
 function base64Url(bytes: Uint8Array) {
   let binary = '';
@@ -55,23 +57,27 @@ async function accessToken(account: {
   return String(token);
 }
 
-// Envía `data` a los teléfonos Android de esa persona que ya entienden llamadas.
+// Envía `data` a los teléfonos Android de esas personas que ya entienden ese
+// aviso. Con `channel` null no se filtra por entorno.
 export async function sendCallPush(
   admin: any,
-  userId: string,
-  channel: string,
+  userIds: string | string[],
+  channel: string | null,
   data: Record<string, string>,
 ) {
   const raw = Deno.env.get('FIREBASE_SERVICE_ACCOUNT_JSON') ?? '';
-  if (!raw) return;
-  const {data: devices, error} = await admin
+  const ids = Array.isArray(userIds) ? userIds : [userIds];
+  if (!raw || !ids.length) return;
+  let query = admin
     .from('native_push_tokens')
     .select('token')
-    .eq('user_id', userId)
+    .in('user_id', ids)
     .eq('active', true)
     .eq('platform', 'android')
-    .eq('channel', channel)
-    .gte('app_build', streamCallMinBuild);
+    .gte('app_build',
+      data.type === 'calls_refresh' ? callsRefreshMinBuild : streamCallMinBuild);
+  if (channel !== null) query = query.eq('channel', channel);
+  const {data: devices, error} = await query;
   if (error) throw error;
   if (!devices?.length) return;
   const account = JSON.parse(raw);
