@@ -330,12 +330,41 @@ void main() {
     ]) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
-    expect(find.text('Precio fijo en pausa'), findsNothing);
+    expect(find.textContaining('En pausa'), findsNothing);
     expect(isOn(tester, 'fixed'), isTrue);
     expect(isOn(tester, 'offered'), isFalse);
     expect(top(tester, 'fixed'), lessThan(top(tester, 'offered')));
     await tapMode(tester, 'fixed');
     expect(find.text('Sin plan recibes solo precio fijo'), findsOneWidget);
+    // El aviso ofrece la salida: hay un «Ver planes» más, dentro de él.
+    expect(find.widgetWithText(SnackBarAction, 'Ver planes'), findsOneWidget);
+    expect(service.saves, 0);
+  });
+
+  testWidgets('el aviso de Precio fijo sin plan abre los planes', (
+    tester,
+  ) async {
+    final service = FakeModes()..planOk = false;
+    await show(
+      tester,
+      DriverWorkModesPage(
+        service: service,
+        plansPage: (_) => const Text('Los planes'),
+      ),
+    );
+    await tapMode(tester, 'fixed');
+    await tester.tap(find.widgetWithText(SnackBarAction, 'Ver planes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Los planes'), findsOneWidget);
+  });
+
+  testWidgets('en pausa, tocar Precio fijo abre la recarga', (tester) async {
+    final service = FakeModes()
+      ..planOk = false
+      ..balance = -10;
+    await show(tester, DriverWorkModesPage(service: service));
+    await tapMode(tester, 'fixed');
+    expect(find.text('Continuar al pago'), findsOneWidget);
     expect(service.saves, 0);
   });
 
@@ -347,13 +376,11 @@ void main() {
       ..balance = -10;
     await show(tester, DriverWorkModesPage(service: service));
     expect(find.text('Debes Bs 10'), findsOneWidget);
-    expect(find.text('Precio fijo en pausa'), findsOneWidget);
-    expect(
-      find.text('Llegaste al límite de Bs 10. Recarga o compra un plan.'),
-      findsOneWidget,
-    );
+    // Una sola fila: la deuda y la pausa no se repiten en otro aviso.
+    expect(find.text('En pausa hasta que recargues'), findsOneWidget);
+    expect(find.text('Recargar'), findsOneWidget);
     expect(isOn(tester, 'fixed'), isFalse);
-    await tester.tap(find.text('Recargar').last);
+    await tester.tap(find.text('Recargar'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bs 20'));
     await tester.pump();
@@ -365,7 +392,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Saldo Bs 10'), findsOneWidget);
-    expect(find.text('Precio fijo en pausa'), findsNothing);
+    expect(find.textContaining('En pausa'), findsNothing);
     expect(isOn(tester, 'fixed'), isTrue);
   });
 
@@ -462,8 +489,7 @@ void main() {
         scale: 1.5,
       );
       expect(find.text('Debes \$ 1.400'), findsOneWidget);
-      expect(find.text('Puedes deber hasta \$ 1.400'), findsOneWidget);
-      expect(find.text('Precio fijo en pausa'), findsOneWidget);
+      expect(find.text('En pausa hasta que recargues'), findsOneWidget);
       expect(find.text('Ver planes'), findsOneWidget);
       expect(tester.takeException(), isNull);
 

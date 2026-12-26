@@ -189,8 +189,8 @@ En la app (`lib/driver_work_modes.dart`): encendido en Prueba y apagado en Produ
 **Reglas del propietario (cambio del 2026-12-26: plan sin comisión o precio fijo con deuda; reemplaza al prepago):**
 
 - **Con plan vigente:** elige con dos interruptores Ofertado, Precio fijo o los dos (sin haber elegido: los dos; al menos uno, «Elige al menos uno»). **No paga comisión**, tampoco en precio fijo, y no necesita saldo.
-- **Sin plan:** recibe solo precio fijo, encendido solo y sin poder apagarlo («Sin plan recibes solo precio fijo»). Paga el 10 % por viaje y **puede deber hasta Bs 10** (CLP 1.400). «Ofertado» sale apagado; tocarlo abre los planes.
-- **En pausa** (sin plan, cuando ya no alcanza ni la comisión más chica de la ciudad): el interruptor sale apagado y hay que recargar o comprar un plan. Desde Bs 7 de deuda, aviso en el Inicio. Un viaje en curso nunca se corta.
+- **Sin plan:** recibe solo precio fijo, encendido solo y sin poder apagarlo (al tocarlo: «Sin plan recibes solo precio fijo», con «Ver planes»; en pausa, abre la recarga). Paga el 10 % por viaje y **puede deber hasta Bs 5** (CLP 1.400). «Ofertado» sale apagado; tocarlo abre los planes.
+- **En pausa** (sin plan, cuando ya no alcanza ni la comisión más chica de la ciudad): el interruptor sale apagado y la fila de la deuda pasa a amarillo con «En pausa hasta que recargues» (una sola fila, sin otro aviso). Hay que recargar o comprar un plan. Desde Bs 3,50 de deuda, aviso en el Inicio. Un viaje en curso nunca se corta.
 - Comprar un plan no borra la deuda: con plan y deuda se trabaja igual y queda la fila para recargar.
 - La comisión se acuerda al aceptar. Cupones, adicionales y retos: sí, solo en viajes de precio fijo. Envíos y pedidos de restaurante: como hoy.
 - El cupón es parte del precio (no se llama «adicional»); el adicional por barrio va en su propia línea. Ejemplo sin plan: viaje Bs 7 · el pasajero paga Bs 5 · Express pone Bs 2 · Adicional Centro + Bs 1 · Comisión − Bs 0,70 · te queda Bs 7,30. Con plan no hay comisión: solo «Te quedan Bs 8».

@@ -17,18 +17,18 @@ STEPS = [('md_a', '13a. Perfil: la fila'), ('md_b', '13b. Con plan'), ('md_c', '
 
 # Va dentro de paginas.py, donde viven list, note, kv, btn, seg, inp, page y say2
 PAGES = r"""
-    // Sin plan puede deber hasta Bs 10; en pausa cuando ya no alcanza ni la comisión más chica (Bs 0,50)
-    const BsN = (n) => 'Bs ' + (Number.isInteger(n) ? n : n.toFixed(2).replace('.', ',')), LIM = 10, COMMIN = .5, mPausa = !st.mp && st.ms + LIM < COMMIN;
+    // Sin plan puede deber hasta Bs 5; en pausa cuando ya no alcanza ni la comisión más chica (Bs 0,50)
+    const BsN = (n) => 'Bs ' + (Number.isInteger(n) ? n : n.toFixed(2).replace('.', ',')), LIM = 5, COMMIN = .5, mPausa = !st.mp && st.ms + LIM < COMMIN;
     const mTop = () => set({ sh: 'mtop', amt: '20' });
     PG.modos = () => {
       // efectivo: sin plan solo precio fijo, encendido solo; en pausa sale apagado
       const on = { mo: !!st.mp && !!st.mo, mf: st.mp ? !!st.mf : !mPausa }, toPlans = page('sub', { ws: 'nosub' });
-      const flip = (k) => () => { if (!st.mp) return k === 'mo' ? toPlans() : say2('Sin plan recibes solo precio fijo'); const o = k === 'mo' ? 'mf' : 'mo'; if (on[k] && !on[o]) return say2('Elige al menos uno'); set({ [k]: !on[k], toast: null }); };
-      const saldo = { ic: 'account_balance_wallet', t: st.ms < 0 ? 'Debes ' + BsN(-st.ms) : 'Saldo ' + BsN(st.ms), s: st.mp ? '' : 'Puedes deber hasta ' + BsN(LIM), chip: 'Recargar', cs: 'blue', noch: true, go: mTop };
+      const flip = (k) => () => { if (!st.mp) return k === 'mo' ? toPlans() : mPausa ? mTop() : set({ sh: null, toast: ['Sin plan recibes solo precio fijo', '', 'Ver planes', toPlans] }); const o = k === 'mo' ? 'mf' : 'mo'; if (on[k] && !on[o]) return say2('Elige al menos uno'); set({ [k]: !on[k], toast: null }); };
+      const saldo = { ic: mPausa ? 'pause_circle' : 'account_balance_wallet', tone: mPausa ? 'wait' : undefined, t: st.ms < 0 ? 'Debes ' + BsN(-st.ms) : 'Saldo ' + BsN(st.ms), s: st.mp ? '' : mPausa ? 'En pausa hasta que recargues' : 'Puedes deber hasta ' + BsN(LIM), chip: 'Recargar', cs: 'blue', noch: true, go: mTop };
       const ofertado = { rows: list([{ t: 'Ofertado', s: st.mp ? 'Con tu plan. Sin beneficios.' : 'Con un plan recibes también ofertados, sin comisión.', sw: 1, on: on.mo, go: flip('mo') },
         st.mp ? { ic: 'workspace_premium', tone: 'ok', t: 'Plan activo', s: 'Hasta el 28/12', go: page('sub', { ws: null }) } : { ic: 'workspace_premium', tone: 'wait', t: 'Sin plan vigente', chip: 'Ver planes', cs: 'blue', noch: true, go: toPlans }]) };
       const fijo = { rows: list([{ t: 'Precio fijo', s: st.mp ? 'Sin comisión con tu plan. Con cupones y adicionales.' : 'Pagas 10 % por viaje. Con cupones y adicionales.', sw: 1, on: on.mf, go: flip('mf') }, ...(!st.mp || st.ms < 0 ? [saldo] : [])]) };
-      return { t: 'Qué viajes recibo', back: 'prof', b: st.mp ? [ofertado, fijo] : [fijo, ...(mPausa ? [note('wait', 'pause_circle', 'Precio fijo en pausa', 'Llegaste al límite de ' + BsN(LIM) + '. Recarga o compra un plan.', 'Recargar', mTop)] : []), ofertado] };
+      return { t: 'Qué viajes recibo', back: 'prof', b: st.mp ? [ofertado, fijo] : [fijo, ofertado] };
     };
     SH.mtop = () => ['Recargar billetera', [inp('Monto', 'amt', 'numeric', 1), seg([['20', 'Bs 20'], ['50', 'Bs 50'], ['100', 'Bs 100']], String(st.amt), (k) => set({ amt: k })), { text: 'Ingresa el monto que deseas agregar a tu billetera.' }, btn('Continuar al pago', () => set({ sh: 'pay', ws: 'bob' }))]];
     if (st.md) {
@@ -45,12 +45,12 @@ PAGES = r"""
 
 JS = r"""
     // ---- Ofertado y precio fijo ----
-    const M0 = { md: true, on: true }, MJ = { md_a: { pg: 'prof', dw: 'md' }, md_b: { pg: 'modos' }, md_c: { pg: 'modos', mp: false, ms: 0 }, md_d: { mp: false, ms: -8 }, md_e: { mp: false, ms: -10 }, md_e2: { pg: 'modos', mp: false, ms: -10 }, md_f: { job: 'mdfix', mp: false }, md_g: { job: 'mdfixp' }, md_h: { job: 'mdof' }, md_i: { pg: 'det', mp: false }, md_j: { pg: 'wal', mp: false, ms: -8 } };
+    const M0 = { md: true, on: true }, MJ = { md_a: { pg: 'prof', dw: 'md' }, md_b: { pg: 'modos' }, md_c: { pg: 'modos', mp: false, ms: 0 }, md_d: { mp: false, ms: -4 }, md_e: { mp: false, ms: -5 }, md_e2: { pg: 'modos', mp: false, ms: -5 }, md_f: { job: 'mdfix', mp: false }, md_g: { job: 'mdfixp' }, md_h: { job: 'mdof' }, md_i: { pg: 'det', mp: false }, md_j: { pg: 'wal', mp: false, ms: -4 } };
     for (const k of Object.keys(MJ)) jumps[k] = { ...M0, ...MJ[k] };
-    const mStop = !st.mp && st.ms + 10 < .5, mLow = !st.mp && !mStop && st.ms <= -7, mOff = !!st.mp && !!st.mo, mFix = st.mp ? !!st.mf : !mStop;
+    const mStop = !st.mp && st.ms + 5 < .5, mLow = !st.mp && !mStop && st.ms <= -3.5, mOff = !!st.mp && !!st.mo, mFix = st.mp ? !!st.mf : !mStop;
     const mdCur = !st.md ? null : st.job ? ({ mdfix: 'md_f', mdfixp: 'md_g' }[st.job] || 'md_h') : st.pg === 'prof' ? 'md_a' : st.pg === 'modos' ? (mStop ? 'md_e2' : st.mp ? 'md_b' : 'md_c') : st.pg === 'det' ? 'md_i' : st.pg === 'wal' ? 'md_j' : !st.pg && mStop ? 'md_e' : !st.pg && mLow ? 'md_d' : null;
     if (st.md) Object.assign(v, { amount: st.hid ? '••••' : 'Bs 46', mdAviso: (mStop || mLow) && !st.pend && !st.job,
-      mdT: mStop ? 'Precio fijo en pausa' : 'Debes Bs ' + String(-st.ms).replace('.', ',') + ' de comisiones', mdS: mStop ? 'Recarga o compra un plan' : 'Al llegar a Bs 10 se pausa', mdIc: mStop ? 'pause_circle' : 'account_balance_wallet', mdIcC: mStop ? '#92400E' : '#0B57D0',
+      mdT: mStop ? 'Precio fijo en pausa' : 'Debes Bs ' + String(-st.ms).replace('.', ',') + ' de comisiones', mdS: mStop ? 'Recarga o compra un plan' : 'Al llegar a Bs 5 se pausa', mdIc: mStop ? 'pause_circle' : 'account_balance_wallet', mdIcC: mStop ? '#92400E' : '#0B57D0',
       mdMin: st.big ? '230px' : '150px', mdSt: '--f:' + (st.big ? 1.45 : 1) + ';border-radius:24px;padding:8px 8px 8px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;box-shadow:0 3px 12px rgba(17,24,39,.18);background:' + (mStop ? '#FEF3C7' : '#FFFFFF'),
       mdOpen: () => set({ pg: 'modos' }), mdTop: () => set({ sh: 'mtop', amt: '20' }) });
     else v.mdAviso = false;
