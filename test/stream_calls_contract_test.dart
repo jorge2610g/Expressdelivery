@@ -77,7 +77,11 @@ void main() {
       () {
     final push = read('supabase/functions/zego-call/call_push.ts');
     expect(push, contains('streamCallMinBuild = 212'));
-    expect(push, contains(".gte('app_build', streamCallMinBuild)"));
+    expect(
+        push,
+        contains("data.type === 'calls_refresh' ? callsRefreshMinBuild : "
+            'streamCallMinBuild'));
+    expect(push, contains(".gte('app_build',"));
     expect(push, contains(".eq('channel', channel)"));
     expect(push, contains("android: {priority: 'HIGH', ttl: '30s'}"));
     expect(push, contains("Deno.env.get('FIREBASE_SERVICE_ACCOUNT_JSON')"));
@@ -242,5 +246,177 @@ void main() {
     expect(sql, contains("'stream_calls_enabled', p_counterpart_id"));
     expect(sql, contains('n.app_build >= 212'));
     expect(sql, contains("'reason', 'counterpart_away'"));
+  });
+
+  group('ZEGO solo en una emergencia grave', () {
+    final sql = read('supabase/migrations/'
+        '20261231236000_llamadas_respaldo_solo_emergencia.sql');
+    String between(String source, String from, String to) {
+      final start = source.indexOf(from);
+      expect(start, greaterThanOrEqualTo(0), reason: from);
+      final end = source.indexOf(to, start);
+      expect(end, greaterThan(start), reason: to);
+      return source.substring(start, end);
+    }
+
+    test('los umbrales para abrir y cerrar están en el servidor', () {
+      for (final text in [
+        'c_min_fails constant integer := 5;',
+        'c_min_users constant integer := 2;',
+        "c_min_window constant interval := interval '5 minutes';",
+        "c_reset_after constant interval := interval '30 minutes';",
+        "c_min_emergency constant interval := interval '5 minutes';",
+        "c_probe_every constant interval := interval '60 seconds';",
+        'for update;',
+      ]) {
+        expect(sql, contains(text), reason: text);
+      }
+      // Las cuatro condiciones a la vez.
+      final open = between(sql, 'if h.emergency_since is null\n',
+          'insert into public.stream_call_emergencies');
+      expect(open, contains('and h.fail_count >= c_min_fails'));
+      expect(open, contains('and cardinality(h.fail_users) >= c_min_users'));
+      expect(open, contains('and h.first_fail_at <= v_now - c_min_window'));
+      expect(open,
+          contains('(h.last_ok_at is null or h.last_ok_at < h.first_fail_at)'));
+      expect(open, isNot(contains(' or h.fail_count')));
+      expect(sql, contains('h.emergency_since <= v_now - c_min_emergency'));
+      expect(sql, isNot(contains('feature_switch')));
+      expect(sql, isNot(contains('app_settings')));
+      expect(sql, isNot(contains('call_route_for_counterpart')));
+    });
+
+    test('conectarse bien no borra los fallos al crear llamadas', () {
+      expect(sql, contains('if p_ok and not p_call'));
+      expect(sql, contains('h.fail_calls := h.fail_calls or p_call;'));
+      expect(fn, contains('reportStream(admin, true, user.id, false)'));
+      expect(fn, contains('reportStream(admin, true, user.id, true)'));
+      // Para salir de la emergencia se crea una llamada muda de verdad.
+      final probe = between(fn, 'const probe = ', 'const report = await');
+      expect(probe, contains('streamPost(probe, {data: {created_by_id: me}})'));
+      expect(probe, isNot(contains('ring')));
+      // Un error nuestro no decide ZEGO.
+      expect(fn, contains("httpError(503, 'calls_check_unavailable'"));
+    });
+
+    test('tablas y funciones solo para el servidor', () {
+      for (final table in ['stream_call_health', 'stream_call_emergencies']) {
+        expect(sql,
+            contains('alter table public.$table enable row level security;'));
+        expect(
+            sql,
+            contains('revoke all on public.$table '
+                'from public, anon, authenticated;'));
+      }
+      for (final signature in [
+        'stream_call_report_v1(boolean, uuid, text, boolean)',
+        'stream_call_mode_v1()',
+      ]) {
+        expect(
+            sql,
+            contains('revoke all on function public.$signature '
+                'from public, anon, authenticated;'));
+        expect(
+            sql,
+            contains('grant execute on function public.$signature '
+                'to service_role;'));
+      }
+      expect('security definer'.allMatches(sql).length, 2);
+      expect('set search_path = public'.allMatches(sql).length, 2);
+      expect(sql, isNot(contains('to authenticated')));
+      expect(sql, isNot(contains('create policy')));
+    });
+
+    test('un fallo de la petición no es grave; el reintento es uno solo', () {
+      final post = between(
+          fn, 'async function streamPost(', 'async function upsertStreamUsers(');
+      expect(
+          post,
+          contains('response.status >= 500 || '
+              '[401, 402, 403, 429].includes(response.status)'));
+      expect(post, isNot(matches(RegExp(r'\[[^\]]*\b(400|404|409)\b'))));
+      expect(post, contains('if (response.status >= 500 && attempt === 1)'));
+      expect(post, contains('if (attempt > 1) throw'));
+      expect(fn, contains('const streamTimeoutMs = 4000;'));
+      expect(fn, contains('const streamRetryDelayMs = 500;'));
+      // Solo los graves llegan al contador.
+      final reports = RegExp(r'reportStream\(admin, false').allMatches(fn);
+      expect(reports.length, 3);
+      expect(
+          RegExp(r'\?\.outage\) await reportStream\(admin, false')
+              .allMatches(fn)
+              .length,
+          3);
+    });
+
+    test('sin emergencia o con error propio siempre Stream', () {
+      final mode = between(fn, 'async function emergencyAllowsStream(',
+          'async function resolveUseStream(');
+      expect(mode, contains('if (!configured()) return true;'));
+      expect(mode,
+          contains('if (error || data?.emergency !== true) return true;'));
+      expect(mode, contains('if (data.probe !== true) return false;'));
+      expect(mode, contains('return report?.emergency === false;'));
+      expect(mode, contains('} catch (_) {\n    return true;'));
+    });
+
+    test('sesión cerrada responde 401 y Auth caído 503', () {
+      final auth = between(
+          fn, 'async function requireUser(', 'function normalizeChannel(');
+      expect(auth,
+          contains("httpError(401, 'session_closed', 'session_closed')"));
+      expect(auth, contains("code === 'session_not_found'"));
+      expect(auth, contains("error?.name === 'AuthSessionMissingError'"));
+      expect(auth, contains("httpError(503, 'auth_unavailable'"));
+      expect(auth, contains("httpError(401, 'unauthorized'"));
+      expect(fn, contains("httpError(401, 'unauthorized', 'Sesión requerida')"));
+    });
+
+    test('desajuste en los dos sentidos: aviso y 409 antes de crear', () {
+      final prepare = fn.substring(fn.indexOf("if (action === 'prepare')"));
+      expect(prepare, contains("!peerFresh || session?.provider !== 'stream'"));
+      expect(prepare, contains("peerFresh && session?.provider === 'stream'"));
+      final refresh = prepare
+          .indexOf("pushCall(admin, peerId, channel, {type: 'calls_refresh'})");
+      expect(refresh, greaterThan(0));
+      expect(refresh, lessThan(prepare.indexOf('.insert({')));
+    });
+
+    test('calls_refresh no genera notificación y respeta la llamada', () {
+      final push = read('supabase/functions/zego-call/call_push.ts');
+      expect(push, contains('callsRefreshMinBuild = 215'));
+      expect(push, isNot(contains('notification:')));
+      expect(fn, contains("sendCallPush(admin, userIds, null, "));
+      expect(fn, contains('const callsRefreshMaxUsers = 300;'));
+      final native = read('lib/push_notifications_native.dart');
+      final foreground = between(native,
+          'Future<void> _handleForegroundMessage', '_claimPushMessage');
+      expect(foreground, contains("callType == 'calls_refresh'"));
+      expect(
+          native,
+          contains("if (message.data['type'] == 'calls_refresh') return;"));
+      final service = read('android_overlay/kotlin/com/express/usuario1/'
+          'ExpressMessagingService.kt');
+      expect(service,
+          contains('if (eventType == "calls_refresh") return\n'));
+      final onPush = between(
+          dart, 'void _onCallPush', 'Future<void> consumeCallAction');
+      expect(onPush, contains('unawaited(_refreshProvider());'));
+      final refresh = between(dart, 'Future<void> _refreshProvider()',
+          'Future<void> ensureConnectedForService');
+      expect(refresh, contains('_memory.refreshed();'));
+      expect(refresh, contains('await ensureConnectedForService();'));
+      expect(refresh, isNot(contains('force')));
+      expect(dart,
+          contains('if (kIsWeb && browser_voice.expressBrowserCallActive())'));
+      expect(read('web/express_voice_call.js'),
+          contains('window.expressWebCallActive ='));
+    });
+
+    test('la causa real queda en el registro, sin claves', () {
+      final native = read('lib/stream_native_call.dart');
+      expect('throw _unavailable(result);'.allMatches(native).length, 2);
+      expect(native, contains('streamFailureText(cause)'));
+    });
   });
 }

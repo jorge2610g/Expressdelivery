@@ -32,6 +32,8 @@ Future<bool> startExpressStreamVoice({
 
 void releaseExpressStreamVoice() {}
 
+bool expressBrowserCallActive() => false;
+
 void setExpressBrowserVoiceEventHandler(
     void Function(String event, String detail, String callID)? handler) {}
 

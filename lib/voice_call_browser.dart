@@ -85,6 +85,13 @@ void releaseExpressStreamVoice() {
   if (globalContext.has('expressStreamVoiceRelease')) _releaseStream();
 }
 
+@JS('expressWebCallActive')
+external JSBoolean _callActive();
+
+/// Hay una llamada en pantalla (timbrando o hablando), con cualquier proveedor.
+bool expressBrowserCallActive() =>
+    globalContext.has('expressWebCallActive') && _callActive().toDart;
+
 /// Receives call events (accepted, declined, missed, cancelled, ended,
 /// network) from the browser call script.
 void setExpressBrowserVoiceEventHandler(

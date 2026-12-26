@@ -39,6 +39,44 @@ void main() {
     expect(memory.automaticRetryBlocked, isFalse);
   });
 
+  test('cambio de proveedor: se limpia la espera y el cupo de ZEGO', () {
+    final memory = VoiceConnectionMemory(now: () => DateTime(2026, 12, 24, 8));
+    memory.noteMonthlyLimit();
+    memory.noteConnectionFailure();
+    memory.refreshed();
+    expect(memory.monthlyLimitActive, isFalse);
+    expect(memory.automaticRetryBlocked, isFalse);
+    // El cupo ya se registró en este arranque: no se repite.
+    expect(memory.noteMonthlyLimit(), isFalse);
+  });
+
+  test('la causa de Stream se guarda corta y sin claves ni tokens', () {
+    final text = streamFailureText(
+        'fallo wss://video.example/connect?api_key=CLAVE123 '
+        'api_key=CLAVE456 token: SECRETO1 Authorization: Bearer SECRETO2 '
+        '{"token":"SECRETO3"} eyJhbGciOi.eyJ1c2Vy.firma ${'x' * 300}');
+    expect(text, startsWith('stream_unavailable: fallo [url]'));
+    for (final secret in [
+      'CLAVE123', 'CLAVE456', 'SECRETO1', 'SECRETO2', 'SECRETO3', 'eyJ'
+    ]) {
+      expect(text, isNot(contains(secret)), reason: secret);
+    }
+    expect(text.length, 'stream_unavailable: '.length + 200);
+    expect(streamFailureText(null), 'stream_unavailable');
+  });
+
+  test('cualquier proveedor se vuelve a preguntar tras 1 hora', () {
+    final call = File('lib/private_voice_call.dart').readAsStringSync();
+    expect(call, isNot(contains('_streamSeenAt')));
+    expect(call, contains('_providerRefresh = Duration(hours: 1)'));
+    expect(call, contains('final stale = _callSupport.isNotEmpty &&'));
+    // Stream, ZEGO web, renovación, ZEGO nativo y las tres vías al llamar.
+    expect('_providerSeenAt = DateTime.now();'.allMatches(call).length, 7);
+    final service = call.substring(call.indexOf('void noteActiveService'),
+        call.indexOf('Future<void> _refreshProvider'));
+    expect(service, contains('_providerSeenAt = null;'));
+  });
+
   test('solo un servicio con las dos partes admite conexión', () {
     expect(voiceServiceKey(null, null), isNull);
     expect(voiceServiceKey({'id': 't', 'status': 'completed'}, null), isNull);

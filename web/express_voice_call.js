@@ -1109,6 +1109,8 @@
 
   window.expressWebVoiceInit = initialize;
   window.expressWebVoiceSend = send;
+  // La app no cambia de proveedor mientras hay una llamada en pantalla.
+  window.expressWebCallActive = () => !!(callScreen || phoneView || ringBanner);
   window.expressWebVoiceRelease = () => {
     forgetKit();
     return true;

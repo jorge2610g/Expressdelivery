@@ -37,6 +37,24 @@ String voiceFailureCode(Object? error) {
   return RegExp(r'\b(\d{6,7})\b').firstMatch(text)?.group(1) ?? '';
 }
 
+/// Causa de un fallo de Stream para el registro: corta, sin URL, claves ni
+/// tokens. No es para mostrar a las personas.
+String streamFailureText(String? cause) {
+  final detail = (cause ?? '')
+      .replaceAll(RegExp(r'(https?|wss?)://[^\s,}]+', caseSensitive: false), '[url]')
+      .replaceAll(RegExp(r'bearer\s+[^\s,}]+', caseSensitive: false), '[oculto]')
+      .replaceAll(
+          RegExp(r'''(api_?key|token|authorization)["']?\s*[=:]\s*["']?[^\s&,}"']+''',
+              caseSensitive: false),
+          '[oculto]')
+      .replaceAll(RegExp(r'eyJ[\w-]+(\.[\w-]+)*'), '[oculto]')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  if (detail.isEmpty) return 'stream_unavailable';
+  return 'stream_unavailable: '
+      '${detail.length > 200 ? detail.substring(0, 200) : detail}';
+}
+
 /// Memoria de la ejecución actual: límite mensual, registros ya enviados y
 /// espera entre reintentos automáticos.
 class VoiceConnectionMemory {
@@ -77,6 +95,13 @@ class VoiceConnectionMemory {
 
   /// Un servicio nuevo merece un intento sin esperar.
   void newService() => _retryAfter = null;
+
+  /// El servidor pide volver a preguntar el proveedor: sin esperas. El cupo
+  /// agotado es de ZEGO y no debe impedir conectar con Stream.
+  void refreshed() {
+    _limitUntil = null;
+    _retryAfter = null;
+  }
 
   void connected() {
     _limitUntil = null;

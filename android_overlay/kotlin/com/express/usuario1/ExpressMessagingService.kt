@@ -50,6 +50,8 @@ class ExpressMessagingService : FirebaseMessagingService() {
          */
         fun handleOffer(context: Context, data: Map<String, String>) {
             val eventType = data["type"]
+            // Cambio de proveedor de llamadas: lo atiende la app abierta; sin aviso.
+            if (eventType == "calls_refresh") return
             // Llamada entrante de Stream (y su retiro).
             if (eventType == "incoming_call" || eventType == "call_ended") {
                 CallNotifier.handle(context, data)

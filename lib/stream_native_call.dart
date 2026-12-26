@@ -9,6 +9,16 @@ import 'package:stream_video/stream_video.dart';
 import 'stream_call_android.dart';
 import 'stream_call_screen.dart';
 import 'stream_call_session.dart';
+import 'voice_call_policy.dart' show streamFailureText;
+
+/// `stream_unavailable` con la causa real detrás, para el registro.
+StateError _unavailable(Result<Object?> result) {
+  final error = result.getErrorOrNull();
+  final cause = error is VideoErrorWithCause
+      ? '${error.message} ${error.cause}'
+      : error?.message;
+  return StateError(streamFailureText(cause));
+}
 
 /// En reposo, audio en modo normal: conectar no corta la música.
 const _idleAudioPolicy = AudioConfigurationPolicy.viewer();
@@ -88,7 +98,7 @@ class ExpressStreamNativeCall {
     );
     if (result.isFailure) {
       await _disconnect();
-      throw StateError('stream_unavailable');
+      throw _unavailable(result);
     }
     _incoming ??= client.state.incomingCall.listen((call) {
       if (call != null) _ring(call);
@@ -312,7 +322,7 @@ class _StreamEngine implements StreamCallEngine {
   }
 
   void _check(Result<Object?> result) {
-    if (result.isFailure) throw StateError('stream_unavailable');
+    if (result.isFailure) throw _unavailable(result);
   }
 
   @override

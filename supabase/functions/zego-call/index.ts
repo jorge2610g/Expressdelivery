@@ -27,7 +27,11 @@ const maxCallSeconds = 5 * 60;
 
 // Stream (getstream.io Video): web y Android, solo con el interruptor stream_calls_enabled.
 const streamApiBase = 'https://video.stream-io-api.com/api/v2';
-const streamTimeoutMs = 8000;
+// Tiempo máximo por intento y espera antes del único reintento.
+const streamTimeoutMs = 4000;
+const streamRetryDelayMs = 500;
+// Máximo de personas avisadas cuando cambia el proveedor de llamadas.
+const callsRefreshMaxUsers = 300;
 // Quien recibe debe haberse conectado a Stream hace poco para que le suene.
 const streamPeerFreshMs = 6 * 60 * 60 * 1000;
 
@@ -48,9 +52,18 @@ function serviceKey() {
   return parsed.default;
 }
 
+function httpError(status: number, code: string, message: string) {
+  const e = new Error(message);
+  (e as any).status = status;
+  (e as any).code = code;
+  return e;
+}
+
 function userClient(req: Request) {
   const authorization = req.headers.get('authorization') ?? '';
-  if (!authorization.startsWith('Bearer ')) throw new Error('Sesión requerida');
+  if (!authorization.startsWith('Bearer ')) {
+    throw httpError(401, 'unauthorized', 'Sesión requerida');
+  }
   return createClient(
     Deno.env.get('SUPABASE_URL')!,
     Deno.env.get('SUPABASE_ANON_KEY')!,
@@ -74,8 +87,23 @@ async function requireUser(req: Request) {
   const authorization = req.headers.get('authorization') ?? '';
   const token = authorization.replace(/^Bearer\s+/i, '');
   const {data, error} = await client.auth.getUser(token);
-  if (error || !data.user) throw new Error('Sesión inválida');
-  return data.user;
+  if (!error && data.user) return data.user;
+  // Sesión cerrada desde el servidor: la librería de Auth entrega
+  // `session_not_found` como AuthSessionMissingError. La app sale sola con esto.
+  const code = String((error as any)?.code ?? '');
+  const message = String(error?.message ?? '');
+  if (token && (code === 'session_not_found' ||
+    error?.name === 'AuthSessionMissingError' ||
+    message.includes('session_not_found') ||
+    message.includes('Session from session_id claim in JWT does not exist'))) {
+    throw httpError(401, 'session_closed', 'session_closed');
+  }
+  // Auth sin red o caído: no es culpa de la sesión.
+  const status = Number((error as any)?.status ?? -1);
+  if (status >= 500 || status === 0 || error?.name === 'AuthRetryableFetchError') {
+    throw httpError(503, 'auth_unavailable', 'auth_unavailable');
+  }
+  throw httpError(401, 'unauthorized', 'Sesión inválida');
 }
 
 function normalizeChannel(value: unknown) {
@@ -224,35 +252,62 @@ async function streamUserToken(userId: string) {
   });
 }
 
+// `outage` marca los fallos graves del proveedor (sin red, 5xx, cuenta o cupo);
+// un 400, 404 o 409 es de esa petición y no cuenta para la emergencia.
+function streamError(message: string, outage: boolean) {
+  const e = httpError(502, 'stream_unavailable', message);
+  (e as any).outage = outage;
+  return e;
+}
+
+// Un solo reintento, solo sin respuesta o con 5xx. Repetir es seguro: POST
+// /video/call/default/{id} es get-or-create con el mismo id y el alta de
+// usuarios y mark_ended tampoco duplican nada.
 async function streamPost(path: string, body: unknown) {
   const serverToken = await streamJwt({
     server: true,
     iat: Math.floor(Date.now() / 1000) - 60,
   });
-  const response = await fetch(
-    `${streamApiBase}${path}?api_key=${encodeURIComponent(streamApiKey())}`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: serverToken,
-        'stream-auth-type': 'jwt',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(streamTimeoutMs),
-    },
-  );
-  if (response.ok) {
-    await response.body?.cancel();
-  } else {
+  for (let attempt = 1; ; attempt++) {
+    let response: Response;
+    try {
+      response = await fetch(
+        `${streamApiBase}${path}?api_key=${encodeURIComponent(streamApiKey())}`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: serverToken,
+            'stream-auth-type': 'jwt',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(streamTimeoutMs),
+        },
+      );
+    } catch (_) {
+      // Sin red o sin respuesta a tiempo. El error original no se registra:
+      // lleva la URL con la clave.
+      console.warn('stream', path.split('/')[1], 'sin respuesta');
+      if (attempt > 1) throw streamError('Stream sin respuesta', true);
+      await new Promise((resolve) => setTimeout(resolve, streamRetryDelayMs));
+      continue;
+    }
+    if (response.ok) {
+      await response.body?.cancel();
+      return;
+    }
     // Solo código y motivo en el registro; nunca la URL, que lleva la clave.
     const detail = await response.json().catch(() => ({}));
     console.warn('stream', path.split('/')[1], response.status, detail?.code,
       String(detail?.message ?? '').slice(0, 300));
-    const e = new Error(`Stream respondió ${response.status}`);
-    (e as any).status = 502;
-    (e as any).code = 'stream_unavailable';
-    throw e;
+    if (response.status >= 500 && attempt === 1) {
+      await new Promise((resolve) => setTimeout(resolve, streamRetryDelayMs));
+      continue;
+    }
+    throw streamError(
+      `Stream respondió ${response.status}`,
+      response.status >= 500 || [401, 402, 403, 429].includes(response.status),
+    );
   }
 }
 
@@ -263,22 +318,97 @@ async function upsertStreamUsers(users: Array<{id: string; name: string}>) {
   });
 }
 
+// Al abrir o cerrar una emergencia, quienes usaron llamadas hace poco vuelven a
+// preguntar qué proveedor toca. En segundo plano: nunca retrasa la respuesta.
+function broadcastCallsRefresh(admin: ReturnType<typeof adminClient>) {
+  const task = (async () => {
+    const {data, error} = await admin
+      .from('voice_call_sessions')
+      .select('user_id')
+      .gte('last_seen_at', new Date(Date.now() - streamPeerFreshMs).toISOString())
+      .order('last_seen_at', {ascending: false})
+      .limit(callsRefreshMaxUsers);
+    if (error) throw error;
+    const userIds = (data ?? []).map((row: any) => String(row.user_id));
+    await sendCallPush(admin, userIds, null, {type: 'calls_refresh'});
+  })().catch(() => console.warn('calls_refresh no disponible'));
+  (globalThis as any).EdgeRuntime?.waitUntil(task);
+}
+
+// Anota cómo respondió Stream. Nunca rompe la llamada.
+async function reportStream(
+  admin: ReturnType<typeof adminClient>,
+  ok: boolean,
+  userId: string,
+  call: boolean,
+  failure?: unknown,
+) {
+  try {
+    const {data, error} = await admin.rpc('stream_call_report_v1', {
+      p_ok: ok,
+      p_user: userId,
+      p_error: failure instanceof Error ? failure.message : null,
+      p_call: call,
+    });
+    if (error) {
+      console.warn('stream_call_report_v1', error.code);
+      return null;
+    }
+    if (data?.changed === true) broadcastCallsRefresh(admin);
+    return data;
+  } catch (_) {
+    console.warn('stream_call_report_v1 no disponible');
+    return null;
+  }
+}
+
+// Stream es siempre el principal. Solo con una emergencia grave declarada (y
+// ZEGO configurado) se usa el respaldo; si falla nuestra consulta, Stream.
+async function emergencyAllowsStream(
+  admin: ReturnType<typeof adminClient>,
+  userId: string,
+  fullName: unknown,
+) {
+  try {
+    if (!configured()) return true;
+    const {data, error} = await admin.rpc('stream_call_mode_v1');
+    if (error || data?.emergency !== true) return true;
+    if (data.probe !== true) return false;
+    // Esta petición prueba si Stream ya volvió: crea una llamada muda, sin
+    // timbre ni otras personas, y la cierra.
+    try {
+      const me = zegoUserId(userId);
+      const probe = `/video/call/default/${callId()}`;
+      await upsertStreamUsers([{id: me, name: safeDisplayName(fullName)}]);
+      await streamPost(probe, {data: {created_by_id: me}});
+      await streamPost(`${probe}/mark_ended`, {}).catch(() => {});
+    } catch (failure) {
+      if ((failure as any)?.outage) await reportStream(admin, false, userId, true, failure);
+      return false;
+    }
+    const report = await reportStream(admin, true, userId, true);
+    return report?.emergency === false;
+  } catch (_) {
+    return true;
+  }
+}
+
 async function resolveUseStream(
   admin: ReturnType<typeof adminClient>,
   body: any,
   userId: string,
+  fullName: unknown,
 ) {
-  try {
-    if (!Array.isArray(body?.supports) || !body.supports.includes('stream')) return false;
-    if (!['web', 'android'].includes(body?.platform) || !streamConfigured()) return false;
-    const {data, error} = await admin.rpc('feature_switch_enabled_v1', {
-      p_key: 'stream_calls_enabled',
-      p_user: userId,
-    });
-    return !error && data === true;
-  } catch (_) {
-    return false;
-  }
+  if (!Array.isArray(body?.supports) || !body.supports.includes('stream')) return false;
+  if (!['web', 'android'].includes(body?.platform) || !streamConfigured()) return false;
+  const {data, error} = await admin.rpc('feature_switch_enabled_v1', {
+    p_key: 'stream_calls_enabled',
+    p_user: userId,
+  });
+  // Un error nuestro no manda a nadie al respaldo: se reintenta después.
+  if (error) throw httpError(503, 'calls_check_unavailable', 'No se pudo comprobar el servicio');
+  if (data !== true) return false;
+  return await emergencyAllowsStream(admin, userId, fullName);
 }
 
 // Anotar la sesión nunca rompe la llamada. Para ZEGO solo se actualiza la fila
@@ -513,12 +643,18 @@ Deno.serve(async (req: Request) => {
     const me = await userSummary(admin, user.id);
 
     const useStream = (action === 'bootstrap' || action === 'prepare') &&
-      await resolveUseStream(admin, body, user.id);
+      await resolveUseStream(admin, body, user.id, me.full_name);
 
     if (action === 'bootstrap') {
       if (useStream) {
         const userName = safeDisplayName(me.full_name);
-        await upsertStreamUsers([{id: zegoUserId(user.id), name: userName}]);
+        try {
+          await upsertStreamUsers([{id: zegoUserId(user.id), name: userName}]);
+        } catch (failure) {
+          if ((failure as any)?.outage) await reportStream(admin, false, user.id, false, failure);
+          throw failure;
+        }
+        await reportStream(admin, true, user.id, false);
         const token = await streamUserToken(user.id);
         await noteVoiceSession(admin, user.id, 'stream', body?.platform);
         return json({
@@ -649,22 +785,26 @@ Deno.serve(async (req: Request) => {
         userSummary(admin, user.id),
       ]);
 
-      if (useStream) {
-        // Si la otra persona no está conectada por Stream no le sonaría: no se crea nada.
-        const {data: session, error: sessionError} = await admin
-          .from('voice_call_sessions')
-          .select('provider,last_seen_at')
-          .eq('user_id', peerId)
-          .maybeSingle();
-        if (sessionError) throw sessionError;
-        if (session?.provider !== 'stream' ||
-          Date.now() - Date.parse(session.last_seen_at) > streamPeerFreshMs) {
-          return json({
-            ok: false,
-            code: 'peer_calls_unavailable',
-            message: 'La otra persona no puede recibir la llamada por internet ahora.',
-          }, 409);
-        }
+      // Si la otra persona está en el otro proveedor no le sonaría: no se crea
+      // nada y se le pide que vuelva a conectar.
+      const {data: session, error: sessionError} = await admin
+        .from('voice_call_sessions')
+        .select('provider,last_seen_at')
+        .eq('user_id', peerId)
+        .maybeSingle();
+      if (sessionError && useStream) throw sessionError;
+      const peerFresh = !!session &&
+        Date.now() - Date.parse(session.last_seen_at) <= streamPeerFreshMs;
+      const peerMismatch = useStream
+        ? !peerFresh || session?.provider !== 'stream'
+        : peerFresh && session?.provider === 'stream';
+      if (peerMismatch) {
+        pushCall(admin, peerId, channel, {type: 'calls_refresh'});
+        return json({
+          ok: false,
+          code: 'peer_calls_unavailable',
+          message: 'La otra persona no puede recibir la llamada por internet ahora.',
+        }, 409);
       }
       const callerLabel = String(freshMe.full_name ?? '').trim()
         ? safeDisplayName(freshMe.full_name)
@@ -745,16 +885,16 @@ Deno.serve(async (req: Request) => {
               },
             },
           });
-        } catch (_) {
+        } catch (failure) {
           const failedAt = new Date().toISOString();
           await admin.from('private_voice_calls')
             .update({status: 'failed', ended_at: failedAt, updated_at: failedAt})
             .eq('id', callRow.id);
-          const e = new Error('Stream no disponible');
-          (e as any).status = 502;
-          (e as any).code = 'stream_unavailable';
-          throw e;
+          // En esta llamada no se cambia a ZEGO: solo se anota si es grave.
+          if ((failure as any)?.outage) await reportStream(admin, false, user.id, true, failure);
+          throw httpError(502, 'stream_unavailable', 'Stream no disponible');
         }
+        await reportStream(admin, true, user.id, true);
         // Con la app en segundo plano o cerrada, el timbre lo pone este aviso.
         pushCall(admin, peerId, channel, {
           type: 'incoming_call',
