@@ -192,7 +192,8 @@ En la app (PR #1225 y #1226, `lib/driver_work_modes.dart`): encendido en Prueba 
 - **Ofertado:** paga su plan, como hoy. Sin cupones, adicionales ni otro beneficio.
 - **Precio fijo:** sin plan. Recarga saldo antes y de ahí sale el 10 % del valor completo del viaje al terminar; nunca queda debiendo. Tiene cupones y adicionales por barrio.
 - Con los dos: plan para los ofertados y comisión solo en los fijos. Sin plan siguen los fijos si hay saldo; sin saldo siguen los ofertados si hay plan.
-- Mínimo Bs 5: por debajo, precio fijo queda «En pausa» (el interruptor sigue encendido) y vuelve solo al recargar. Aviso de saldo bajo con menos de Bs 10. No se corta un viaje en curso.
+- Mínimo Bs 5: por debajo, precio fijo queda «En pausa» (el interruptor sale apagado) y vuelve solo al recargar.
+- **Sin pagar no se enciende (2026-12-26):** sin plan, «Ofertado» sale apagado y tocarlo abre los planes; sin saldo, «Precio fijo» sale apagado y tocarlo pide la recarga. Al pagar se enciende solo. Donde el plan no es obligatorio, «Ofertado» no lo pide. Aviso de saldo bajo con menos de Bs 10. No se corta un viaje en curso.
 - Envíos y pedidos de restaurante: sin comisión, como hoy.
 - El cupón es parte del precio (no se llama «adicional»); el adicional por barrio va en su propia línea. Ejemplo: viaje Bs 7 · el pasajero paga Bs 5 · Express pone Bs 2 · Adicional Centro + Bs 1 · Comisión − Bs 0,70 · te queda Bs 7,30.
 
@@ -200,7 +201,7 @@ En la app (PR #1225 y #1226, `lib/driver_work_modes.dart`): encendido en Prueba 
 
 **La app se diferencia en:** los decimales van con punto (Bs 0.70), como en toda la app; la billetera (13j) conserva sus totales y su fila del plan; la tarjeta flotante de Android muestra cupón, adicional y comisión como líneas de texto; «Viaje terminado» (13i) sale después de calificar y solo si hubo comisión.
 
-**En el Inicio (2026-12-26):** debajo de «Modo Express / Plus», una etiqueta blanca con lo que recibe («Ofertado», «Precio fijo» u «Ofertado y precio fijo»). Se ve en línea y fuera de línea, no durante un servicio, y abre 13b. Se ve en 13d y 13e.
+**En el Inicio (2026-12-26):** debajo de «Modo Express / Plus», una etiqueta blanca con lo que recibe («Ofertado», «Precio fijo» u «Ofertado y precio fijo»; sin plan ni saldo, «Elige qué viajes recibir»). Se ve en línea y fuera de línea, no durante un servicio, y abre 13b. Se ve en 13d y 13e.
 
 **Recarga en Prueba:** el saldo entra al momento, simulado y sin cobro («Recarga simulada en Prueba; no hubo cobro real.»).
 

@@ -90,12 +90,19 @@ class DriverWorkModes {
   /// Retos y adicionales solo valen en precio fijo.
   bool get showsBenefits => !enabled || fixed;
 
-  /// «Ofertado», «Precio fijo» u «Ofertado y precio fijo».
-  String get label => offered && fixed
+  /// Lo elegido y pagado: sin plan o sin saldo el interruptor sale apagado
+  /// (propietario, 2026-12-26). La elección se conserva y vuelve al pagar.
+  bool get offeredOn => offered && (!planRequired || planOk);
+  bool get fixedOn => fixed && !paused;
+
+  /// «Ofertado», «Precio fijo» u «Ofertado y precio fijo», según lo que recibe.
+  String get label => offeredOn && fixedOn
       ? 'Ofertado y precio fijo'
-      : fixed
+      : fixedOn
       ? 'Precio fijo'
-      : 'Ofertado';
+      : offeredOn
+      ? 'Ofertado'
+      : 'Elige qué viajes recibir';
 }
 
 /// «10» o «7,5».
@@ -651,7 +658,12 @@ class _ModeHeader extends StatelessWidget {
 /// Perfil › Dinero › «Qué viajes recibo» (13b, 13e y 13f).
 class DriverWorkModesPage extends StatefulWidget {
   final ExpressService service;
-  const DriverWorkModesPage({super.key, required this.service});
+  final WidgetBuilder? plansPage;
+  const DriverWorkModesPage({
+    super.key,
+    required this.service,
+    this.plansPage,
+  });
 
   @override
   State<DriverWorkModesPage> createState() => _DriverWorkModesPageState();
@@ -689,26 +701,58 @@ class _DriverWorkModesPageState extends State<DriverWorkModesPage>
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Future<void> _set(bool offered, bool fixed) async {
+  Future<void> _toggleOffered() async {
     if (_saving) return;
-    if (!offered && !fixed) {
-      _say('Elige al menos uno');
+    final data = _modes.data;
+    if (data.offeredOn) {
+      if (!data.fixedOn) {
+        _say('Elige al menos uno');
+        return;
+      }
+      await _save(false, true);
       return;
     }
+    // Se guarda la elección: en cuanto tenga plan sale encendido.
+    if (!data.offered && !await _save(true, data.fixed)) return;
+    if (data.planRequired && !data.planOk && mounted) await _plans();
+  }
+
+  Future<void> _toggleFixed() async {
+    if (_saving) return;
     final data = _modes.data;
+    if (data.fixedOn) {
+      if (!data.offeredOn) {
+        _say('Elige al menos uno');
+        return;
+      }
+      await _save(true, false);
+      return;
+    }
+    if (data.balance >= data.minBalance) {
+      await _save(data.offered, true);
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final amount = await showDriverStartRecharge(context, data);
+      if (amount == null || !mounted) return;
+      await _recharge(amount: amount, start: !data.fixed);
+    } catch (e) {
+      if (mounted) _say(friendlyActionError('No se pudo guardar', e));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<bool> _save(bool offered, bool fixed) async {
     setState(() => _saving = true);
     try {
       await setDriverFixedPending(widget.service, false);
-      if (fixed && !data.fixed && data.balance < data.minBalance) {
-        if (!mounted) return;
-        final amount = await showDriverStartRecharge(context, data);
-        if (amount == null || !mounted) return;
-        await _recharge(amount: amount, start: true);
-        return;
-      }
       await _modes.save(offered, fixed);
+      return true;
     } catch (e) {
       if (mounted) _say(friendlyActionError('No se pudo guardar', e));
+      return false;
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -732,7 +776,9 @@ class _DriverWorkModesPageState extends State<DriverWorkModesPage>
   Future<void> _plans() async {
     await Navigator.push<void>(
       context,
-      MaterialPageRoute(builder: (_) => const DriverSubscriptionPage()),
+      MaterialPageRoute(
+        builder: widget.plansPage ?? (_) => const DriverSubscriptionPage(),
+      ),
     );
     if (mounted) await _modes.refresh();
   }
@@ -777,8 +823,8 @@ class _DriverWorkModesPageState extends State<DriverWorkModesPage>
             key: const ValueKey('work-mode-offered'),
             title: 'Ofertado',
             text: 'Pagas tu plan. Sin beneficios.',
-            value: data.offered,
-            onTap: _saving ? null : () => _set(!data.offered, data.fixed),
+            value: data.offeredOn,
+            onTap: _saving ? null : () => unawaited(_toggleOffered()),
           ),
           // Sin plan obligatorio en la ciudad, no se pide.
           if (active || data.planRequired)
@@ -810,8 +856,8 @@ class _DriverWorkModesPageState extends State<DriverWorkModesPage>
             text:
                 'Pagas ${driverPercent(data.percent)} % por viaje, de tu '
                 'saldo. Con cupones y adicionales.',
-            value: data.fixed,
-            onTap: _saving ? null : () => _set(data.offered, !data.fixed),
+            value: data.fixedOn,
+            onTap: _saving ? null : () => unawaited(_toggleFixed()),
           ),
           DriverRow(
             key: const ValueKey('work-mode-balance'),

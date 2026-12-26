@@ -365,6 +365,69 @@ void main() {
     expect(find.text('Ver planes'), findsOneWidget);
   });
 
+  bool isOn(WidgetTester tester, String mode) => tester
+      .widget<Switch>(
+        find.descendant(
+          of: find.byKey(ValueKey('work-mode-$mode')),
+          matching: find.byType(Switch),
+        ),
+      )
+      .value;
+
+  testWidgets('sin plan ni saldo los interruptores salen apagados', (
+    tester,
+  ) async {
+    final service = FakeModes()
+      ..balance = 0
+      ..planOk = false;
+    await show(tester, DriverWorkModesPage(service: service));
+    expect(isOn(tester, 'offered'), isFalse);
+    expect(isOn(tester, 'fixed'), isFalse);
+    expect(
+      DriverWorkModes.parse(await service.myDriverWorkModes()).label,
+      'Elige qué viajes recibir',
+    );
+    // Precio fijo pide la recarga; al entrar el saldo se enciende.
+    await tester.tap(find.byKey(const ValueKey('work-mode-fixed')));
+    await tester.pumpAndSettle();
+    expect(find.text('Recarga para empezar'), findsOneWidget);
+    await tester.tap(find.text('Recargar').last);
+    await tester.pumpAndSettle();
+    expect(isOn(tester, 'fixed'), isTrue);
+    expect(isOn(tester, 'offered'), isFalse);
+    // Es lo único que recibe: no se puede apagar.
+    await tester.tap(find.byKey(const ValueKey('work-mode-fixed')));
+    await tester.pumpAndSettle();
+    expect(find.text('Elige al menos uno'), findsOneWidget);
+    expect(service.saves, 0);
+  });
+
+  testWidgets('sin plan, Ofertado lleva a los planes y no se enciende', (
+    tester,
+  ) async {
+    final service = FakeModes()
+      ..offered = false
+      ..planOk = false;
+    await show(
+      tester,
+      DriverWorkModesPage(
+        service: service,
+        plansPage: (_) => const Text('Los planes'),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('work-mode-offered')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Los planes'), findsOneWidget);
+    expect(service.offered, isTrue);
+    // Con el plan pagado ya sale encendido.
+    service.planOk = true;
+    tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(isOn(tester, 'offered'), isTrue);
+  });
+
   testWidgets('sin plan obligatorio no se pide plan', (tester) async {
     final service = FakeModes()
       ..planRequired = false
