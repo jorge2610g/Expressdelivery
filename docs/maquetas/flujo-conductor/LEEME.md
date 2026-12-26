@@ -182,6 +182,24 @@ Los montos cuadran entre pantallas: hoy $ 18.400 en Inicio, Historial y Ganancia
 - **En la maqueta** el fondo son capturas de Mapbox GL v3.9.4 (streets-v12, y dark-v11 con `paintDark` de `web/index.html`) a tres acercamientos, en `generador/barrios/base/` con la caja que cubre cada una; llevan el logo y «© Mapbox © OpenStreetMap». Están los 11 barrios de Iquique en pesos: se acerca y se aleja (pellizco, rueda, «+» y «−»), se arrastra y se toca un barrio. El botón «Claro / Oscuro» (solo de la maqueta; en la app manda el tema) cambia el mapa y toda la pantalla, y abre en claro. «▶ Ver cómo funciona» es una explicación solo de la maqueta (muestra pasajeros y conductores de ejemplo); **la app no lo tiene**, ni los botones «+» y «−». Los pasos de solicitud, viaje, cobro y billetera (12g a 12k) siguen dibujados en bolivianos. Capturas `12*.png` (claro) y `12*-oscuro.png`.
 - **En la app:** se refresca cada 45 segundos con el mapa a la vista y al volver a la app. Falta probarlo en teléfono.
 
+## Pantalla 13: ofertado y precio fijo (PROPUESTA, 2026-12-26; sin aprobar)
+
+Solo maqueta: no hay nada de esto en la app ni en la base de datos. Grupo «13. Ofertado y precio fijo (propuesta)».
+
+**Reglas del propietario:**
+
+- El conductor elige con dos interruptores qué viajes recibe: Ofertado, Precio fijo o los dos; al menos uno («Elige al menos uno»). Nadie está obligado al precio fijo.
+- **Ofertado:** paga su plan, como hoy. Sin cupones, adicionales ni otro beneficio.
+- **Precio fijo:** sin plan. Recarga saldo antes y de ahí sale el 10 % del valor completo del viaje al terminar; nunca queda debiendo. Tiene cupones y adicionales por barrio.
+- Con los dos: plan para los ofertados y comisión solo en los fijos. Sin plan siguen los fijos si hay saldo; sin saldo siguen los ofertados si hay plan.
+- Mínimo Bs 5: por debajo, precio fijo queda «En pausa» (el interruptor sigue encendido) y vuelve solo al recargar. Aviso de saldo bajo con menos de Bs 10. No se corta un viaje en curso.
+- Envíos y pedidos de restaurante: sin comisión, como hoy.
+- El cupón es parte del precio (no se llama «adicional»); el adicional por barrio va en su propia línea. Ejemplo: viaje Bs 7 · el pasajero paga Bs 5 · Express pone Bs 2 · Adicional Centro + Bs 1 · Comisión − Bs 0,70 · te queda Bs 7,30.
+
+**Cambia respecto de hoy:** los adicionales de la pantalla 12 hoy cuentan también en ofertados; pasarán a solo precio fijo cuando se apruebe (la 12 no se tocó).
+
+Pasos: 13a fila «Qué viajes recibo» en Perfil, 13b la pantalla con los interruptores, 13c encender sin saldo (recarga con QR y vuelve encendido), 13d saldo bajo, 13e en pausa (Inicio y pantalla), 13f sin plan, 13g y 13h las dos solicitudes, 13i viaje terminado, 13j billetera. Solo en claro. Importes, planes y saldos son de ejemplo. Generador: `generador/modos.py`. Capturas `13*.png`.
+
 ## Pantalla 1: lo que tiene hoy la app (`capturas/hoy/`)
 
 - **Arriba:** menú, cápsula «Ganancia de hoy» (abre el resumen) y estado: «Fuera de línea», «En línea», «En servicio» o «Pendiente». Debajo, «Tutoriales» y, en moto, «Modo Express» o «Modo Plus».

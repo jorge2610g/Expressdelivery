@@ -2,15 +2,15 @@
 import os, sys
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [here, os.path.join(here, '..', '..', 'flujo-pasajero', 'generador')]
-import inicio, solicitudes, servicio, fuera, paginas, adicionales, llamada
+import inicio, solicitudes, servicio, fuera, paginas, adicionales, llamada, modos
 LLAMADA = llamada.steps(['4k. ', '4l. ', '4m. ', '4n. '])
 B = '#0B57D0'
 def lista(steps): return ''.join(f'<button type="button" onClick="{{{{jump_{k}}}}}" style="{{{{stepStyle_{k}}}}}">{l}</button>' for k, l in steps)
 def ver(k, body, on='false'): return f'<sc-if value="{{{{is_{k}}}}}" hint-placeholder-val="{{{{{on}}}}}">{body}</sc-if>'
-steps = ver('home', lista(inicio.STEPS), 'true') + ver('reqs', lista(solicitudes.STEPS)) + ver('trip', ''.join(ver(k, lista(l), 'true' if k == 'ride' else 'false') for k, _, l in servicio.SV)) + ver('out', lista(fuera.STEPS + LLAMADA)) + ''.join(ver(k, lista(l)) for k, _, l in paginas.SECS) + ver('adi', lista(adicionales.STEPS))
+steps = ver('home', lista(inicio.STEPS), 'true') + ver('reqs', lista(solicitudes.STEPS)) + ver('trip', ''.join(ver(k, lista(l), 'true' if k == 'ride' else 'false') for k, _, l in servicio.SV)) + ver('out', lista(fuera.STEPS + LLAMADA)) + ''.join(ver(k, lista(l)) for k, _, l in paginas.SECS) + ver('adi', lista(adicionales.STEPS)) + ver('modos', lista(modos.STEPS))
 SVT = ver('trip', '<div style="display:flex;gap:4px;padding:4px;border-radius:16px;background:#E5E7EB">' + ''.join(f'<button type="button" onClick="{{{{svt_{k}}}}}" style="{{{{svtSt_{k}}}}}">{n}</button>' for k, n, _ in servicio.SV) + '</div>')
 LETRA = '<sc-if value="{{hasBig}}" hint-placeholder-val="{{false}}"><div style="display:flex;align-items:center;gap:4px;padding:4px 4px 4px 14px;border-radius:14px;background:#E5E7EB;font-size:13px;font-weight:700"><span style="flex:1">Letra del teléfono</span><button type="button" onClick="{{big_n}}" style="{{bigSt_n}}">Normal</button><button type="button" onClick="{{big_g}}" style="{{bigSt_g}}">Muy grande</button></div></sc-if>'
-TABS = [('home', '1. Inicio'), ('reqs', '2. Solicitudes'), ('trip', '3. Servicio'), ('out', '4. Fuera')] + [(k, t) for k, t, _ in paginas.SECS] + [('adi', '12. Adicionales')]
+TABS = [('home', '1. Inicio'), ('reqs', '2. Solicitudes'), ('trip', '3. Servicio'), ('out', '4. Fuera')] + [(k, t) for k, t, _ in paginas.SECS] + [('adi', '12. Adicionales'), ('modos', '13. Ofertado y precio fijo (propuesta)')]
 SECS = '<div style="display:grid;grid-template-columns:repeat(5,auto);gap:3px;padding:4px;border-radius:16px;background:#E5E7EB">' + ''.join(f'<button type="button" onClick="{{{{sec_{k}}}}}" style="{{{{secSt_{k}}}}}">{t}</button>' for k, t in TABS) + '</div>'
 def page(title, css, left, phone, js, ink):
     return '''<!doctype html>
@@ -62,20 +62,20 @@ JS = '''class Component extends DCLogic {
     document.addEventListener('scroll', this.navSc, true); this.zMount(); }
   // mide la tarjeta cada vez que cambia (letra, aviso, botones) para que el mapa se acomode al espacio libre
   fitCard() { const c = document.querySelector('[data-card]'), m = document.querySelector('[data-mid]'), h = c ? c.offsetHeight : 0, more = !!m && m.scrollHeight - m.clientHeight > 3; if (Math.abs(h - (this.state.cardH || 0)) > 1 || more !== !!this.state.more) this.setState({ cardH: h, more }); }
-  componentDidUpdate() { this.fitCard(); this.zUpdate(); if (this.state.dw) { const q = document.querySelector('[data-pg]'); this.setState({ dw: false }); if (q) setTimeout(() => { q.scrollTop = 760; }, 60); } }
+  componentDidUpdate() { this.fitCard(); this.zUpdate(); if (this.state.dw) { const md = this.state.dw === 'md', q = document.querySelector('[data-pg]'); this.setState({ dw: false }); if (q) setTimeout(() => { const r = md && [...q.querySelectorAll('button')].find((b) => b.textContent.includes('Qué viajes recibo')); q.scrollTop = r ? q.scrollTop + r.getBoundingClientRect().top - q.getBoundingClientRect().top - 220 : 760; }, 60); } }
   componentWillUnmount() { this.zUnmount(); clearInterval(this.tick); clearInterval(this.callI); document.removeEventListener('scroll', this.navSc, true); }
 ''' + inicio.ZCLASS + '''  renderVals() {
     if (this.navPg !== this.state.pg) { this.navPg = this.state.pg; this.navHid = false; const q = document.querySelector('[data-pg]'); if (q) { q.scrollTop = 0; q.navY = 0; } }
     const st = this.state, set = (p) => this.setState(p), v = {};
-''' + inicio.JS + solicitudes.JS + servicio.JS + fuera.JS + paginas.JS + adicionales.JS + '''
+''' + inicio.JS + solicitudes.JS + servicio.JS + fuera.JS + paginas.JS + adicionales.JS + modos.JS + '''
     const callPeer = 'Camila R.';
 ''' + llamada.JS + '''    base.call = null; base.tripStart = false;
     // la llamada sale encima del viaje en curso
     for (const k of Object.keys(callJumps)) jumps[k] = { ...jumps.ride_go, ...callJumps[k] };
-    const cur = callCur || adiCur || pgCur || outCur || svCur || (st.dn && st.toast ? st.dn + '_done' : null) || (st.list ? (st.req ? 'list' : 'empty') : st.wait ? 'wait' : job ? (st.job === 'offer2' ? 'offer' : st.ask != null && st.job === 'offer' ? 'counter' : st.job) : homeCur);
-    const secNow = callCur ? 'out' : adiCur ? 'adi' : pgSec || (outCur ? 'out' : svCur || (st.dn && st.toast) ? 'trip' : cur === homeCur ? 'home' : 'reqs'), sec1 = secNow === 'home' && st.sec1 ? st.sec1 : secNow, first = { home: {}, reqs: jumps.list, trip: jumps.ride_go, out: jumps.o_bub, hist: jumps.hi, earn: jumps.ea, wal: jumps.wa, prof: jumps.pr, work: jumps.pr_veh, menup: jumps.me_ret, warn: jumps.w_docs, adi: jumps.x_map };
+    const cur = mdCur || callCur || adiCur || pgCur || outCur || svCur || (st.dn && st.toast ? st.dn + '_done' : null) || (st.list ? (st.req ? 'list' : 'empty') : st.wait ? 'wait' : job ? (st.job === 'offer2' ? 'offer' : st.ask != null && st.job === 'offer' ? 'counter' : st.job) : homeCur);
+    const secNow = st.md ? 'modos' : callCur ? 'out' : adiCur ? 'adi' : pgSec || (outCur ? 'out' : svCur || (st.dn && st.toast) ? 'trip' : cur === homeCur ? 'home' : 'reqs'), sec1 = secNow === 'home' && st.sec1 ? st.sec1 : secNow, first = { home: {}, reqs: jumps.list, trip: jumps.ride_go, out: jumps.o_bub, hist: jumps.hi, earn: jumps.ea, wal: jumps.wa, prof: jumps.pr, work: jumps.pr_veh, menup: jumps.me_ret, warn: jumps.w_docs, adi: jumps.x_map, modos: jumps.md_a };
     v.hasBig = sec1 !== 'home'; if (st.dn && st.toast) for (const k of ['ride', 'parcel', 'food', 'market']) v['is_' + k] = k === st.dn;
-    for (const k of ['home', 'reqs', 'trip', 'out', 'hist', 'earn', 'wal', 'prof', 'work', 'menup', 'warn', 'adi']) { const o = sec1 === k; v['is_' + k] = o; v['sec_' + k] = () => set({ ...base, ...first[k] }); v['secSt_' + k] = 'min-height:38px;border:none;border-radius:12px;padding:0 1px;font-size:11.5px;font-weight:800;cursor:pointer;background:' + (o ? '#0B57D0' : 'transparent') + ';color:' + (o ? '#FFFFFF' : '#111827'); }
+    for (const k of ['home', 'reqs', 'trip', 'out', 'hist', 'earn', 'wal', 'prof', 'work', 'menup', 'warn', 'adi', 'modos']) { const o = sec1 === k; v['is_' + k] = o; v['sec_' + k] = () => set({ ...base, ...first[k] }); v['secSt_' + k] = (k === 'modos' ? 'grid-column:span 3;' : '') + 'min-height:38px;border:none;border-radius:12px;padding:0 1px;font-size:11.5px;font-weight:800;cursor:pointer;background:' + (o ? '#0B57D0' : 'transparent') + ';color:' + (o ? '#FFFFFF' : '#111827'); }
 
     for (const k of Object.keys(jumps)) {
       const on = cur === k;
