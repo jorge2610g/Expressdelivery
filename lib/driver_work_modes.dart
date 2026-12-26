@@ -627,10 +627,12 @@ class _DriverWorkModesPageState extends State<DriverWorkModesPage>
     super.dispose();
   }
 
-  void _say(String text) {
+  void _say(String text, {SnackBarAction? action}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(
+        SnackBar(content: Text(text), action: action, persist: false),
+      );
   }
 
   /// Con plan: cada interruptor se apaga o enciende; queda al menos uno.
@@ -646,11 +648,12 @@ class _DriverWorkModesPageState extends State<DriverWorkModesPage>
   Future<void> _toggleFixed() async {
     if (_saving) return;
     final data = _modes.data;
+    // Nunca solo un «no puedes»: en pausa abre la recarga; si no, ofrece planes.
     if (!data.canChoose) {
+      if (data.paused) return _recharge();
       return _say(
-        data.paused
-            ? 'Recarga o compra un plan para seguir'
-            : 'Sin plan recibes solo precio fijo',
+        'Sin plan recibes solo precio fijo',
+        action: SnackBarAction(label: 'Ver planes', onPressed: _plans),
       );
     }
     if (data.fixed && !data.offered) return _say('Elige al menos uno');

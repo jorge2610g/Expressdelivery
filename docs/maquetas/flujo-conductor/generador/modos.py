@@ -23,7 +23,7 @@ PAGES = r"""
     PG.modos = () => {
       // efectivo: sin plan solo precio fijo, encendido solo; en pausa sale apagado
       const on = { mo: !!st.mp && !!st.mo, mf: st.mp ? !!st.mf : !mPausa }, toPlans = page('sub', { ws: 'nosub' });
-      const flip = (k) => () => { if (!st.mp) return k === 'mo' ? toPlans() : say2('Sin plan recibes solo precio fijo'); const o = k === 'mo' ? 'mf' : 'mo'; if (on[k] && !on[o]) return say2('Elige al menos uno'); set({ [k]: !on[k], toast: null }); };
+      const flip = (k) => () => { if (!st.mp) return k === 'mo' ? toPlans() : mPausa ? mTop() : set({ sh: null, toast: ['Sin plan recibes solo precio fijo', '', 'Ver planes', toPlans] }); const o = k === 'mo' ? 'mf' : 'mo'; if (on[k] && !on[o]) return say2('Elige al menos uno'); set({ [k]: !on[k], toast: null }); };
       const saldo = { ic: 'account_balance_wallet', t: st.ms < 0 ? 'Debes ' + BsN(-st.ms) : 'Saldo ' + BsN(st.ms), s: st.mp ? '' : 'Puedes deber hasta ' + BsN(LIM), chip: 'Recargar', cs: 'blue', noch: true, go: mTop };
       const ofertado = { rows: list([{ t: 'Ofertado', s: st.mp ? 'Con tu plan. Sin beneficios.' : 'Con un plan recibes también ofertados, sin comisión.', sw: 1, on: on.mo, go: flip('mo') },
         st.mp ? { ic: 'workspace_premium', tone: 'ok', t: 'Plan activo', s: 'Hasta el 28/12', go: page('sub', { ws: null }) } : { ic: 'workspace_premium', tone: 'wait', t: 'Sin plan vigente', chip: 'Ver planes', cs: 'blue', noch: true, go: toPlans }]) };

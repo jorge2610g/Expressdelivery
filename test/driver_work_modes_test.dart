@@ -336,6 +336,35 @@ void main() {
     expect(top(tester, 'fixed'), lessThan(top(tester, 'offered')));
     await tapMode(tester, 'fixed');
     expect(find.text('Sin plan recibes solo precio fijo'), findsOneWidget);
+    // El aviso ofrece la salida: hay un «Ver planes» más, dentro de él.
+    expect(find.widgetWithText(SnackBarAction, 'Ver planes'), findsOneWidget);
+    expect(service.saves, 0);
+  });
+
+  testWidgets('el aviso de Precio fijo sin plan abre los planes', (
+    tester,
+  ) async {
+    final service = FakeModes()..planOk = false;
+    await show(
+      tester,
+      DriverWorkModesPage(
+        service: service,
+        plansPage: (_) => const Text('Los planes'),
+      ),
+    );
+    await tapMode(tester, 'fixed');
+    await tester.tap(find.widgetWithText(SnackBarAction, 'Ver planes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Los planes'), findsOneWidget);
+  });
+
+  testWidgets('en pausa, tocar Precio fijo abre la recarga', (tester) async {
+    final service = FakeModes()
+      ..planOk = false
+      ..balance = -10;
+    await show(tester, DriverWorkModesPage(service: service));
+    await tapMode(tester, 'fixed');
+    expect(find.text('Continuar al pago'), findsOneWidget);
     expect(service.saves, 0);
   });
 
