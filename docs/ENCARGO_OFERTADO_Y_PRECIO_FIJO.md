@@ -4,6 +4,22 @@ Pedido por el propietario el 2026-12-26. Este documento es para la sesión que l
 
 **Estado:** programado el 2026-12-26. Encendido en Prueba y apagado en Producción. Avance y lo no probado, en la sección 8.
 
+## Cambio del 2026-12-26: plan sin comisión o precio fijo con deuda
+
+**Reemplaza al prepago** descrito más abajo (saldo previo, mínimo de Bs 5 y comisión con los dos modos). Lo demás de este documento sigue como referencia. Todo sigue detrás de `driver_work_modes_enabled`.
+
+| | Sin plan vigente | Con plan vigente |
+|---|---|---|
+| Recibe | Solo precio fijo, encendido solo, sin poder apagarlo | Elige ofertado, precio fijo o los dos (sin elección guardada: los dos) |
+| Comisión | % por viaje (10) | Ninguna, tampoco en precio fijo |
+| Saldo | Puede deber hasta el límite (Bs 10 / CLP 1400) | No hace falta |
+| Cupones, adicionales, retos | Sí | Sí, solo en viajes de precio fijo |
+
+- «En pausa» (sin plan): saldo libre + límite menor que la comisión mínima posible de la ciudad. Un viaje nunca pasa del límite y uno en curso no se corta.
+- La comisión se acuerda al aceptar. La elección guardada se conserva si el plan vence.
+- El panel cambia: porcentaje, límite de deuda (`debt_limit`) y comisión de envíos.
+- Migración `20261231235000_plan_sin_comision_o_deuda`, aplicada (registrada como `20261226051651`). Pantallas 13a a 13j de la maqueta del conductor.
+
 ## 1. Antes de empezar
 
 1. Leer `CLAUDE.md`, `docs/START_HERE.md` y `docs/ESTADO_ACTUAL.md`. En el panel, `Adminexpress/CLAUDE.md`. Mandan sobre este documento.

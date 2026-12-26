@@ -74,6 +74,8 @@ JS = r"""
     J.offer2 = { ...P, r: 'c', name: 'Rosa T.', ok: false, sub: 'Sin calificaciones aún', kind: 'Confort', fare: 3200 };
     J.sched.r = 'd';
     J.mdfix = { ...F, fare: 7, priceL: 'Viaje', under: 'El pasajero te paga Bs\u00a05\u00a0· Express te pone Bs\u00a02', pill: '+ Bs 1 adicional Centro', note: ['percent', 'Comisión Bs 0,70 · Te quedan Bs 7,30', 0] };
+    // con plan no hay comisión: con cupón o adicional solo se dice cuánto queda
+    J.mdfixp = { ...J.mdfix, note: ['account_balance_wallet', 'Te quedan Bs 8', 0] };
     J.mdof = { ...P, fare: 7 };
     const job = J[st.job], r = job && R[job.r], tot = job ? job.fare + (job.extra || 0) : 0, up = st.bs || st.md ? [1, 2, 3] : [250, 500, 750], ask = st.ask == null ? tot : tot + up[st.ask];
     const green = '#16A34A', full = st.wait ? 30 : job ? job.secs : 30, sec = st.sec == null ? full : st.sec, red = sec <= 5 || (job && job.fixed && !st.wait);
@@ -89,8 +91,8 @@ JS = r"""
       ring: 'flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;width:' + (st.wait ? 72 : 56) + 'px;height:' + (st.wait ? 72 : 56) + 'px;background:conic-gradient(' + (slow || (open && !st.wait) ? '#0B57D0 100%' : (red ? '#D92D20 ' : '#0B57D0 ') + (sec / full * 100).toFixed(1) + '%') + ',#E5E7EB 0)',
       sent: M(ask), go: '', reject: () => set({ job: null, ask: null, wait: false, list: !!st.manual, manual: false, sec: null }),
       // ofertado: espera al pasajero. Precio fijo: queda asignado al aceptar
-      // 13g y 13h: el fijo salta al viaje terminado; el ofertado vuelve al Inicio
-      accept: () => st.md && job.fixed ? set({ job: null, pg: 'det', sec: null }) : job.fixed ? enter(tot) : set({ wait: true, sec: 30, out: null, dl: null, on: true }), simYes: () => st.md ? set({ job: null, wait: false, ask: null, sec: null, toast: ['¡Viaje confirmado!', ''] }) : enter(ask),
+      // 13f a 13h: el fijo con comisión salta al viaje terminado; los demás vuelven al Inicio
+      accept: () => st.md && job.fixed ? set(st.job === 'mdfixp' ? { job: null, sec: null, toast: ['¡Viaje confirmado!', ''] } : { job: null, pg: 'det', sec: null }) : job.fixed ? enter(tot) : set({ wait: true, sec: 30, out: null, dl: null, on: true }), simYes: () => st.md ? set({ job: null, wait: false, ask: null, sec: null, toast: ['¡Viaje confirmado!', ''] }) : enter(ask),
       openList: () => set({ list: true }), closeList: () => set({ list: false }), cntBg: st.req ? '#0B57D0' : '#F1F3F6', cntFg: st.req ? '#FFFFFF' : '#4B5563' });
     if (job) {
       const shown = job.fare;

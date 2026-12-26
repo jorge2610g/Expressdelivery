@@ -184,29 +184,24 @@ Los montos cuadran entre pantallas: hoy $ 18.400 en Inicio, Historial y Ganancia
 
 ## Pantalla 13: ofertado y precio fijo (2026-12-26)
 
-En la app (PR #1225 y #1226, `lib/driver_work_modes.dart`): encendido en Prueba y apagado en Producción; apagado, no se ve nada de esto. Grupo «13. Ofertado y precio fijo».
+En la app (`lib/driver_work_modes.dart`): encendido en Prueba y apagado en Producción; apagado, no se ve nada de esto. Grupo «13. Ofertado y precio fijo».
 
-**Reglas del propietario:**
+**Reglas del propietario (cambio del 2026-12-26: plan sin comisión o precio fijo con deuda; reemplaza al prepago):**
 
-- El conductor elige con dos interruptores qué viajes recibe: Ofertado, Precio fijo o los dos; al menos uno («Elige al menos uno»). Nadie está obligado al precio fijo.
-- **Ofertado:** paga su plan, como hoy. Sin cupones, adicionales ni otro beneficio.
-- **Precio fijo:** sin plan. Recarga saldo antes y de ahí sale el 10 % del valor completo del viaje al terminar; nunca queda debiendo. Tiene cupones y adicionales por barrio.
-- Con los dos: plan para los ofertados y comisión solo en los fijos. Sin plan siguen los fijos si hay saldo; sin saldo siguen los ofertados si hay plan.
-- Mínimo Bs 5: por debajo, precio fijo queda «En pausa» (el interruptor sale apagado) y vuelve solo al recargar.
-- **Sin pagar no se enciende (2026-12-26):** sin plan, «Ofertado» sale apagado y tocarlo abre los planes; sin saldo, «Precio fijo» sale apagado y tocarlo pide la recarga. Al pagar se enciende solo. Donde el plan no es obligatorio, «Ofertado» no lo pide. Aviso de saldo bajo con menos de Bs 10. No se corta un viaje en curso.
-- Los avisos de «Qué viajes recibo» dejan apagar lo que no está pagado («Apagar ofertado» sin plan, «Apagar precio fijo» en pausa), solo si el otro está elegido.
-- Envíos y pedidos de restaurante: sin comisión, como hoy.
-- El cupón es parte del precio (no se llama «adicional»); el adicional por barrio va en su propia línea. Ejemplo: viaje Bs 7 · el pasajero paga Bs 5 · Express pone Bs 2 · Adicional Centro + Bs 1 · Comisión − Bs 0,70 · te queda Bs 7,30.
+- **Con plan vigente:** elige con dos interruptores Ofertado, Precio fijo o los dos (sin haber elegido: los dos; al menos uno, «Elige al menos uno»). **No paga comisión**, tampoco en precio fijo, y no necesita saldo.
+- **Sin plan:** recibe solo precio fijo, encendido solo y sin poder apagarlo («Sin plan recibes solo precio fijo»). Paga el 10 % por viaje y **puede deber hasta Bs 10** (CLP 1.400). «Ofertado» sale apagado; tocarlo abre los planes.
+- **En pausa** (sin plan, cuando ya no alcanza ni la comisión más chica de la ciudad): el interruptor sale apagado y hay que recargar o comprar un plan. Desde Bs 7 de deuda, aviso en el Inicio. Un viaje en curso nunca se corta.
+- Comprar un plan no borra la deuda: con plan y deuda se trabaja igual y queda la fila para recargar.
+- La comisión se acuerda al aceptar. Cupones, adicionales y retos: sí, solo en viajes de precio fijo. Envíos y pedidos de restaurante: como hoy.
+- El cupón es parte del precio (no se llama «adicional»); el adicional por barrio va en su propia línea. Ejemplo sin plan: viaje Bs 7 · el pasajero paga Bs 5 · Express pone Bs 2 · Adicional Centro + Bs 1 · Comisión − Bs 0,70 · te queda Bs 7,30. Con plan no hay comisión: solo «Te quedan Bs 8».
 
 **Adicionales (pantalla 12):** con esta función encendida cuentan solo en precio fijo; apagada, en precio fijo y ofertados.
 
-**La app se diferencia en:** los decimales van con punto (Bs 0.70), como en toda la app; la billetera (13j) conserva sus totales y su fila del plan; la tarjeta flotante de Android muestra cupón, adicional y comisión como líneas de texto; «Viaje terminado» (13i) sale después de calificar y solo si hubo comisión.
+**La app se diferencia en:** los decimales van con punto (Bs 0.70), como en toda la app; la billetera (13j) conserva sus totales y su fila del plan; la tarjeta flotante de Android muestra cupón, adicional y comisión como líneas de texto; «Viaje terminado» (13i) sale después de calificar y solo si hubo comisión; en Prueba la recarga es simulada y sin cobro (no hay QR).
 
-**En el Inicio (2026-12-26):** debajo de «Modo Express / Plus», una etiqueta blanca con lo que recibe («Ofertado», «Precio fijo» u «Ofertado y precio fijo»; sin plan ni saldo, «Elige qué viajes recibir»). Se ve en línea y fuera de línea, no durante un servicio, y abre 13b. Se ve en 13d y 13e.
+**En el Inicio:** debajo de «Modo Express / Plus», una etiqueta blanca con lo que recibe («Ofertado», «Precio fijo», «Ofertado y precio fijo» o «Precio fijo en pausa»). Se ve en línea y fuera de línea, no durante un servicio, y abre la pantalla.
 
-**Recarga en Prueba:** el saldo entra al momento, simulado y sin cobro («Recarga simulada en Prueba; no hubo cobro real.»).
-
-Pasos: 13a fila «Qué viajes recibo» en Perfil, 13b la pantalla con los interruptores, 13c encender sin saldo (recarga con QR y vuelve encendido), 13d saldo bajo, 13e en pausa (Inicio y pantalla), 13f sin plan, 13g y 13h las dos solicitudes, 13i viaje terminado, 13j billetera. Solo en claro. Importes, planes y saldos son de ejemplo. Generador: `generador/modos.py`. Capturas `13*.png`.
+Pasos: 13a fila en Perfil, 13b con plan, 13c sin plan («Ver planes» → elegir → queda con plan), 13d cerca del límite, 13e en pausa (Inicio y pantalla), 13f solicitud sin plan (con comisión), 13g precio fijo con plan (sin comisión), 13h solicitud ofertada, 13i viaje terminado, 13j billetera con deuda. Solo en claro. Importes, planes y saldos son de ejemplo. Generador: `generador/modos.py`. Capturas `13*.png`.
 
 ## Pantalla 1: lo que tiene hoy la app (`capturas/hoy/`)
 

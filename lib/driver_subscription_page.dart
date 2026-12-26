@@ -13,6 +13,7 @@ import 'core/supabase_client.dart';
 import 'express_account_pages.dart' show driverAvailableBalance;
 import 'driver_notice_sheet.dart';
 import 'driver_page_kit.dart';
+import 'driver_work_modes.dart' show driverWorkModesRevision;
 
 int _subscriptionInt(Object? raw) {
   if (raw is num) return raw.toInt();
@@ -148,6 +149,12 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
         .order('created_at', ascending: false)
         .limit(30);
     return (data, _maps(raw));
+  }
+
+  /// Pago por QR aprobado: se refresca también «Qué viajes recibo».
+  Future<void> _onPaid() {
+    driverWorkModesRevision.value++;
+    return _load(silent: true);
   }
 
   Future<void> _load({bool silent = false}) async {
@@ -309,7 +316,7 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
           builder: (_) => [
             _DriverSubscriptionMercadoPagoSheet(
               payment: data,
-              onApproved: () => _load(silent: true),
+              onApproved: _onPaid,
             ),
           ],
         );
@@ -320,7 +327,7 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
           builder: (_) => [
             _DriverSubscriptionQrSheet(
               payment: data,
-              onApproved: () => _load(silent: true),
+              onApproved: _onPaid,
             ),
           ],
         );
@@ -513,6 +520,8 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
           result['payment_id'] == null) {
         throw StateError('No se pudo confirmar la compra.');
       }
+      // Con plan cambia qué viajes recibe y cuánto paga por ellos.
+      driverWorkModesRevision.value++;
       await _load(silent: true);
       if (mounted) _snack('Pago realizado con Billetera Express.');
     } catch (e) {
@@ -569,7 +578,7 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
           builder: (_) => [
             _DriverSubscriptionMercadoPagoSheet(
               payment: data,
-              onApproved: () => _load(silent: true),
+              onApproved: _onPaid,
             ),
           ],
         );
@@ -580,7 +589,7 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
           builder: (_) => [
             _DriverSubscriptionQrSheet(
               payment: data,
-              onApproved: () => _load(silent: true),
+              onApproved: _onPaid,
             ),
           ],
         );

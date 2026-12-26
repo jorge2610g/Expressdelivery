@@ -7,7 +7,6 @@ import 'package:expressdelivery/express_account_pages.dart';
 import 'package:expressdelivery/services/express_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// «Ofertado y precio fijo» en la app del conductor (maqueta, pantalla 13).
 class FakeModes extends ExpressService {
@@ -16,7 +15,7 @@ class FakeModes extends ExpressService {
   bool offered = true;
   bool fixed = true;
   double balance = 25;
-  double minBalance = 5;
+  double debtLimit = 10;
   String currency = 'BOB';
   bool planRequired = true;
   bool planOk = true;
@@ -36,27 +35,34 @@ class FakeModes extends ExpressService {
   Future<Map<String, dynamic>> appSettings({bool forceRefresh = false}) async =>
       {'driver_work_modes_enabled': on};
 
-  Map<String, dynamic> get _state => {
-    'enabled': true,
-    'offered': offered,
-    'fixed': fixed,
-    'percent': 10,
-    'min_balance': minBalance,
-    'low_balance': minBalance * 2,
-    'currency': currency,
-    'balance': balance,
-    'fixed_state': !fixed
-        ? 'off'
-        : balance < minBalance
-        ? 'paused'
-        : balance < minBalance * 2
-        ? 'low'
-        : 'ok',
-    'plan_required': planRequired,
-    'plan_ok': planOk,
-    'plan_until': planOk ? '2026-12-28T12:00:00Z' : null,
-    'block': null,
-  };
+  // Como `my_driver_work_modes_v1`: valores efectivos. La comisión mínima
+  // posible de la ciudad de prueba es la décima parte del límite.
+  Map<String, dynamic> get _state {
+    final paused = !planOk && balance + debtLimit < debtLimit / 10;
+    return {
+      'enabled': true,
+      'offered': planOk && offered,
+      'fixed': !planOk || fixed,
+      'can_choose': planOk,
+      'percent': 10,
+      'debt_limit': debtLimit,
+      'min_balance': -debtLimit,
+      'low_balance': -0.7 * debtLimit,
+      'currency': currency,
+      'balance': balance,
+      'fixed_state': planOk
+          ? (fixed ? 'ok' : 'off')
+          : paused
+          ? 'paused'
+          : balance <= -0.7 * debtLimit
+          ? 'low'
+          : 'ok',
+      'plan_required': planRequired,
+      'plan_ok': planOk,
+      'plan_until': planOk && planRequired ? '2026-12-28T12:00:00Z' : null,
+      'block': paused ? 'saldo' : null,
+    };
+  }
 
   @override
   Future<Map<String, dynamic>> myDriverWorkModes() async {
@@ -106,7 +112,6 @@ const _money = {
 
 void main() {
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
     driverWorkModesRevision.value = 0;
   });
 
@@ -200,8 +205,20 @@ void main() {
     expect(clp.extraLabel('CLP'), isNull);
     expect(clp.commissionLine('CLP'), 'Comisión \$ 250 · Te quedan \$ 2.250');
     expect(DriverRideMoney.parse(null), isNull);
-    expect(driverStartAmounts(5), [5, 10, 20]);
-    expect(driverStartAmounts(700), [700, 1400, 2800]);
+  });
+
+  test('sin comisión solo se dice lo que queda con cupón o adicional', () {
+    DriverRideMoney money(num coupon, num extra) => DriverRideMoney.parse({
+      'value': 20,
+      'passenger_pays': 20 - coupon,
+      'coupon': coupon,
+      'commission': 0,
+      'extra': extra,
+      'net': 20 + extra,
+    })!;
+    expect(money(0, 0).commissionLine('BOB'), isNull);
+    expect(money(2, 0).commissionLine('BOB'), 'Te quedan Bs 20');
+    expect(money(0, 1).commissionLine('BOB'), 'Te quedan Bs 21');
   });
 
   test('solo se piden montos de precio fijo y con el modo encendido', () async {
@@ -236,75 +253,167 @@ void main() {
     extras.dispose();
   });
 
-  testWidgets('las dos tarjetas, con plan y saldo', (tester) async {
+  bool isOn(WidgetTester tester, String mode) => tester
+      .widget<Switch>(
+        find.descendant(
+          of: find.byKey(ValueKey('work-mode-$mode')),
+          matching: find.byType(Switch),
+        ),
+      )
+      .value;
+
+  double top(WidgetTester tester, String mode) =>
+      tester.getTopLeft(find.byKey(ValueKey('work-mode-$mode'))).dy;
+
+  Future<void> tapMode(WidgetTester tester, String mode) async {
+    await tester.tap(find.byKey(ValueKey('work-mode-$mode')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('con plan: los dos, sin comisión y sin saldo', (tester) async {
     await show(tester, DriverWorkModesPage(service: FakeModes()));
     for (final text in [
       'Qué viajes recibo',
       'Ofertado',
-      'Pagas tu plan. Sin beneficios.',
+      'Con tu plan. Sin beneficios.',
       'Plan activo',
       'Hasta el 28/12',
       'Precio fijo',
-      'Pagas 10 % por viaje, de tu saldo. Con cupones y adicionales.',
-      'Saldo Bs 25',
+      'Sin comisión con tu plan. Con cupones y adicionales.',
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    expect(find.text('Recargar'), findsNothing);
+    expect(find.textContaining('Saldo'), findsNothing);
+    expect(top(tester, 'offered'), lessThan(top(tester, 'fixed')));
+  });
+
+  testWidgets('con plan: se apaga y enciende, pero queda al menos uno', (
+    tester,
+  ) async {
+    final service = FakeModes()..balance = 0;
+    await show(tester, DriverWorkModesPage(service: service));
+    await tapMode(tester, 'offered');
+    expect(service.saves, 1);
+    expect(isOn(tester, 'offered'), isFalse);
+    await tapMode(tester, 'fixed');
+    expect(find.text('Elige al menos uno'), findsOneWidget);
+    expect(service.saves, 1);
+    await tapMode(tester, 'offered');
+    await tapMode(tester, 'fixed');
+    expect(service.saves, 3);
+    expect(isOn(tester, 'offered'), isTrue);
+    expect(isOn(tester, 'fixed'), isFalse);
+  });
+
+  testWidgets('con plan y deuda: fila para recargar', (tester) async {
+    final service = FakeModes()..balance = -4;
+    await show(tester, DriverWorkModesPage(service: service));
+    expect(find.text('Debes Bs 4'), findsOneWidget);
+    expect(find.text('Recargar'), findsOneWidget);
+    expect(find.textContaining('Puedes deber'), findsNothing);
+  });
+
+  testWidgets('sin plan: solo precio fijo, sin poder apagarlo', (tester) async {
+    final service = FakeModes()
+      ..planOk = false
+      ..balance = 0;
+    await show(tester, DriverWorkModesPage(service: service));
+    for (final text in [
+      'Pagas 10 % por viaje. Con cupones y adicionales.',
+      'Saldo Bs 0',
+      'Puedes deber hasta Bs 10',
       'Recargar',
+      'Con un plan recibes también ofertados, sin comisión.',
+      'Sin plan vigente',
+      'Ver planes',
     ]) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
     expect(find.text('Precio fijo en pausa'), findsNothing);
-  });
-
-  testWidgets('no deja apagar los dos', (tester) async {
-    final service = FakeModes()..fixed = false;
-    await show(tester, DriverWorkModesPage(service: service));
-    await tester.tap(find.byKey(const ValueKey('work-mode-offered')));
-    await tester.pumpAndSettle();
-    expect(find.text('Elige al menos uno'), findsOneWidget);
+    expect(isOn(tester, 'fixed'), isTrue);
+    expect(isOn(tester, 'offered'), isFalse);
+    expect(top(tester, 'fixed'), lessThan(top(tester, 'offered')));
+    await tapMode(tester, 'fixed');
+    expect(find.text('Sin plan recibes solo precio fijo'), findsOneWidget);
     expect(service.saves, 0);
-    expect(service.offered, isTrue);
   });
 
-  testWidgets('sin saldo: pide recargar y no enciende precio fijo', (
+  testWidgets('en Prueba la recarga es simulada y baja la deuda', (
     tester,
   ) async {
     final service = FakeModes()
-      ..fixed = false
-      ..balance = 0;
+      ..planOk = false
+      ..balance = -10;
     await show(tester, DriverWorkModesPage(service: service));
-    await tester.tap(find.byKey(const ValueKey('work-mode-fixed')));
-    await tester.pumpAndSettle();
-    expect(find.text('Recarga para empezar'), findsOneWidget);
+    expect(find.text('Debes Bs 10'), findsOneWidget);
+    expect(find.text('Precio fijo en pausa'), findsOneWidget);
     expect(
-      find.text('Mínimo Bs 5. De tu saldo sale el 10 % de cada viaje.'),
+      find.text('Llegaste al límite de Bs 10. Recarga o compra un plan.'),
       findsOneWidget,
     );
-    for (final amount in ['Bs 5', 'Bs 10', 'Bs 20']) {
-      expect(find.text(amount), findsOneWidget);
-    }
-    await tester.tap(find.text('Ahora no'));
-    await tester.pumpAndSettle();
-    expect(service.saves, 0);
-    expect(service.fixed, isFalse);
-  });
-
-  testWidgets('en Prueba la recarga es simulada y enciende precio fijo', (
-    tester,
-  ) async {
-    final service = FakeModes()
-      ..fixed = false
-      ..balance = 0;
-    await show(tester, DriverWorkModesPage(service: service));
-    await tester.tap(find.byKey(const ValueKey('work-mode-fixed')));
-    await tester.pumpAndSettle();
+    expect(isOn(tester, 'fixed'), isFalse);
     await tester.tap(find.text('Recargar').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bs 20'));
+    await tester.pump();
+    await tester.tap(find.text('Continuar al pago'));
     await tester.pumpAndSettle();
     expect(service.topups, [20]);
     expect(
       find.text('Recarga simulada en Prueba; no hubo cobro real.'),
       findsOneWidget,
     );
-    expect(service.fixed, isTrue);
-    expect(find.text('Saldo Bs 20'), findsOneWidget);
+    expect(find.text('Saldo Bs 10'), findsOneWidget);
+    expect(find.text('Precio fijo en pausa'), findsNothing);
+    expect(isOn(tester, 'fixed'), isTrue);
+  });
+
+  for (final (name, finder) in [
+    ('la fila', find.text('Ver planes')),
+    ('el interruptor', find.byKey(const ValueKey('work-mode-offered'))),
+  ]) {
+    testWidgets('sin plan, $name de Ofertado abre los planes', (tester) async {
+      final service = FakeModes()..planOk = false;
+      await show(
+        tester,
+        DriverWorkModesPage(
+          service: service,
+          plansPage: (_) => const Text('Los planes'),
+        ),
+      );
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+      expect(find.text('Los planes'), findsOneWidget);
+      // Al volver con el plan pagado se refresca.
+      service.planOk = true;
+      tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+      await tester.pumpAndSettle();
+      expect(isOn(tester, 'offered'), isTrue);
+      expect(find.text('Plan activo'), findsOneWidget);
+      expect(service.saves, 0);
+    });
+  }
+
+  testWidgets('sin plan obligatorio no se muestra la fila del plan', (
+    tester,
+  ) async {
+    final service = FakeModes()..planRequired = false;
+    await show(tester, DriverWorkModesPage(service: service));
+    expect(find.text('Plan activo'), findsNothing);
+    expect(find.text('Ver planes'), findsNothing);
+  });
+
+  test('en pausa, la etiqueta del inicio lo dice', () async {
+    final service = FakeModes()
+      ..planOk = false
+      ..balance = -10;
+    final modes = DriverWorkModes.parse(await service.myDriverWorkModes());
+    expect(modes.label, 'Precio fijo en pausa');
+    service.balance = -7;
+    final low = DriverWorkModes.parse(await service.myDriverWorkModes());
+    expect(low.label, 'Precio fijo');
+    expect(low.lowBalanceNow, isTrue);
   });
 
   testWidgets('etiqueta del inicio: dice el modo y se puede tocar', (
@@ -336,158 +445,14 @@ void main() {
     expect(taps, 3);
   });
 
-  test('al entrar la recarga, precio fijo se enciende solo', () async {
-    final service = FakeModes()
-      ..fixed = false
-      ..balance = 0;
-    await setDriverFixedPending(service, true);
-    final modes = DriverWorkModesController(service);
-    await modes.refresh();
-    expect(service.saves, 0);
-    service.balance = 20;
-    await modes.refresh();
-    expect(service.saves, 1);
-    expect(modes.data.fixed, isTrue);
-    await modes.refresh();
-    expect(service.saves, 1);
-    modes.dispose();
-  });
-
-  testWidgets('en pausa y sin plan', (tester) async {
-    final service = FakeModes()
-      ..balance = 3
-      ..planOk = false;
-    await show(tester, DriverWorkModesPage(service: service));
-    expect(find.text('Precio fijo en pausa'), findsOneWidget);
-    expect(find.text('Recarga Bs 5 o más'), findsOneWidget);
-    expect(find.text('Sin plan vigente'), findsOneWidget);
-    expect(find.text('Elige un plan para recibir ofertados'), findsOneWidget);
-    expect(find.text('Ver planes'), findsOneWidget);
-  });
-
-  bool isOn(WidgetTester tester, String mode) => tester
-      .widget<Switch>(
-        find.descendant(
-          of: find.byKey(ValueKey('work-mode-$mode')),
-          matching: find.byType(Switch),
-        ),
-      )
-      .value;
-
-  testWidgets('sin plan ni saldo los interruptores salen apagados', (
-    tester,
-  ) async {
-    final service = FakeModes()
-      ..balance = 0
-      ..planOk = false;
-    await show(tester, DriverWorkModesPage(service: service));
-    expect(isOn(tester, 'offered'), isFalse);
-    expect(isOn(tester, 'fixed'), isFalse);
-    expect(
-      DriverWorkModes.parse(await service.myDriverWorkModes()).label,
-      'Elige qué viajes recibir',
-    );
-    // Precio fijo pide la recarga; al entrar el saldo se enciende.
-    await tester.tap(find.byKey(const ValueKey('work-mode-fixed')));
-    await tester.pumpAndSettle();
-    expect(find.text('Recarga para empezar'), findsOneWidget);
-    await tester.tap(find.text('Recargar').last);
-    await tester.pumpAndSettle();
-    expect(isOn(tester, 'fixed'), isTrue);
-    expect(isOn(tester, 'offered'), isFalse);
-    // Es lo único que recibe: no se puede apagar.
-    await tester.tap(find.byKey(const ValueKey('work-mode-fixed')));
-    await tester.pumpAndSettle();
-    expect(find.text('Elige al menos uno'), findsOneWidget);
-    expect(service.saves, 0);
-  });
-
-  testWidgets('sin plan, Ofertado lleva a los planes y no se enciende', (
-    tester,
-  ) async {
-    final service = FakeModes()
-      ..offered = false
-      ..planOk = false;
-    await show(
-      tester,
-      DriverWorkModesPage(
-        service: service,
-        plansPage: (_) => const Text('Los planes'),
-      ),
-    );
-    await tester.tap(find.byKey(const ValueKey('work-mode-offered')));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Los planes'), findsOneWidget);
-    expect(service.offered, isTrue);
-    // Con el plan pagado ya sale encendido.
-    service.planOk = true;
-    tester.state<NavigatorState>(find.byType(Navigator).last).pop();
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    expect(isOn(tester, 'offered'), isTrue);
-  });
-
-  testWidgets('en pausa se puede apagar precio fijo', (tester) async {
-    final service = FakeModes()..balance = 0;
-    await show(tester, DriverWorkModesPage(service: service));
-    await tester.tap(find.text('Apagar precio fijo'));
-    await tester.pumpAndSettle();
-    expect(service.saves, 1);
-    expect(service.offered, isTrue);
-    expect(service.fixed, isFalse);
-    expect(find.text('Precio fijo en pausa'), findsNothing);
-    expect(find.text('Apagar precio fijo'), findsNothing);
-  });
-
-  testWidgets('sin plan se puede apagar ofertado', (tester) async {
-    final service = FakeModes()..planOk = false;
-    await show(tester, DriverWorkModesPage(service: service));
-    await tester.tap(find.text('Apagar ofertado'));
-    await tester.pumpAndSettle();
-    expect(service.saves, 1);
-    expect(service.offered, isFalse);
-    expect(service.fixed, isTrue);
-    expect(find.text('Elige un plan para recibir ofertados'), findsNothing);
-    expect(find.text('Apagar ofertado'), findsNothing);
-  });
-
-  testWidgets('si el otro no está elegido, no sale el botón de apagar', (
-    tester,
-  ) async {
-    final onlyFixed = FakeModes()
-      ..offered = false
-      ..balance = 0;
-    await show(tester, DriverWorkModesPage(service: onlyFixed));
-    expect(find.text('Precio fijo en pausa'), findsOneWidget);
-    expect(find.text('Apagar precio fijo'), findsNothing);
-
-    await tester.pumpWidget(const SizedBox());
-    final onlyOffered = FakeModes()
-      ..fixed = false
-      ..planOk = false;
-    await show(tester, DriverWorkModesPage(service: onlyOffered));
-    expect(find.text('Elige un plan para recibir ofertados'), findsOneWidget);
-    expect(find.text('Apagar ofertado'), findsNothing);
-  });
-
-  testWidgets('sin plan obligatorio no se pide plan', (tester) async {
-    final service = FakeModes()
-      ..planRequired = false
-      ..planOk = false;
-    await show(tester, DriverWorkModesPage(service: service));
-    expect(find.text('Sin plan vigente'), findsNothing);
-    expect(find.text('Ver planes'), findsNothing);
-  });
-
   for (final dark in [false, true]) {
     testWidgets('320 px y letra grande sin desbordes (oscuro: $dark)', (
       tester,
     ) async {
       final service = FakeModes()
         ..currency = 'CLP'
-        ..minBalance = 700
-        ..balance = 100
+        ..debtLimit = 1400
+        ..balance = -1400
         ..planOk = false;
       await show(
         tester,
@@ -496,13 +461,13 @@ void main() {
         dark: dark,
         scale: 1.5,
       );
-      expect(find.text('Recarga \$ 700 o más'), findsOneWidget);
+      expect(find.text('Debes \$ 1.400'), findsOneWidget);
+      expect(find.text('Puedes deber hasta \$ 1.400'), findsOneWidget);
+      expect(find.text('Precio fijo en pausa'), findsOneWidget);
       expect(find.text('Ver planes'), findsOneWidget);
-      expect(find.text('Apagar ofertado'), findsOneWidget);
-      expect(find.text('Apagar precio fijo'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      for (final balance in [100.0, 900.0]) {
+      for (final balance in [-1400.0, -1000.0]) {
         service.balance = balance;
         await show(
           tester,
@@ -516,11 +481,18 @@ void main() {
           dark: dark,
           scale: 1.5,
         );
+        final paused = balance == -1400;
         expect(
           find.text(
-            balance < 700
-                ? 'Precio fijo en pausa'
-                : 'Te quedan \$ 900 para comisiones',
+            paused ? 'Precio fijo en pausa' : 'Debes \$ 1.000 de comisiones',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            paused
+                ? 'Recarga o compra un plan'
+                : 'Al llegar a \$ 1.400 se pausa',
           ),
           findsOneWidget,
         );
