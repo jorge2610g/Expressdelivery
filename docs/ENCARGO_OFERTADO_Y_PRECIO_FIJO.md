@@ -127,7 +127,7 @@ Migraciones: `20261231180000_ofertado_y_precio_fijo` (registrada como `202612260
 
 **Decisiones de dinero para el propietario:**
 
-1. Defecto anterior a este encargo: con un cupón de más del 50 % (sin llegar al 100 %), al conductor se le acredita como máximo lo que paga el pasajero. Ejemplo: viaje de Bs 7 y cupón de Bs 5; el pasajero paga 2 y Express acredita 2 en vez de 5. No se tocó.
+1. Resuelto (propietario, 2026-12-26; #1230): con un cupón de más del 50 %, Express acredita al conductor el cupón completo. Antes lo limitaba a lo que pagaba el pasajero.
 2. Los referidos de conductores que pagan un «% de la comisión» usan la comisión realmente cobrada: con esto encendido, solo cuentan los viajes de precio fijo. Hoy ningún programa activo lo usa.
 
 ## 9. Revisión final (se comprueba cada punto)
