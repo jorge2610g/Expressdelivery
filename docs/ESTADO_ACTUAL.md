@@ -8,7 +8,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 | Qué | Versión | Cómo llega |
 |---|---|---|
-| Web de pasajeros y conductores `https://expressviajes.online/` | 1.6.25+214, con todo lo de `main` | Sola, al unir en `main` |
+| Web de pasajeros y conductores `https://expressviajes.online/` | 1.6.26+215, con todo lo de `main` | Sola, al unir en `main` |
 | Portal de comercios `https://expressviajes.online/restaurantes/` y menú propio `/local/<nombre>` | El mismo despliegue de la web | Sola, al unir en `main` |
 | Panel `https://admin.expressviajes.online/` | 1.1.8+56 | Al unir en Adminexpress con `[deploy-admin-central]` |
 | Android Express `com.express.usuario1` | 1.6.19 (208), en Google Play Producción al 100 % desde el 2026-12-22, marcada crítica y avisada | Solo si el propietario escribe «genera APK» |
@@ -17,8 +17,8 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## En espera del próximo APK
 
-- **Express 215, sin pedir (2026-12-26).** Ya en la web y falta en teléfonos: #1213 (sesión cerrada), #1215 (mapa sin saltos), #1216 y #1220 (adicionales por barrio), #1219 y #1232 (ofertar o precio fijo), #1221 (sin cobertura) #1226, #1229 y #1233 a #1237 (qué viajes recibe el conductor), #1239 (llamadas) y #1240 (el calor normal no sale antes que los barrios). Necesaria antes de encender en Producción los adicionales o «ofertado y precio fijo».
-- **Express Aliados, versión siguiente a la 2.0.8, sin pedir.** Lleva la salida automática cuando se cierra la sesión desde el servidor.
+- **Express 1.6.26 (215), pedida por el propietario el 2026-12-26.** Lleva a los teléfonos: #1213 (sesión cerrada), #1215 (mapa sin saltos), #1216 y #1220 (adicionales por barrio), #1219 y #1232 (ofertar o precio fijo), #1221 (sin cobertura), #1226, #1229 y #1233 a #1237 (qué viajes recibe el conductor), #1239 (llamadas) y #1240 (el calor normal no sale antes que los barrios). Necesaria antes de encender en Producción los adicionales o «ofertado y precio fijo».
+- **Express Aliados 2.0.9 (2009), pedida por el propietario el 2026-12-26.** Lleva la salida automática cuando se cierra la sesión desde el servidor.
 - **Express 1.6.25 (214), en Prueba interna de Google Play desde el 2026-12-25 (#1206).** Release `single-app-android-qa-v1.6.25-build214-sha43799bcf4935-jobc99425de`. El primer intento falló porque Maven Central respondió 429; se repitió igual y entró. Abrir la app ya no corta la música (Stream ponía el modo llamada al conectarse) y la ruta, los puntos y los vehículos siguen al mapa al arrastrarlo. Falta la prueba en teléfono, también una llamada entrante y una saliente.
 - **Express 1.6.24 (213), en Prueba interna de Google Play desde el 2026-12-25; reemplaza a la 212.** Google aceptó la subida automática después de que el propietario declarara el micrófono en primer plano. Release `single-app-android-qa-v1.6.24-build213-sha2a6b1443f74c-job4b8c95c6`. Corrige «Conectando…» al terminar una llamada con el teléfono bloqueado. Las llamadas de Stream entre dos Android ya conectan (dos seguidas con la 212, tras publicar `zego-call` v107); falta probar del pasajero al conductor y el bloqueo con la 213. Lleva también #909, #1194, #1195, #1196 y #1197. No se promueve a Producción sin orden del propietario.
 - **Express 1.6.23 (212), compilada y firmada el 2026-12-25; nunca entró en Google Play** (rechazo por la declaración de micrófono) y ya no hace falta subirla. El contador interno `app_release_gate` solo avanza cuando Play acepta la subida: si vuelve a pasar, hay que reservar el número siguiente con una migración como `20261231100000_reserva_android_213` (aplicada, registrada como `20261225160346`) antes de pedir otra compilación.
