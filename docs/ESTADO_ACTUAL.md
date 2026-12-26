@@ -10,9 +10,9 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 |---|---|---|
 | Web de pasajeros y conductores `https://expressviajes.online/` | 1.6.26+215, con todo lo de `main` | Sola, al unir en `main` |
 | Portal de comercios `https://expressviajes.online/restaurantes/` y menú propio `/local/<nombre>` | El mismo despliegue de la web | Sola, al unir en `main` |
-| Panel `https://admin.expressviajes.online/` | 1.1.10+58 | Al unir en Adminexpress con `[deploy-admin-central]` |
+| Panel `https://admin.expressviajes.online/` | 1.1.11+59 | Al unir en Adminexpress con `[deploy-admin-central]` |
 | Android Express `com.express.usuario1` | 1.6.26 (215), en Google Play Producción al 100 %, marcada crítica y avisada el 2026-12-26 (290 destinatarios) | Solo si el propietario escribe «genera APK» |
-| Android del panel `com.expressdelivery.admin` | 1.1.10 (58), desde el 2026-12-26 | Se ofrece dentro de la app. No está en Google Play |
+| Android del panel `com.expressdelivery.admin` | 1.1.11 (59), desde el 2026-12-26 | Se ofrece dentro de la app. No está en Google Play |
 | Android de comercios «Express Aliados» (antes Express Restaurante) `com.expressdelivery.restaurante` | 2.0.10 (2010), con el nombre nuevo, en prueba interna desde el 2026-12-26 | 2.0.7 (2007) en Producción de Google Play, todavía con el nombre anterior bajo el icono |
 
 ## En espera del próximo APK
@@ -28,7 +28,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 - **Después de la 211 (#909):** el campo del código de WhatsApp y el registro de conductor ya no fallan. En la web, ya; en Android llega con el próximo APK.
 - **Express 1.6.21 (210), subida el 2026-12-24 a Prueba interna.** Lleva #1179, #1180, #1182, #1184 y #1185. Falta la prueba en teléfono; no se promueve a Producción sin orden del propietario.
 - **Express 1.6.20 (209), subida el 2026-12-24 a Prueba interna.** El inicio con los 4 servicios (#1179) no va en ella. Falta la prueba en teléfono; no se promueve a Producción sin orden del propietario. Lleva #1177 y además: #1118 a #1121, #1124 a #1129, #1131, #1132, #1137 y #1138, el ícono navideño, #1161 (la app se cerraba al elegir el destino en Android 14 o superior; arreglo probable, falta confirmarlo en un teléfono) y #1162 (esqueleto del Inicio del conductor).
-- **Panel:** nada pendiente. Express Admin 1.1.10 (58) vuelve a abrir «Aviso y actualización crítica» aunque haya otra versión en prueba interna; la 1.1.9 (57) lleva adicionales por barrio, ofertado y precio fijo, mapas y liquidaciones; la 1.1.8 (56) lleva las fotos de los pedidos de restaurante y súper, y la 1.1.7 (55), las del vehículo y de los envíos y los adicionales por zona; Express Restaurante 2.0.6 (2006), el módulo de envíos y la foto de la entrega, también en los pedidos de la app. Generados el 2026-12-24, sin probar en teléfono. El rediseño igual a la maqueta va en Express Admin 1.1.6 (54) y en Express Restaurante 2.0.4 (2004), generados el 2026-12-24. Qué quedó distinto en el panel y por qué: `Adminexpress/docs/CONTINUAR_MAQUETA_PANEL.md`.
+- **Panel:** nada pendiente. «Cambiar correo» del conductor puede borrar la cuenta vacía que ocupa el correo (web; en Express Admin, con la próxima APK). Express Admin 1.1.11 (59) dibuja en «En vivo» la zona real de la ciudad. Express Admin 1.1.10 (58) vuelve a abrir «Aviso y actualización crítica» aunque haya otra versión en prueba interna; la 1.1.9 (57) lleva adicionales por barrio, ofertado y precio fijo, mapas y liquidaciones; la 1.1.8 (56) lleva las fotos de los pedidos de restaurante y súper, y la 1.1.7 (55), las del vehículo y de los envíos y los adicionales por zona; Express Restaurante 2.0.6 (2006), el módulo de envíos y la foto de la entrega, también en los pedidos de la app. Generados el 2026-12-24, sin probar en teléfono. El rediseño igual a la maqueta va en Express Admin 1.1.6 (54) y en Express Restaurante 2.0.4 (2004), generados el 2026-12-24. Qué quedó distinto en el panel y por qué: `Adminexpress/docs/CONTINUAR_MAQUETA_PANEL.md`.
 
 ## Servicios por ciudad
 
