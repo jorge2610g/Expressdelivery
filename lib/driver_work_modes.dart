@@ -727,11 +727,19 @@ class _DriverWorkModesPageState extends State<DriverWorkModesPage>
     String two(int v) => v.toString().padLeft(2, '0');
     final balanceRow = DriverRow(
       key: const ValueKey('work-mode-balance'),
-      icon: Icons.account_balance_wallet_rounded,
+      icon: data.paused
+          ? Icons.pause_circle_filled_rounded
+          : Icons.account_balance_wallet_rounded,
+      tone: data.paused ? DriverTone.wait : DriverTone.blue,
       title: debt
           ? 'Debes ${driverMoney(-data.balance, data.currency)}'
           : 'Saldo ${driverMoney(data.balance, data.currency)}',
-      subtitle: data.canChoose ? null : 'Puedes deber hasta $limit',
+      // En pausa lo dice esta misma fila, sin otro aviso aparte.
+      subtitle: data.canChoose
+          ? null
+          : data.paused
+          ? 'En pausa hasta que recargues'
+          : 'Puedes deber hasta $limit',
       chip: 'Recargar',
       chipTone: DriverTone.blue,
       onTap: () => unawaited(_recharge()),
@@ -788,18 +796,6 @@ class _DriverWorkModesPageState extends State<DriverWorkModesPage>
       ],
     );
     if (data.canChoose) return [offered, fixed];
-    return [
-      fixed,
-      if (data.paused)
-        DriverBanner(
-          tone: DriverTone.wait,
-          icon: Icons.pause_circle_filled_rounded,
-          title: 'Precio fijo en pausa',
-          text: 'Llegaste al límite de $limit. Recarga o compra un plan.',
-          action: 'Recargar',
-          onAction: () => unawaited(_recharge()),
-        ),
-      offered,
-    ];
+    return [fixed, offered];
   }
 }

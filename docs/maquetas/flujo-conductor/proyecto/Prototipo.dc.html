@@ -1129,11 +1129,11 @@ class Component extends DCLogic {
       // efectivo: sin plan solo precio fijo, encendido solo; en pausa sale apagado
       const on = { mo: !!st.mp && !!st.mo, mf: st.mp ? !!st.mf : !mPausa }, toPlans = page('sub', { ws: 'nosub' });
       const flip = (k) => () => { if (!st.mp) return k === 'mo' ? toPlans() : mPausa ? mTop() : set({ sh: null, toast: ['Sin plan recibes solo precio fijo', '', 'Ver planes', toPlans] }); const o = k === 'mo' ? 'mf' : 'mo'; if (on[k] && !on[o]) return say2('Elige al menos uno'); set({ [k]: !on[k], toast: null }); };
-      const saldo = { ic: 'account_balance_wallet', t: st.ms < 0 ? 'Debes ' + BsN(-st.ms) : 'Saldo ' + BsN(st.ms), s: st.mp ? '' : 'Puedes deber hasta ' + BsN(LIM), chip: 'Recargar', cs: 'blue', noch: true, go: mTop };
+      const saldo = { ic: mPausa ? 'pause_circle' : 'account_balance_wallet', tone: mPausa ? 'wait' : undefined, t: st.ms < 0 ? 'Debes ' + BsN(-st.ms) : 'Saldo ' + BsN(st.ms), s: st.mp ? '' : mPausa ? 'En pausa hasta que recargues' : 'Puedes deber hasta ' + BsN(LIM), chip: 'Recargar', cs: 'blue', noch: true, go: mTop };
       const ofertado = { rows: list([{ t: 'Ofertado', s: st.mp ? 'Con tu plan. Sin beneficios.' : 'Con un plan recibes también ofertados, sin comisión.', sw: 1, on: on.mo, go: flip('mo') },
         st.mp ? { ic: 'workspace_premium', tone: 'ok', t: 'Plan activo', s: 'Hasta el 28/12', go: page('sub', { ws: null }) } : { ic: 'workspace_premium', tone: 'wait', t: 'Sin plan vigente', chip: 'Ver planes', cs: 'blue', noch: true, go: toPlans }]) };
       const fijo = { rows: list([{ t: 'Precio fijo', s: st.mp ? 'Sin comisión con tu plan. Con cupones y adicionales.' : 'Pagas 10 % por viaje. Con cupones y adicionales.', sw: 1, on: on.mf, go: flip('mf') }, ...(!st.mp || st.ms < 0 ? [saldo] : [])]) };
-      return { t: 'Qué viajes recibo', back: 'prof', b: st.mp ? [ofertado, fijo] : [fijo, ...(mPausa ? [note('wait', 'pause_circle', 'Precio fijo en pausa', 'Llegaste al límite de ' + BsN(LIM) + '. Recarga o compra un plan.', 'Recargar', mTop)] : []), ofertado] };
+      return { t: 'Qué viajes recibo', back: 'prof', b: st.mp ? [ofertado, fijo] : [fijo, ofertado] };
     };
     SH.mtop = () => ['Recargar billetera', [inp('Monto', 'amt', 'numeric', 1), seg([['20', 'Bs 20'], ['50', 'Bs 50'], ['100', 'Bs 100']], String(st.amt), (k) => set({ amt: k })), { text: 'Ingresa el monto que deseas agregar a tu billetera.' }, btn('Continuar al pago', () => set({ sh: 'pay', ws: 'bob' }))]];
     if (st.md) {
