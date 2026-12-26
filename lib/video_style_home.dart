@@ -1186,6 +1186,9 @@ class PassengerMapHome extends StatefulWidget {
   /// Restaurante y Súper: su portada la abre la estructura principal.
   final void Function(String key, [MarketEntry? entry])? onOpenMarketService;
 
+  /// Sin cobertura, el inicio que se ve al salir de lo que está en curso.
+  final Widget Function(Widget inProgress)? outOfCoverageHome;
+
   const PassengerMapHome({
     super.key,
     required this.service,
@@ -1221,6 +1224,7 @@ class PassengerMapHome extends StatefulWidget {
     this.homeServices = const ['ride'],
     this.homeSoonServices = const [],
     this.onOpenMarketService,
+    this.outOfCoverageHome,
   });
 
   @override
@@ -4097,23 +4101,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     try {
       final rides = await widget.service.myRideRequests(limit: 10);
       if (!mounted) return;
-      final saved = cachedData?.saved ?? const <Map<String, dynamic>>[];
-      final known = {
-        for (final name in const ['casa', 'trabajo'])
-          passengerSavedPlace(saved, name)?['address']?.toString(),
-      };
-      for (final ride in rides) {
-        final address = ride['destination_address']?.toString().trim() ?? '';
-        if (ride['service_mode'] == 'parcel' ||
-            isExpressPlaceholderAddress(address) ||
-            known.contains(address) ||
-            asDouble(ride['destination_latitude']) == null ||
-            asDouble(ride['destination_longitude']) == null) {
-          continue;
-        }
-        setState(() => _recentRide = ride);
-        return;
-      }
+      final recent = passengerRecentRide(
+          rides, cachedData?.saved ?? const <Map<String, dynamic>>[]);
+      if (recent != null) setState(() => _recentRide = recent);
     } catch (_) {
       // Sin historial no hay fila de reciente.
     }
@@ -4147,39 +4137,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     if (choice.when != null) _openService(_homeRideType);
   }
 
-  List<PassengerHomePlace> _homePlaces(List<Map<String, dynamic>> saved) {
-    PassengerHomePlace fixed(String key, String name, IconData icon) {
-      final row = passengerSavedPlace(saved, key);
-      return PassengerHomePlace(
-        icon: icon,
-        name: name,
-        address: row?['address']?.toString() ?? 'Agregar',
-        onTap:
-            row == null ? widget.onSavedPlaces : () => _applySavedPlace(row),
-      );
-    }
-
-    final recent = _recentRide;
-    final parts = (recent?['destination_address']?.toString() ?? '').split(',');
-    return [
-      fixed('casa', 'Casa', Icons.home_outlined),
-      fixed('trabajo', 'Trabajo', Icons.work_outline_rounded),
-      if (recent != null)
-        PassengerHomePlace(
-          icon: Icons.history_rounded,
-          name: parts.first.trim(),
-          address: parts.length > 1
-              ? parts.skip(1).join(',').trim()
-              : 'Destino reciente',
-          onTap: () => _applySavedPlace({
-            'address': recent['destination_address'],
-            'latitude': recent['destination_latitude'],
-            'longitude': recent['destination_longitude'],
-          }),
-        ),
-    ];
-  }
-
   final _homeFeed = PassengerHomeFeedStore();
 
   Widget _buildHome(_PassengerStateData? data, {required bool serviceActive}) {
@@ -4189,6 +4146,12 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final autos = rideServices.any((s) =>
         s['coming_soon'] != true && s['vehicle_type'] != 'motorcycle');
     final pending = data?.pendingRating;
+    final inProgress = PassengerInProgressSection(
+      controller: _inProgress,
+      onOpen: (item) => unawaited(_openInProgress(item)),
+    );
+    final outside = widget.outOfCoverageHome;
+    if (outside != null) return outside(inProgress);
     return PassengerHomeView(
       bell: widget.bell,
       sectionsShown: _homeFeed,
@@ -4200,14 +4163,16 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         longitude: current?.longitude,
         onOpen: (key, [entry]) => widget.onOpenMarketService?.call(key, entry),
       ),
-      inProgress: PassengerInProgressSection(
-        controller: _inProgress,
-        onOpen: (item) => unawaited(_openInProgress(item)),
-      ),
+      inProgress: inProgress,
       whenLabel: passengerScheduleShortLabel(scheduledFor),
       onWhen: () => unawaited(_chooseHomeSchedule()),
       onSearch: () => _openService(_homeRideType),
-      places: _homePlaces(data?.saved ?? const []),
+      places: passengerHomePlaces(
+        saved: data?.saved ?? const [],
+        recent: _recentRide,
+        onAdd: widget.onSavedPlaces,
+        onPick: _applySavedPlace,
+      ),
       services: widget.homeServices,
       soonServices: widget.homeSoonServices,
       onService: _openService,

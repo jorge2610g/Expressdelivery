@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import 'design/passenger_palette.dart';
+import 'map_provider.dart' show isExpressPlaceholderAddress;
 import 'passenger_nearby.dart';
 import 'passenger_service_bar.dart';
 
@@ -31,12 +32,77 @@ Map<String, dynamic>? passengerSavedPlace(
   return null;
 }
 
+double? _coordinate(Object? value) => double.tryParse('${value ?? ''}');
+
+/// Último destino distinto de Casa y Trabajo; null si no hay.
+Map<String, dynamic>? passengerRecentRide(
+  List<Map<String, dynamic>> rides,
+  List<Map<String, dynamic>> saved,
+) {
+  final known = {
+    for (final name in const ['casa', 'trabajo'])
+      passengerSavedPlace(saved, name)?['address']?.toString(),
+  };
+  for (final ride in rides) {
+    final address = ride['destination_address']?.toString().trim() ?? '';
+    if (ride['service_mode'] == 'parcel' ||
+        isExpressPlaceholderAddress(address) ||
+        known.contains(address) ||
+        _coordinate(ride['destination_latitude']) == null ||
+        _coordinate(ride['destination_longitude']) == null) {
+      continue;
+    }
+    return ride;
+  }
+  return null;
+}
+
+/// Filas Casa, Trabajo y el último destino. [onPick] recibe el lugar tocado y
+/// [onAdd] se llama si Casa o Trabajo todavía no están guardados.
+List<PassengerHomePlace> passengerHomePlaces({
+  required List<Map<String, dynamic>> saved,
+  required Map<String, dynamic>? recent,
+  required VoidCallback onAdd,
+  required ValueChanged<Map<String, dynamic>> onPick,
+}) {
+  PassengerHomePlace fixed(String key, String name, IconData icon) {
+    final row = passengerSavedPlace(saved, key);
+    return PassengerHomePlace(
+      icon: icon,
+      name: name,
+      address: row?['address']?.toString() ?? 'Agregar',
+      onTap: row == null ? onAdd : () => onPick(row),
+    );
+  }
+
+  final parts = (recent?['destination_address']?.toString() ?? '').split(',');
+  return [
+    fixed('casa', 'Casa', Icons.home_outlined),
+    fixed('trabajo', 'Trabajo', Icons.work_outline_rounded),
+    if (recent != null)
+      PassengerHomePlace(
+        icon: Icons.history_rounded,
+        name: parts.first.trim(),
+        address: parts.length > 1
+            ? parts.skip(1).join(',').trim()
+            : 'Destino reciente',
+        onTap: () => onPick({
+          'address': recent['destination_address'],
+          'latitude': recent['destination_latitude'],
+          'longitude': recent['destination_longitude'],
+        }),
+      ),
+  ];
+}
+
 /// Inicio del pasajero: pantalla blanca, sin mapa de fondo.
 /// Especificación: docs/maquetas/flujo-pasajero/ESPECIFICACION.md, 4.1.
 class PassengerHomeView extends StatelessWidget {
   final Widget? bell;
   final String whenLabel;
-  final VoidCallback onWhen;
+
+  /// Sin él no se ve el botón de cuándo (sin cobertura no se programa).
+  final VoidCallback? onWhen;
   final VoidCallback onSearch;
   final List<PassengerHomePlace> places;
 
@@ -48,6 +114,9 @@ class PassengerHomeView extends StatelessWidget {
   final ValueChanged<String> onService;
   final Widget Function(String key) artBuilder;
   final NearbyCard? nearby;
+
+  /// En el sitio de «Cerca de ti» cuando no hay servicio donde está.
+  final Widget? coverage;
 
   /// «En curso»: viajes, envíos y pedidos activos. Va sobre el buscador.
   final Widget? inProgress;
@@ -65,8 +134,8 @@ class PassengerHomeView extends StatelessWidget {
   const PassengerHomeView({
     super.key,
     this.bell,
-    required this.whenLabel,
-    required this.onWhen,
+    this.whenLabel = 'Ahora',
+    this.onWhen,
     required this.onSearch,
     required this.places,
     required this.services,
@@ -74,6 +143,7 @@ class PassengerHomeView extends StatelessWidget {
     required this.onService,
     required this.artBuilder,
     this.nearby,
+    this.coverage,
     this.inProgress,
     this.notices = const [],
     this.footer = const [],
@@ -128,35 +198,37 @@ class PassengerHomeView extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Material(
-                    color: PassengerPalette.surface(context),
-                    borderRadius: BorderRadius.circular(22),
-                    child: InkWell(
-                      key: const ValueKey('passenger-home-when'),
+                  if (onWhen != null) ...[
+                    const SizedBox(width: 8),
+                    Material(
+                      color: PassengerPalette.surface(context),
                       borderRadius: BorderRadius.circular(22),
-                      onTap: onWhen,
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 44),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.schedule_rounded, size: 17, color: text),
-                            const SizedBox(width: 6),
-                            Text(
-                              whenLabel,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: text,
+                      child: InkWell(
+                        key: const ValueKey('passenger-home-when'),
+                        borderRadius: BorderRadius.circular(22),
+                        onTap: onWhen,
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 44),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.schedule_rounded, size: 17, color: text),
+                              const SizedBox(width: 6),
+                              Text(
+                                whenLabel,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: text,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -430,6 +502,11 @@ class PassengerHomeView extends StatelessWidget {
                     ),
                     Padding(padding: _side, child: nearby!),
                   ],
+                  if (coverage != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+                      child: coverage!,
+                    ),
                   for (final item in footer)
                     Padding(padding: _side, child: item),
                   if (_allServices && sections != null) sections!,

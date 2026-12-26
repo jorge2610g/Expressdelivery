@@ -42,9 +42,8 @@ import 'money_format.dart';
 import 'passenger_benefits_page.dart';
 import 'passenger_service_bar.dart';
 import 'passenger_support_pages.dart';
-import 'passenger_landing_artwork.dart';
+import 'passenger_outside_coverage.dart';
 import 'passenger_ads.dart';
-import 'content_sized_collections.dart';
 import 'phone_utils.dart';
 import 'phone_country_location.dart';
 import 'edit_profile_dialog.dart';
@@ -957,6 +956,23 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
   }
 }
 
+/// El inicio del pasajero con su barra, para las pruebas de widget.
+@visibleForTesting
+Widget passengerShellForTest({
+  required ExpressService service,
+  required Map<String, dynamic> landing,
+  double? latitude,
+  double? longitude,
+}) =>
+    _CustomerShell(
+      service: service,
+      onSwitchMode: () {},
+      onExit: () {},
+      initialPassengerLanding: landing,
+      initialPassengerLatitude: latitude,
+      initialPassengerLongitude: longitude,
+    );
+
 class _CustomerShell extends StatefulWidget {
   final ExpressService service;
   final VoidCallback onSwitchMode;
@@ -1174,6 +1190,10 @@ class _CustomerShellState extends State<_CustomerShell> {
             if (!mounted ||
                 _blockedByCurrentTrip(
                     'Termina tu viaje actual antes de pedir otro.')) {
+              return;
+            }
+            if (_coverageMissing) {
+              _showPassengerCoverageNotice();
               return;
             }
             setState(() {
@@ -1459,18 +1479,21 @@ class _CustomerShellState extends State<_CustomerShell> {
         LatLng(lat, lng),
         LatLng(position.latitude, position.longitude),
       );
-      if (km < 5) return;
+      final missing = _coverageMissing;
+      if (!missing && km < 5) return;
       final place = await widget.service.zoneContext(
         latitude: position.latitude,
         longitude: position.longitude,
         persistZone: false,
       );
       final zone = place['zone'];
-      if (place['inside_coverage'] != true ||
-          zone is! Map ||
-          zone['id']?.toString() == passengerLandingZone?['id']?.toString()) {
-        return;
-      }
+      final recovered = missing
+          // Sin cobertura basta con que aquí ya haya algún servicio.
+          ? _barModulesOf(place) != null
+          : place['inside_coverage'] == true &&
+              zone is Map &&
+              zone['id']?.toString() != passengerLandingZone?['id']?.toString();
+      if (!recovered) return;
       if (!mounted ||
           epoch != passengerLandingSelectionEpoch ||
           passengerServiceBusy ||
@@ -1594,67 +1617,47 @@ class _CustomerShellState extends State<_CustomerShell> {
     });
   }
 
-  /// Sin cobertura o sin servicios activos solo se ofrece «Viajes»: nunca se
-  /// anuncian servicios que no están activos.
-  static const _coverageUnavailableModules = <Map<String, dynamic>>[
-    <String, dynamic>{
-      'module_key': 'ride',
-      'title': 'Taxi',
-      'subtitle': 'Pide un viaje',
-    },
-  ];
+  /// Fuera de cobertura o sin servicios activos en la zona.
+  bool _coverageMissing = false;
+  bool _coverageWithoutServices = false;
+  bool _coverageBusy = false;
 
-  Future<void> _showPassengerCoverageNotice(
-    String module,
-    String message,
-  ) async {
-    final serviceName = switch (module) {
-      'ride' => 'Taxi',
-      'delivery' => 'Envíos',
-      'market' => 'Delivery',
-      _ => 'este servicio',
-    };
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        icon: const Icon(
-          Icons.location_off_rounded,
-          color: Color(0xFFB54708),
-          size: 42,
+  void _showPassengerCoverageNotice() => unawaited(
+        showPassengerCoverageNotice(
+          context,
+          noServices: _coverageWithoutServices,
+          onChooseLocation: _choosePassengerLocationManually,
         ),
-        title: const Text(
-          'Aún no hay cobertura en esta zona',
-          textAlign: TextAlign.center,
-        ),
-        content: Text(
-          '$message\n\nPor ahora no puedes solicitar $serviceName desde aquí. '
-          'Puedes seguir usando el resto de Express.',
-          textAlign: TextAlign.center,
-        ),
-        actionsAlignment: MainAxisAlignment.center,
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Entendido'),
-          ),
-          OutlinedButton.icon(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              _choosePassengerLocationManually();
-            },
-            icon: const Icon(Icons.edit_location_alt_rounded),
-            label: const Text('Cambiar ubicación'),
-          ),
-          FilledButton.icon(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              _reloadPassengerLanding();
-            },
-            icon: const Icon(Icons.my_location_rounded),
-            label: const Text('Volver a detectar'),
-          ),
-        ],
-      ),
+      );
+
+  Widget _coverageHome({Widget? inProgress}) {
+    final latitude = passengerLandingLatitude;
+    final longitude = passengerLandingLongitude;
+    return PassengerOutsideCoverageHome(
+      service: widget.service,
+      bell: PassengerBellButton(service: widget.service),
+      position: latitude == null || longitude == null
+          ? null
+          : LatLng(latitude, longitude),
+      fallbackCenter: expressFallback,
+      noServices: _coverageWithoutServices,
+      busy: _coverageBusy,
+      revision: revision,
+      inProgress: inProgress,
+      onBlocked: _showPassengerCoverageNotice,
+      onChooseLocation: _choosePassengerLocationManually,
+      onRefresh: _reloadPassengerLanding,
+      onRecheck: () => unawaited(_followGpsCity()),
+      onSavedPlaces: _openSavedPlaces,
+      onOpenTrip: (item) {
+        ExpressService.setFocusedRideRequest(
+            item.kind == 'ride' ? item.id : null);
+        setState(() {
+          passengerHomeEpoch++;
+          selectedHomeModule =
+              item.service == 'delivery' ? 'delivery' : 'ride';
+        });
+      },
     );
   }
 
@@ -1704,7 +1707,7 @@ class _CustomerShellState extends State<_CustomerShell> {
       return IndexedStack(
         index: 1,
         children: [
-          _hasMapService
+          _hasMapService && !_coverageMissing
               ? _passengerMapHome(_lastMapModule)
               : const SizedBox.shrink(),
           marketPage,
@@ -1761,6 +1764,9 @@ class _CustomerShellState extends State<_CustomerShell> {
       homeServices: homeServices,
       homeSoonServices: homeSoonServices,
       onOpenMarketService: _openMarketService,
+      outOfCoverageHome: _coverageMissing
+          ? (inProgress) => _coverageHome(inProgress: inProgress)
+          : null,
       openDestinationPickerOnStart: quickDestinationOnEntry,
       initialRideCoupon: coupon,
       onOpenBenefits: _openBenefits,
@@ -1858,6 +1864,14 @@ class _CustomerShellState extends State<_CustomerShell> {
             });
           }
         }
+        final loaded = snapshot.data;
+        _coverageMissing = loaded != null &&
+            active == null &&
+            loaded['location_unavailable'] != true &&
+            loaded['country_change_declined'] != true;
+        _coverageWithoutServices =
+            _coverageMissing && loaded?['inside_coverage'] == true;
+        _coverageBusy = snapshot.connectionState == ConnectionState.waiting;
         final selected = selectedHomeModule;
         if (selected != null) return _passengerModulePage(selected);
         if (snapshot.connectionState == ConnectionState.waiting &&
@@ -1913,57 +1927,18 @@ class _CustomerShellState extends State<_CustomerShell> {
             ? Map<String, dynamic>.from(data['zone'] as Map)
             : const <String, dynamic>{};
 
-        if (data['inside_coverage'] != true) {
-          passengerFlowActive = false;
-          final message = data['availability_message']?.toString() ??
-              'Express todavía no está disponible en esta zona.';
-          final showNotice = (String module) =>
-              _showPassengerCoverageNotice(module, message);
-          return _PassengerLandingPage(
-            service: widget.service,
-            zoneId: zone['id']?.toString(),
-            zoneName: data['location_label']?.toString() ??
-                zone['name']?.toString() ??
-                zone['city']?.toString() ??
-                'Tu ubicación',
-            title: 'Explora Express',
-            subtitle: 'Puedes seguir usando la app. La cobertura se revisa '
-                'cuando intentas pedir un servicio.',
-            modules: _coverageUnavailableModules,
-            onRefresh: _reloadPassengerLanding,
-            onChooseLocation: _choosePassengerLocationManually,
-            onSelect: showNotice,
-            onQuickDestination: showNotice,
-          );
-        }
-
-        if (zone.isNotEmpty) {
+        if (data['inside_coverage'] == true && zone.isNotEmpty) {
           passengerLandingZone = Map<String, dynamic>.from(zone);
         }
-        final landing = data['landing'] is Map
-            ? Map<String, dynamic>.from(data['landing'] as Map)
-            : const <String, dynamic>{};
-        if (_barModulesOf(data) == null) {
-          passengerFlowActive = false;
-          const message = 'No hay servicios activos para tu ubicación.';
-          final showNotice = (String module) =>
-              _showPassengerCoverageNotice(module, message);
-          return _PassengerLandingPage(
-            service: widget.service,
-            zoneId: zone['id']?.toString(),
-            zoneName: data['location_label']?.toString() ??
-                zone['name']?.toString() ??
-                zone['city']?.toString() ??
-                'Tu ubicación',
-            title: 'Explora Express',
-            subtitle: 'Puedes seguir usando la app. La disponibilidad se '
-                'confirma al intentar pedir un servicio.',
-            modules: _coverageUnavailableModules,
-            onRefresh: _reloadPassengerLanding,
-            onChooseLocation: _choosePassengerLocationManually,
-            onSelect: showNotice,
-            onQuickDestination: showNotice,
-          );
+        if (_coverageMissing) {
+          if (passengerFlowActive) {
+            // La barra inferior se arma fuera de este builder.
+            passengerFlowActive = false;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) setState(() {});
+            });
+          }
+          return _coverageHome();
         }
 
         final zoneKey = zone['id']?.toString();
@@ -2000,6 +1975,10 @@ class _CustomerShellState extends State<_CustomerShell> {
     final messenger = ScaffoldMessenger.of(context);
     if (_blockedByCurrentTrip(
         'Termina tu viaje actual y después usa el cupón.')) {
+      return;
+    }
+    if (_coverageMissing) {
+      _showPassengerCoverageNotice();
       return;
     }
     if (!homeServices.contains('ride')) {
@@ -2280,288 +2259,6 @@ class _PassengerNeutralLoading extends StatelessWidget {
       child: const SizedBox.expand(
         child: SafeArea(
           child: ExpressSkeleton(ExpressSkeletonKind.home),
-        ),
-      ),
-    );
-  }
-}
-
-class _PassengerLandingPage extends StatefulWidget {
-  final ExpressService service;
-  final String? zoneId;
-  final String zoneName;
-  final String title;
-  final String subtitle;
-  final List<Map<String, dynamic>> modules;
-  final ValueChanged<String> onSelect;
-  final ValueChanged<String> onQuickDestination;
-  final VoidCallback onRefresh;
-  final VoidCallback onChooseLocation;
-
-  const _PassengerLandingPage({
-    required this.service,
-    required this.zoneId,
-    required this.zoneName,
-    required this.title,
-    required this.subtitle,
-    required this.modules,
-    required this.onSelect,
-    required this.onQuickDestination,
-    required this.onRefresh,
-    required this.onChooseLocation,
-  });
-
-  @override
-  State<_PassengerLandingPage> createState() => _PassengerLandingPageState();
-}
-
-class _PassengerLandingPageState extends State<_PassengerLandingPage> {
-  bool popupChecked = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowPopup());
-  }
-
-  Future<void> _maybeShowPopup() async {
-    if (popupChecked || !mounted) return;
-    popupChecked = true;
-    await showPassengerPopupAds(
-      context,
-      service: widget.service,
-      zoneId: widget.zoneId,
-    );
-  }
-
-  static const _cardColors = <String, List<Color>>{
-    'ride': [Color(0xFF155DD5), Color(0xFF4BA8FF)],
-    'delivery': [Color(0xFFFFA446), Color(0xFFFFCA79)],
-    'market': [Color(0xFF188665), Color(0xFF61C98E)],
-  };
-
-  String _moduleName(String key, String defaultName) => switch (key) {
-    'ride' => 'Viajes',
-    'delivery' => 'Envíos',
-    'market' => 'Delivery',
-    _ => defaultName,
-  };
-
-  Widget _serviceCard(Map<String, dynamic> module, double width) {
-    final key = module['module_key']?.toString() ?? 'ride';
-    final colors = _cardColors[key] ?? _cardColors['ride']!;
-    final name = _moduleName(key, module['title']?.toString() ?? 'Express');
-    final subtitle = switch (key) {
-      'ride' => 'Taxi y mototaxi',
-      'delivery' => 'Paquetes seguros',
-      'market' => 'Restaurantes y tiendas',
-      _ => module['subtitle']?.toString() ?? '',
-    };
-    final card = Material(
-      borderRadius: BorderRadius.circular(24), clipBehavior: Clip.antiAlias,
-      child: InkWell(onTap: () => widget.onSelect(key), child: Ink(
-        decoration: BoxDecoration(gradient: LinearGradient(colors: colors)),
-        padding: const EdgeInsets.all(16),
-        child: Column(mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(name, style: TextStyle(color: Colors.white,
-            fontSize: 22, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 4),
-          Text(subtitle,
-            style: const TextStyle(color: Colors.white, fontSize: 12,
-              fontWeight: FontWeight.w700)),
-          Align(alignment: Alignment.centerRight,
-            child: ExpressLandingArtwork(kind: key, size: 110)),
-          const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 20),
-        ]),
-      )),
-    );
-    return SizedBox(width: width, child: card);
-  }
-
-  Widget _quickAction({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required String module,
-    required bool dark,
-  }) {
-    return _quickActionBody(
-      icon: icon, title: title, subtitle: subtitle,
-      module: module, dark: dark);
-  }
-
-  Widget _quickActionBody({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required String module,
-    required bool dark,
-  }) => Material(
-        color: dark ? const Color(0xFF1E2A3D) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => widget.onQuickDestination(module),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 14, vertical: 15),
-            child: Row(children: [
-              Container(
-                width: 48, height: 48,
-                decoration: BoxDecoration(
-                  color: module == 'ride'
-                      ? const Color(0xFFE5F0FF) : const Color(0xFFFFEFDA),
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Icon(icon,
-                    color: module == 'ride'
-                      ? const Color(0xFF1C62BB) : const Color(0xFFDC8531)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: const TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w900,
-                  )),
-                  const SizedBox(height: 3),
-                  Text(subtitle, style: TextStyle(
-                    fontSize: 11, color: _experienceMuted(context),
-                  )),
-                ],
-              )),
-              const Icon(Icons.arrow_forward_ios_rounded, size: 16),
-            ]),
-          ),
-        ),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = _experienceDark(context);
-    final text = dark ? Colors.white : const Color(0xFF101828);
-    final muted = _experienceMuted(context);
-    final modules = widget.modules;
-    return SafeArea(
-      child: RefreshIndicator(
-        onRefresh: () async {
-          widget.onRefresh();
-        },
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 30),
-          children: [
-            Row(children: [
-              const ExpressOfficialLogo(size: 46, radius: 15),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Material(
-                  color: Colors.transparent,
-                  child: Semantics(
-                    button: true,
-                    label: 'Ubicación actual: ${widget.zoneName}. '
-                        'Toca para cambiarla.',
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: widget.onChooseLocation,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('EXPRESS', style: TextStyle(
-                              color: text,
-                              fontSize: 21,
-                              fontWeight: FontWeight.w900,
-                            )),
-                            Row(children: [
-                              Flexible(
-                                child: Text(
-                                  widget.zoneName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: muted,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Icon(Icons.edit_location_alt_rounded,
-                                  color: muted, size: 15),
-                            ]),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Actualizar servicios',
-                onPressed: widget.onRefresh,
-                icon: const Icon(Icons.refresh_rounded),
-              ),
-            ]),
-            const SizedBox(height: 22),
-            Text(widget.title, style: TextStyle(
-              color: text, fontSize: 28,
-              height: 1.08, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 5),
-            Text(widget.subtitle, style: TextStyle(
-              color: muted, fontSize: 14, fontWeight: FontWeight.w500)),
-            const SizedBox(height: 17),
-            PassengerAdSlot(service: widget.service, zoneId: widget.zoneId,
-              placement: 'home_landing'),
-            LayoutBuilder(builder: (context, constraints) {
-              final wide = constraints.maxWidth >= 650;
-              final gap = 12.0;
-              final width = wide
-                  ? (constraints.maxWidth - gap * (modules.length - 1)) /
-                      modules.length
-                  : 182.0;
-              return ContentSizedHorizontalList(
-                itemCount: modules.length,
-                itemBuilder: (context, i) => _serviceCard(modules[i], width),
-              );
-            }),
-            const SizedBox(height: 24),
-            Text('Accesos rápidos', style: TextStyle(
-              color: text, fontSize: 18, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 11),
-            if (modules.any((m) => m['module_key'] == 'ride'))
-              _quickAction(
-                dark: dark, icon: Icons.location_on_rounded,
-                title: '¿A dónde vamos?',
-                subtitle: 'Buscar destino de tu viaje',
-                module: 'ride',
-              ),
-            if (modules.any((m) => m['module_key'] == 'ride') &&
-                modules.any((m) => m['module_key'] == 'delivery'))
-              const SizedBox(height: 10),
-            if (modules.any((m) => m['module_key'] == 'delivery'))
-              _quickAction(
-                dark: dark, icon: Icons.inventory_2_rounded,
-                title: 'Enviar un paquete',
-                subtitle: 'Buscar dirección de entrega',
-                module: 'delivery',
-              ),
-            PassengerAdSlot(
-              service: widget.service,
-              zoneId: widget.zoneId,
-              placement: 'services_home',
-              compact: true,
-            ),
-            const SizedBox(height: 16),
-            PassengerAdSlot(
-              service: widget.service,
-              zoneId: widget.zoneId,
-              placement: 'passenger_landing_bottom',
-              compact: true,
-            ),
-          ],
         ),
       ),
     );

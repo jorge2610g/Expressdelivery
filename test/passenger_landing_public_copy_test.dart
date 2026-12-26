@@ -3,27 +3,37 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('out-of-coverage home keeps app navigation and gates only service taps', () {
-    final source = File('lib/connected_experience.dart').readAsStringSync();
-    expect(source, contains('modules: _coverageUnavailableModules'));
-    expect(source, contains('onSelect: showNotice'));
-    expect(source, contains('onQuickDestination: showNotice'));
-    expect(source, contains('Puedes seguir usando la app. La cobertura se revisa'));
-    expect(source, contains("'module_key': 'ride'"));
-    // Sin cobertura no se anuncian servicios que no están activos.
-    expect(source, isNot(contains("'module_key': 'delivery'")));
-    expect(source, isNot(contains("'module_key': 'market'")));
-    expect(source, contains('Aún no hay cobertura en esta zona'));
-    expect(source, isNot(contains('return _PassengerUnavailableArea(')));
+  test('sin cobertura se ve el inicio actual, no una portada aparte', () {
+    final shell = File('lib/connected_experience.dart').readAsStringSync();
+    final outside =
+        File('lib/passenger_outside_coverage.dart').readAsStringSync();
+    expect(shell, contains('return _coverageHome();'));
+    expect(shell, isNot(contains('_PassengerLandingPage')));
+    expect(shell, isNot(contains('_coverageUnavailableModules')));
+    expect(outside, contains('return PassengerHomeView('));
+    expect(outside, contains('services: const []'));
+    expect(outside, contains('Aún no llegamos a esta zona'));
+    expect(outside, contains('Aún no hay servicios aquí'));
+    // Ni publicidad, ni tarifas, ni conductores cerca.
+    for (final banned in [
+      'PassengerAdSlot',
+      'showPassengerPopupAds',
+      'NearbyDriversController',
+      'quote',
+    ]) {
+      expect(outside, isNot(contains(banned)), reason: banned);
+    }
   });
 
-  test('landing cards use responsive illustrated carousel rather than fixed icons', () {
-    final source = File('lib/connected_experience.dart').readAsStringSync();
-    expect(source, contains('ExpressLandingArtwork(kind: key'));
-    expect(source, isNot(contains('height: modules.length == 1 ? 150 : 158')));
-    expect(source, isNot(contains(
-      'Los servicios de esta pantalla dependen de la zona y de lo que administración tenga habilitado.',
-    )));
+  test('ya no queda el inicio del diseño antiguo', () {
+    final sources = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.dart'))
+        .map((file) => file.readAsStringSync())
+        .join('\n');
+    expect(sources, isNot(contains('Explora Express')));
+    expect(sources, isNot(contains('ExpressLandingArtwork')));
   });
 
   test('no user-visible administrative instructions remain in known screens', () {
@@ -42,6 +52,7 @@ void main() {
     ];
     final sources = <String>[
       'lib/connected_experience.dart',
+      'lib/passenger_outside_coverage.dart',
       'lib/video_style_home.dart',
       'lib/express_account_pages.dart',
       'lib/driver_setup.dart',
