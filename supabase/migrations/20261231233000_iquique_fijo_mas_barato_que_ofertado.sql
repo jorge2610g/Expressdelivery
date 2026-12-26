@@ -1,5 +1,5 @@
--- Precio fijo un poco más barato que el ofertado (propietario, 2026-12-26). Moto en Iquique, hoy solo Prueba:
--- se intercambian las dos tarifas. Ofertado: 1000 + 200/km, mínimo 1200. Fijo: 900 + 200/km, mínimo 1000.
+-- Precio fijo un poco más barato que el ofertado (propietario, 2026-12-26). Moto en Iquique:
+-- se intercambian las dos tarifas. `fare_rules` es compartida: vale para Prueba y para Producción. Ofertado: 1000 + 200/km, mínimo 1200. Fijo: 900 + 200/km, mínimo 1000.
 do $swap$
 declare z uuid; o public.fare_rules%rowtype; f public.fare_rules%rowtype;
 begin
