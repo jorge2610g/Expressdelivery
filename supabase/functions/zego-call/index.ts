@@ -384,7 +384,8 @@ async function emergencyAllowsStream(
       await streamPost(`${probe}/mark_ended`, {}).catch(() => {});
     } catch (failure) {
       if ((failure as any)?.outage) await reportStream(admin, false, userId, true, failure);
-      return false;
+      // Si respondió, aunque rechace la prueba, Stream ya no está caído.
+      if ((failure as any)?.outage !== false) return false;
     }
     const report = await reportStream(admin, true, userId, true);
     return report?.emergency === false;

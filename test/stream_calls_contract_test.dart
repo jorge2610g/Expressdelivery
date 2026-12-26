@@ -295,6 +295,8 @@ void main() {
       final probe = between(fn, 'const probe = ', 'const report = await');
       expect(probe, contains('streamPost(probe, {data: {created_by_id: me}})'));
       expect(probe, isNot(contains('ring')));
+      // Un rechazo de la prueba no deja a todos en ZEGO para siempre.
+      expect(fn, contains('if ((failure as any)?.outage !== false) return false;'));
       // Un error nuestro no decide ZEGO.
       expect(fn, contains("httpError(503, 'calls_check_unavailable'"));
     });
