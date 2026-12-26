@@ -59,6 +59,16 @@ void main() {
     expect(view, contains('driverAvailableBalance(balance, reserved)'));
   });
 
+  test('el plan no se paga con dinero apartado para un retiro', () {
+    final sql = File(
+      'supabase/migrations/20261231234500_plan_no_usa_dinero_de_retiro.sql',
+    ).readAsStringSync();
+    expect(sql, contains('pay_driver_subscription_with_country_wallet(bigint)'));
+    expect(sql, contains('pay_driver_subscription_with_wallet(bigint)'));
+    final page = File('lib/driver_subscription_page.dart').readAsStringSync();
+    expect(page, contains('driverAvailableBalance('));
+  });
+
   test('número de cuenta: solo dígitos, entre 5 y 20, acepta espacios y guiones', () {
     expect(cleanAccountNumber('1000 123-456'), '1000123456');
     expect(cleanAccountNumber('12ab'), isNull);

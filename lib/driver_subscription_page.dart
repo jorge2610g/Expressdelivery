@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
+import 'express_account_pages.dart' show driverAvailableBalance;
 import 'driver_notice_sheet.dart';
 import 'driver_page_kit.dart';
 
@@ -363,8 +364,16 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
           final wallet = Map<String, dynamic>.from(raw);
           final walletCurrency =
               (wallet['currency']?.toString() ?? '').toUpperCase();
-          final walletAmount = (wallet['balance'] as num?)?.toDouble() ??
-              double.tryParse(wallet['balance']?.toString() ?? '') ?? 0;
+          // Lo apartado para un retiro en revisión no paga el plan.
+          final withdrawal = await supabase
+              .rpc('driver_withdrawal_status_v1')
+              .timeout(const Duration(seconds: 15));
+          final walletAmount = driverAvailableBalance(
+            double.tryParse('${wallet['balance']}') ?? 0,
+            withdrawal is Map
+                ? double.tryParse('${withdrawal['pending_amount']}') ?? 0
+                : 0,
+          );
           final planAmount = (plan['amount'] as num?)?.toDouble() ??
               double.tryParse(plan['amount']?.toString() ?? '') ?? 0;
           final walletBalance = _money(walletAmount, walletCurrency);
