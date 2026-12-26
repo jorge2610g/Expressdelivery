@@ -847,6 +847,9 @@ class _DriverWorkModesPageState extends State<DriverWorkModesPage>
           title: 'Elige un plan para recibir ofertados',
           action: 'Ver planes',
           onAction: _plans,
+          // El servidor exige al menos uno elegido.
+          secondary: data.fixed ? 'Apagar ofertado' : null,
+          onSecondary: _saving ? null : () => unawaited(_save(false, true)),
         ),
       DriverSheetCard(
         children: [
@@ -875,6 +878,8 @@ class _DriverWorkModesPageState extends State<DriverWorkModesPage>
           icon: Icons.pause_circle_filled_rounded,
           title: 'Precio fijo en pausa',
           text: 'Recarga ${driverMoney(data.minBalance, data.currency)} o más',
+          secondary: data.offered ? 'Apagar precio fijo' : null,
+          onSecondary: _saving ? null : () => unawaited(_save(true, false)),
         ),
     ];
   }

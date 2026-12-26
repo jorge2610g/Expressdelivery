@@ -194,6 +194,7 @@ En la app (PR #1225 y #1226, `lib/driver_work_modes.dart`): encendido en Prueba 
 - Con los dos: plan para los ofertados y comisión solo en los fijos. Sin plan siguen los fijos si hay saldo; sin saldo siguen los ofertados si hay plan.
 - Mínimo Bs 5: por debajo, precio fijo queda «En pausa» (el interruptor sale apagado) y vuelve solo al recargar.
 - **Sin pagar no se enciende (2026-12-26):** sin plan, «Ofertado» sale apagado y tocarlo abre los planes; sin saldo, «Precio fijo» sale apagado y tocarlo pide la recarga. Al pagar se enciende solo. Donde el plan no es obligatorio, «Ofertado» no lo pide. Aviso de saldo bajo con menos de Bs 10. No se corta un viaje en curso.
+- Los avisos de «Qué viajes recibo» dejan apagar lo que no está pagado («Apagar ofertado» sin plan, «Apagar precio fijo» en pausa), solo si el otro está elegido.
 - Envíos y pedidos de restaurante: sin comisión, como hoy.
 - El cupón es parte del precio (no se llama «adicional»); el adicional por barrio va en su propia línea. Ejemplo: viaje Bs 7 · el pasajero paga Bs 5 · Express pone Bs 2 · Adicional Centro + Bs 1 · Comisión − Bs 0,70 · te queda Bs 7,30.
 
