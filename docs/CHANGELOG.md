@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1248) **Cambiar correo del conductor: liberar el correo de una cuenta vacía.** El panel puede borrar la cuenta de pasajero sin actividad que ocupa el correo y hacer el cambio en un paso; con actividad, o con un teléfono distinto al del conductor, no deja. Migración `20270101000000_liberar_correo_de_cuenta_vacia` (solo la usa la función del panel).
 - (PR #1247) **Maqueta del pasajero: tres efectos de movimiento.** La foto del local crece al entrar, el producto vuela al carrito y la ruta del pedido se dibuja al abrir el seguimiento. Solo maqueta, a la espera de la aprobación del propietario. Documentación: Express Admin 1.1.10 (58) publicado.
 - (PR #1246) **Android: el mapa ya no queda en blanco al volver al Inicio.** Al pasar de otra pestaña (por ejemplo Perfil) al Inicio, volver de otra pantalla o regresar a la app, se pide de nuevo el cuadro del mapa sin tener que moverlo. Llega con la próxima APK; falta probarlo en teléfono. Documentación: la 215 está en Producción de Google Play, obligatoria y avisada, y «Llamadas con Stream» quedó encendido en Producción (2026-12-26).
 - (PR #1245) **Express Aliados 2.0.10 (2010) a la prueba interna de Google Play.** Sin cambios en Producción.
