@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1245) **Express Aliados 2.0.10 (2010) a la prueba interna de Google Play.** Sin cambios en Producción.
 - (PR #1244) **Express Aliados: Google vuelve a la app, no a la web de pasajeros.** Página nueva `/aliados/entrar/`, que entrega el ingreso solo a la app Express Aliados. Los teléfonos lo reciben con la versión 2.0.10 (Express_Restaurante #31). Un correo sin restaurante ahora lee «Este correo no está registrado como restaurante. Entra con otra cuenta o pide a Express que registre tu local.» (web, app y maqueta).
 - (PR #1243) **Documentación: tres versiones entregadas el 2026-12-26.** Express 1.6.26 (215) y Express Aliados 2.0.9 (2009) en la prueba interna de Google Play; Express Admin 1.1.9 (57) ofrecida dentro de la app. Ninguna probada en teléfono; Producción no cambia.
 - (PR #1242) **Express Aliados 2.0.9 (2009): subida a la prueba interna de Google Play.** Lleva la salida automática cuando se cierra la sesión desde el servidor (Express_Restaurante #29 y #30). Producción sigue en la 2.0.7.
