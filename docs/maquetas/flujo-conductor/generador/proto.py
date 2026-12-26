@@ -19,7 +19,7 @@ def page(title, css, left, phone, js, ink):
 <meta charset="utf-8">
 <title>''' + title + '''</title>
 <script src="./support.js"></script>
-''' + ('<script>' + adicionales.SCRIPT + '</script>\n' if 'data-noche' in phone else '') + '''</head>
+''' + ('<script>' + adicionales.SCRIPT + '</script>\n' if 'data-barrios' in phone else '') + '''</head>
 <body>
 <x-dc>
 <helmet>

@@ -124,41 +124,31 @@
       }
       // Modo oscuro: paleta azul marino/grafito (fondo, agua, calles y letras)
       // sobre el estilo dark-v11. Se reaplica cada vez que se carga el estilo.
-      // night: colores «Noche» (lib/express_night_map.dart). Cambia los mismos
-      // valores que el oscuro, así se puede repintar sin recargar el estilo.
-      function paintDark(map, night) {
-        var land = night ? '#1e2636' : '#17233a';
-        var water = night ? '#0b2a6b' : '#0f1c33';
-        var building = night ? '#222b3d' : '#26385a';
-        var park = night ? '#1f3138' : '#17402f';
-        var nightRoad = ['match', ['get', 'class'],
-          ['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'primary_link'], '#46546f',
-          ['secondary', 'secondary_link', 'tertiary', 'tertiary_link'], '#38445d', '#2c364c'];
+      function paintDark(map) {
         try {
           var layers = map.getStyle().layers || [];
           var P = function (id, k, v) { try { map.setPaintProperty(id, k, v); } catch (e) {} };
           layers.forEach(function (l) {
             var id = l.id, t = l.type;
-            if (t === 'background') P(id, 'background-color', land);
+            if (t === 'background') P(id, 'background-color', '#17233a');
             else if (t === 'fill') {
-              if (/water/.test(id)) P(id, 'fill-color', water);
-              else if (/building/.test(id)) P(id, 'fill-color', building);
-              else if (id === 'landuse') P(id, 'fill-color', ['match', ['get', 'class'], ['park', 'grass', 'wood', 'scrub', 'pitch', 'golf_course', 'cemetery', 'agriculture'], park, land]);
-              else if (/national-park/.test(id)) P(id, 'fill-color', park);
-              else P(id, 'fill-color', land);
+              if (/water/.test(id)) P(id, 'fill-color', '#0f1c33');
+              else if (/building/.test(id)) P(id, 'fill-color', '#26385a');
+              else if (id === 'landuse') P(id, 'fill-color', ['match', ['get', 'class'], ['park', 'grass', 'wood', 'scrub', 'pitch', 'golf_course', 'cemetery', 'agriculture'], '#17402f', '#17233a']);
+              else if (/national-park/.test(id)) P(id, 'fill-color', '#17402f');
+              else P(id, 'fill-color', '#17233a');
             } else if (t === 'fill-extrusion') {
-              P(id, 'fill-extrusion-color', building);
+              P(id, 'fill-extrusion-color', '#26385a');
             } else if (t === 'line') {
               if (/road|bridge|tunnel|ferry/.test(id)) {
-                if (/case|casing/.test(id)) P(id, 'line-color', night ? land : '#121c30');
-                else if (night) P(id, 'line-color', nightRoad);
+                if (/case|casing/.test(id)) P(id, 'line-color', '#121c30');
                 else if (/motorway|trunk|primary|secondary/.test(id)) P(id, 'line-color', '#5b72a0');
                 else P(id, 'line-color', '#34476a');
-              } else if (/waterway/.test(id)) P(id, 'line-color', water);
-              else if (/admin/.test(id)) P(id, 'line-color', night ? '#38445d' : '#34445a');
+              } else if (/waterway/.test(id)) P(id, 'line-color', '#0f1c33');
+              else if (/admin/.test(id)) P(id, 'line-color', '#34445a');
             } else if (t === 'symbol') {
-              P(id, 'text-color', night ? '#8d9bb7' : '#ffffff');
-              P(id, 'text-halo-color', night ? '#181f2e' : '#17233a');
+              P(id, 'text-color', '#ffffff');
+              P(id, 'text-halo-color', '#17233a');
               P(id, 'text-halo-width', 1.4);
             }
           });
@@ -171,22 +161,20 @@
         if (localStorage.getItem('flutter.express_vector_map_enabled_v1') === 'true') load().catch(function () {});
       } catch (e) {}
       return {
-        create: function (el, token, dark, lat, lng, zoom, onLoaded, bearing, onFailed, night) {
+        create: function (el, token, dark, lat, lng, zoom, onLoaded, bearing, onFailed) {
           function fail() { try { if (onFailed) onFailed(); } catch (e) {} }
           var t0 = performance.now();
           var entry = { map: null, cam: [lng, lat, zoom, typeof bearing === 'number' ? bearing : 0] };
           maps.set(el, entry);
           // Mismo fondo que el estilo: nada de cuadrícula mientras carga.
-          entry.dark = dark;
-          entry.night = !!night;
-          try { el.style.backgroundColor = night ? '#1e2636' : dark ? '#17233a' : '#f2efe9'; } catch (e) {}
+          try { el.style.backgroundColor = dark ? '#17233a' : '#f2efe9'; } catch (e) {}
           load().then(function () {
             if (maps.get(el) !== entry) return;
             mapboxgl.accessToken = token;
             var map;
             try {
               map = new mapboxgl.Map({
-                container: el, style: style(entry.dark), center: [entry.cam[0], entry.cam[1]],
+                container: el, style: style(dark), center: [entry.cam[0], entry.cam[1]],
                 zoom: entry.cam[2], bearing: entry.cam[3], interactive: false, attributionControl: false,
                 fadeDuration: 0, trackResize: true
               });
@@ -199,7 +187,8 @@
               if (ev && !ev.sourceId && !ev.tile) fail();
             });
             entry.map = map;
-            map.on('style.load', function () { if (entry.dark) paintDark(map, entry.night); });
+            entry.dark = dark;
+            map.on('style.load', function () { if (entry.dark) paintDark(map); });
             // Mapbox GL solo escucha el tamaño de la ventana, no el del
             // contenedor: sin esto el mapa queda recortado al tamaño inicial.
             if (window.ResizeObserver) {
@@ -225,17 +214,10 @@
           entry.cam = [lng, lat, zoom, b];
           if (entry.map) entry.map.jumpTo({ center: [lng, lat], zoom: zoom, bearing: b });
         },
-        setDark: function (el, dark, night) {
+        setDark: function (el, dark) {
           var entry = maps.get(el);
-          try { el.style.backgroundColor = night ? '#1e2636' : dark ? '#17233a' : '#f2efe9'; } catch (e) {}
-          if (!entry) return;
-          var sameStyle = entry.dark === dark;
-          entry.dark = dark;
-          entry.night = !!night;
-          if (!entry.map) return;
-          // Entre oscuro y «Noche» el estilo es el mismo: solo se repinta.
-          if (!sameStyle) entry.map.setStyle(style(dark));
-          else if (dark) paintDark(entry.map, entry.night);
+          try { el.style.backgroundColor = dark ? '#17233a' : '#f2efe9'; } catch (e) {}
+          if (entry && entry.map) { entry.dark = dark; entry.map.setStyle(style(dark)); }
         },
         destroy: function (el) {
           var entry = maps.get(el); maps.delete(el);

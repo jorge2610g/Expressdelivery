@@ -124,7 +124,6 @@ import 'widgets/express_trip_card.dart';
 import 'marketplace_settlement_cards.dart';
 import 'driver_heat_layer.dart';
 import 'driver_zone_extras.dart';
-import 'express_night_map.dart';
 import 'driver_zone_extras_ui.dart';
 import 'driver_home_pieces.dart';
 import 'driver_notice_sheet.dart';
@@ -10716,15 +10715,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
   List<DriverHeatCell> driverHeatCells = const [];
   Timer? driverHeatTimer;
   late final DriverZoneExtrasController zoneExtras =
-      DriverZoneExtrasController(widget.service)
-        ..addListener(_onZoneExtrasChanged);
-  // Con los barrios a la vista y el tema oscuro, el mapa base va en «Noche».
-  bool _zonesShown = false;
-
-  void _onZoneExtrasChanged() {
-    if (!mounted || zoneExtras.showing == _zonesShown) return;
-    setState(() => _zonesShown = zoneExtras.showing);
-  }
+      DriverZoneExtrasController(widget.service);
   DateTime? driverLastLocationSyncAt;
   LatLng? driverLastSyncedPoint;
   double? driverLastSyncedHeading;
@@ -15383,10 +15374,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
         final markers = <Marker>[];
         final showHeat = data?.activeTrip == null && data?.activeDelivery == null;
         final approved = data?.profile['approval_status'] == 'approved';
-        final night = _zonesShown &&
-            approved &&
-            showHeat &&
-            _riderHomeDark(context);
+
 
 
         Map<String, dynamic>? driverPopupRide;
@@ -15559,16 +15547,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 Positioned.fill(
                   key: const ValueKey('driver-vector-basemap'),
                   child: ColoredBox(
-                    color: night
-                        ? expressNightLand
-                        : _riderHomeDark(context)
-                            ? const Color(0xFF17233A)
-                            : const Color(0xFFF2EFE9),
+                    color: _riderHomeDark(context)
+                        ? const Color(0xFF17233A)
+                        : const Color(0xFFF2EFE9),
                     child: ExpressVectorBasemap(
                       controller: driverVectorMap,
                       token: ExpressMapProvider.publicTokenForVectorMap,
                       dark: _riderHomeDark(context),
-                      night: night,
                       latitude: (current ?? expressFallback).latitude,
                       longitude: (current ?? expressFallback).longitude,
                       zoom: current == null ? 13 : 15,
@@ -15590,18 +15575,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 // Llave fija: al activar o quitar el mapa vectorial el
                 // FlutterMap no se recrea.
                 key: const ValueKey('driver-flutter-map'),
-                // Siempre presente: cambiar de tema no recrea el mapa.
-                child: ExpressNightBasemap(
-                  night: night,
-                  child: FlutterMap(
+                child: FlutterMap(
                   mapController: mapController,
                   options: MapOptions(
                     minZoom: 9,
                     backgroundColor: driverVectorMapTest
                         ? Colors.transparent
                         : ExpressMapProvider.mapBackground(
-                            _riderHomeDark(context),
-                            night: night),
+                            _riderHomeDark(context)),
                     initialCenter: current ?? expressFallback,
                     initialZoom: current == null ? 13 : 15,
                     onTap: (_, point) {
@@ -15630,8 +15611,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     },
                   ),
                   children: [
-                    if (!driverVectorMapTest)
-                      _expressMapTileLayer(context),
+                    if (!driverVectorMapTest) _expressMapTileLayer(context),
                     if (driverPopupJob == null && showHeat)
                       ListenableBuilder(
                         listenable:
@@ -15814,7 +15794,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
                       MarkerLayer(markers: markers, rotate: true),
                     const ExpressMapAttribution(),
                   ],
-                ),
                 ),
               ),
               if (driverVectorMapTest)

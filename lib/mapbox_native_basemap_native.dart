@@ -30,7 +30,6 @@ class ExpressMapboxNativeBasemap extends StatefulWidget {
     super.key,
     required this.token,
     required this.dark,
-    this.night = false,
     required this.latitude,
     required this.longitude,
     required this.zoom,
@@ -41,8 +40,6 @@ class ExpressMapboxNativeBasemap extends StatefulWidget {
 
   final String token;
   final bool dark;
-  /// Colores «Noche» (ver express_night_map.dart); implica [dark].
-  final bool night;
   final double latitude;
   final double longitude;
   final double zoom;
@@ -162,13 +159,6 @@ class _ExpressMapboxNativeBasemapState extends State<ExpressMapboxNativeBasemap>
   Future<void> _paintDark() async {
     final map = _map;
     if (map == null || !widget.dark) return;
-    // «Noche» cambia los mismos valores que el oscuro, así se puede volver de
-    // uno a otro repintando, sin recargar el estilo.
-    final night = widget.night;
-    final land = night ? '#1e2636' : '#17233a';
-    final water = night ? '#0b2a6b' : '#0f1c33';
-    final building = night ? '#222b3d' : '#26385a';
-    final park = night ? '#1f3138' : '#17402f';
     try {
       final layers = await map.getStyleLayers();
       Future<void> p(String id, String key, Object value) async {
@@ -182,12 +172,12 @@ class _ExpressMapboxNativeBasemapState extends State<ExpressMapboxNativeBasemap>
         final id = l.id;
         final t = l.type;
         if (t == 'background') {
-          await p(id, 'background-color', land);
+          await p(id, 'background-color', '#17233a');
         } else if (t == 'fill') {
           if (id.contains('water')) {
-            await p(id, 'fill-color', water);
+            await p(id, 'fill-color', '#0f1c33');
           } else if (id.contains('building')) {
-            await p(id, 'fill-color', building);
+            await p(id, 'fill-color', '#26385a');
           } else if (id == 'landuse') {
             // Parques, pasto, bosque y canchas en verde; el resto, como la tierra.
             await p(id, 'fill-color', [
@@ -203,39 +193,20 @@ class _ExpressMapboxNativeBasemapState extends State<ExpressMapboxNativeBasemap>
                 'cemetery',
                 'agriculture'
               ],
-              park,
-              land
+              '#17402f',
+              '#17233a'
             ]);
           } else if (id.contains('national-park')) {
-            await p(id, 'fill-color', park);
+            await p(id, 'fill-color', '#17402f');
           } else {
-            await p(id, 'fill-color', land);
+            await p(id, 'fill-color', '#17233a');
           }
         } else if (t == 'fill-extrusion') {
-          await p(id, 'fill-extrusion-color', building);
+          await p(id, 'fill-extrusion-color', '#26385a');
         } else if (t == 'line') {
           if (RegExp(r'road|bridge|tunnel|ferry').hasMatch(id)) {
             if (RegExp(r'case|casing').hasMatch(id)) {
-              await p(id, 'line-color', night ? land : '#121c30');
-            } else if (night) {
-              // El estilo oscuro junta las calles en pocas capas: el tono
-              // sale de la clase de cada calle.
-              await p(id, 'line-color', [
-                'match',
-                ['get', 'class'],
-                [
-                  'motorway',
-                  'motorway_link',
-                  'trunk',
-                  'trunk_link',
-                  'primary',
-                  'primary_link'
-                ],
-                '#46546f',
-                ['secondary', 'secondary_link', 'tertiary', 'tertiary_link'],
-                '#38445d',
-                '#2c364c'
-              ]);
+              await p(id, 'line-color', '#121c30');
             } else if (RegExp(r'motorway|trunk|primary|secondary')
                 .hasMatch(id)) {
               await p(id, 'line-color', '#5b72a0');
@@ -243,13 +214,13 @@ class _ExpressMapboxNativeBasemapState extends State<ExpressMapboxNativeBasemap>
               await p(id, 'line-color', '#34476a');
             }
           } else if (id.contains('waterway')) {
-            await p(id, 'line-color', water);
+            await p(id, 'line-color', '#0f1c33');
           } else if (id.contains('admin')) {
-            await p(id, 'line-color', night ? '#38445d' : '#34445a');
+            await p(id, 'line-color', '#34445a');
           }
         } else if (t == 'symbol') {
-          await p(id, 'text-color', night ? '#8d9bb7' : '#ffffff');
-          await p(id, 'text-halo-color', night ? '#181f2e' : '#17233a');
+          await p(id, 'text-color', '#ffffff');
+          await p(id, 'text-halo-color', '#17233a');
           await p(id, 'text-halo-width', 1.4);
         }
       }
@@ -312,8 +283,6 @@ class _ExpressMapboxNativeBasemapState extends State<ExpressMapboxNativeBasemap>
       unawaited(map
           .loadStyleURI(widget.dark ? _darkStyle : _lightStyle)
           .catchError((_) {}));
-    } else if (oldWidget.night != widget.night) {
-      unawaited(_paintDark());
     }
     if (oldWidget.latitude != widget.latitude ||
         oldWidget.longitude != widget.longitude ||

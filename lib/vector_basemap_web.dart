@@ -44,7 +44,6 @@ class ExpressVectorBasemap extends StatefulWidget {
     required this.controller,
     required this.token,
     required this.dark,
-    this.night = false,
     required this.latitude,
     required this.longitude,
     required this.zoom,
@@ -56,8 +55,6 @@ class ExpressVectorBasemap extends StatefulWidget {
   final VectorBasemapController controller;
   final String token;
   final bool dark;
-  /// Colores «Noche» (ver express_night_map.dart); implica [dark].
-  final bool night;
   final double latitude;
   final double longitude;
   final double zoom;
@@ -116,18 +113,16 @@ class _ExpressVectorBasemapState extends State<ExpressVectorBasemap> {
       }).toJS,
       vectorBasemapBearing(widget.rotation).toJS,
       (() => _fail()).toJS,
-      widget.night.toJS,
     ]);
   }
 
   @override
   void didUpdateWidget(covariant ExpressVectorBasemap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.dark != widget.dark || oldWidget.night != widget.night) {
+    if (oldWidget.dark != widget.dark) {
       _glue?.callMethodVarArgs<JSAny?>('setDark'.toJS, <JSAny?>[
         _element as JSObject,
         widget.dark.toJS,
-        widget.night.toJS,
       ]);
     }
   }

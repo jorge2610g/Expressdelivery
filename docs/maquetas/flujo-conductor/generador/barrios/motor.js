@@ -112,27 +112,3 @@ const Z=ZDEF.map(([name,def],id)=>{
 const zoneAt=(x,y)=>{for(const z of Z){const b=z.bb;if(x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3]&&inside(z.lite,x,y))return z}return null};
 const field=(z,x,y)=>{let f=0;for(const[fx,fy,w,s]of z.foci)f=Math.max(f,w*Math.exp(-((x-fx)**2+(y-fy)**2)/(2*s*s*.72)));return f};
 
-/* ---------- mapa base ---------- */
-const LINES=[[],[],[]],ZST=Z.map(()=>[new Path2D(),new Path2D(),new Path2D()]),FLAT=[new Path2D(),new Path2D(),new Path2D()];
-for(const[c,,f]of D.calles){
- const p=pairs(f);const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);
- LINES[c].push({p,b:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]});
- FLAT[c].moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length;i++)FLAT[c].lineTo(p[i][0],p[i][1]);
- const q=resample(p,60);let last=null;
- for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i],z=zoneAt((a[0]+b[0])/2,(a[1]+b[1])/2);
-  if(z){const P=ZST[z.id][c];if(last!==z.id)P.moveTo(a[0],a[1]);P.lineTo(b[0],b[1])}last=z?z.id:null}
-}
-const GREEN=D.verde.map(pairs),BEACH=D.playa.map(f=>pairs(f.flat?f.flat():f));
-const green=new Path2D();for(const g of GREEN)green.addPath(pathOf(g));
-const beach=new Path2D();for(const g of BEACH)beach.addPath(pathOf(g));
-const sea=pathOf(SEA),shore=pathOf(coastLine,false);
-const islets=new Path2D();for(const s of COAST.closed)islets.addPath(pathOf(s));
-
-const NAMES={'Avenida Arturo Prat Chacón':'Av. Arturo Prat','Avenida La Tirana':'Av. La Tirana','Avenida Circunvalación':'Av. Circunvalación',"Libertador Bernardo O'Higgins":"Av. O'Higgins",'Héroes de la Concepción':'Héroes de la Concepción','Tadeo Haenke':'Tadeo Haenke','Avenida Salvador Allende Gossens':'Av. Salvador Allende','Sotomayor':'Sotomayor','Avenida Francisco Bilbao':'Av. Francisco Bilbao'};
-const ANCH=[];
-for(const[c,n,f]of D.calles){const t=NAMES[n];if(!t)continue;const p=pairs(f);
- for(let i=0;i<p.length-1;i++){let j=i+1;const a=p[i];const ang=Math.atan2(p[j][1]-a[1],p[j][0]-a[0]);
-  while(j+1<p.length){const g=Math.atan2(p[j+1][1]-a[1],p[j+1][0]-a[0]);if(Math.abs(Math.atan2(Math.sin(g-ang),Math.cos(g-ang)))>.06)break;j++}
-  const b=p[j],len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<90)continue;
-  const parts=Math.max(1,Math.floor(len/450));for(let k=0;k<parts;k++){const u=(k+.5)/parts,x=lerp(a[0],b[0],u),y=lerp(a[1],b[1],u);ANCH.push({t,c,x,y,x2:x+(b[0]-a[0])/len*40,y2:y+(b[1]-a[1])/len*40,len:len/parts})}i=j-1}}
-ANCH.sort((a,b)=>a.c-b.c||b.len-a.len);

@@ -10,8 +10,8 @@ import 'package:latlong2/latlong.dart';
 import 'driver_heat_layer.dart' show DriverHeatCell;
 import 'driver_page_kit.dart';
 
-// Calor y adicionales en un solo mapa («Noche», maqueta del conductor,
-// pantalla 12). Modelo, geometría y capa del mapa.
+// Calor y adicionales en un solo mapa (maqueta del conductor, pantalla 12).
+// Modelo, geometría y capa que va encima del mapa base de siempre.
 
 double? _number(Object? value) =>
     value is num ? value.toDouble() : double.tryParse('$value');
@@ -283,9 +283,13 @@ double zoneExtraHexPx(double zoom) =>
 // La geometría se guarda en píxeles del acercamiento 16.
 const _baseZoom = 16.0;
 
-/// Azul marino y azul de la versión clara.
+/// Azul Express: píldora del monto y borde en claro; en oscuro el borde va
+/// más claro para que se vea sobre el mapa.
+const zoneExtraBlue = Color(0xFF0B57D0);
+const _zoneBlueOnDark = Color(0xFF6EA8FF);
+
+/// Barrio tocado y globo del conductor en claro.
 const zoneExtraNavy = Color(0xFF0B2A5B);
-const _zoneBlue = Color(0xFF0B57D0);
 const _blobReach = 2.4;
 
 typedef _Blob = ({Offset at, double radius, double weight});
@@ -405,7 +409,7 @@ class ZoneExtrasPainter extends CustomPainter {
   final Animation<double> progress;
   final String? selectedId;
 
-  /// Sigue el tema de la app: «Noche» o su versión clara.
+  /// Sigue el tema de la app.
   final bool dark;
   final Map<(int, int, int), _Cell> _cells;
 
@@ -468,15 +472,10 @@ class ZoneExtrasPainter extends CustomPainter {
           s.path,
           paint
             ..style = PaintingStyle.fill
+            // Translúcido: las calles y sus nombres se siguen leyendo.
             ..color = dark
-                ? Color.fromRGBO(37, 104, 240, (.2 + .26 * on) * strength)
-                // En claro, más calor es más azul: el mapa se sigue leyendo.
-                : Color.fromRGBO(
-                    11,
-                    87,
-                    208,
-                    (.04 + .26 * on) * (1 - .45 * detail) * strength,
-                  ),
+                ? Color.fromRGBO(91, 155, 255, (.04 + .13 * on) * strength)
+                : Color.fromRGBO(11, 87, 208, (.03 + .1 * on) * strength),
         );
       final t = Curves.easeInOut.transform(progress.value);
       final fade = (1 - detail * .65) * strength;
@@ -495,15 +494,16 @@ class ZoneExtrasPainter extends CustomPainter {
               ..shader = ui.Gradient.radial(
                 blob.at,
                 r,
+                // Calor suave.
                 dark
                     ? [
-                        Color.fromRGBO(125, 190, 255, .72 * a),
-                        Color.fromRGBO(46, 132, 255, .45 * a),
-                        const Color(0x002E84FF),
+                        Color.fromRGBO(110, 168, 255, .34 * a),
+                        Color.fromRGBO(91, 155, 255, .18 * a),
+                        const Color(0x005B9BFF),
                       ]
                     : [
-                        Color.fromRGBO(8, 52, 150, .55 * a),
-                        Color.fromRGBO(11, 87, 208, .3 * a),
+                        Color.fromRGBO(11, 87, 208, .26 * a),
+                        Color.fromRGBO(11, 87, 208, .13 * a),
                         const Color(0x000B57D0),
                       ],
                 const [0, .5, 1],
@@ -521,27 +521,22 @@ class ZoneExtrasPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round;
     for (final s in shown) {
       final on = math.min(1.0, intensity(s.place.id) * 5);
-      // Halo suave debajo de la línea fina.
+      // Halo que separa la línea de las calles.
       canvas.drawPath(
         s.path,
         line
-          ..strokeWidth = (dark ? 5 : 3.5 + 2 * on) / scale
+          ..strokeWidth = (2.5 + 2 * on) / scale
           ..color = dark
-              ? Color.fromRGBO(147, 197, 253, .06 + .12 * on)
-              : Color.fromRGBO(255, 255, 255, .45 + .45 * on),
+              ? Color.fromRGBO(8, 16, 34, .35 + .3 * on)
+              : Color.fromRGBO(255, 255, 255, .5 + .4 * on),
       );
+      final blue = dark ? _zoneBlueOnDark : zoneExtraBlue;
       canvas.drawPath(
         s.path,
         line
-          ..strokeWidth = (dark ? 1 + .4 * on : 1 + on) / scale
-          ..color = dark
-              ? Color.lerp(
-                  const Color(0x66EBF2FF),
-                  const Color(0xF2BFDBFE),
-                  on,
-                )!
-              // Sin nada, una línea tenue.
-              : Color.lerp(const Color(0x4D0B57D0), _zoneBlue, on)!,
+          ..strokeWidth = (1 + .8 * on) / scale
+          // Sin nada, una línea tenue.
+          ..color = blue.withValues(alpha: .35 + .65 * on),
       );
     }
     for (final s in shown) {
@@ -549,18 +544,18 @@ class ZoneExtrasPainter extends CustomPainter {
       canvas
         ..drawPath(
           s.path,
-          Paint()..color = Color(dark ? 0x21BFDBFE : 0x1A0B2A5B),
+          Paint()..color = Color(dark ? 0x14BFDBFE : 0x140B2A5B),
         )
         ..drawPath(
           s.path,
           line
-            ..strokeWidth = 10 / scale
-            ..color = Color(dark ? 0x5960A5FA : 0xE6FFFFFF),
+            ..strokeWidth = 8 / scale
+            ..color = Color(dark ? 0x665B9BFF : 0xE6FFFFFF),
         )
         ..drawPath(
           s.path,
           line
-            ..strokeWidth = (dark ? 2.8 : 4) / scale
+            ..strokeWidth = 3.5 / scale
             ..color = dark ? Colors.white : zoneExtraNavy,
         );
     }
@@ -633,21 +628,15 @@ class ZoneExtrasPainter extends CustomPainter {
       }
     }
     final tones = dark
-        ? const [(62, 134, 250), (86, 156, 255), (130, 190, 255)]
+        ? const [(91, 155, 255), (110, 168, 255), (147, 197, 253)]
         : const [(11, 87, 208), (11, 74, 186), (9, 60, 160)];
-    // En claro las celdas son suaves y las separa una línea blanca.
-    final edge = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = .8 / scale
-      ..color = Color.fromRGBO(255, 255, 255, .34 * detail);
     for (final entry in buckets.entries) {
       final (r, g, b) = tones[entry.key ~/ 32];
-      final alpha = (entry.key % 32) / 24;
       canvas.drawPath(
         entry.value,
-        Paint()..color = Color.fromRGBO(r, g, b, dark ? alpha : alpha * .46),
+        // Panal suave: no tapa las calles.
+        Paint()..color = Color.fromRGBO(r, g, b, (entry.key % 32) / 24 * .34),
       );
-      if (!dark) canvas.drawPath(entry.value, edge);
     }
   }
 
@@ -684,27 +673,9 @@ class ZoneExtrasPainter extends CustomPainter {
 
 typedef _Label = ({String id, LatLng point, bool small, double amount});
 
-const _labelHeight = 30.0, _labelTouch = 44.0, _driverClear = 18.0;
-const _labelShadows = [
-  Shadow(color: Color(0xE6050F28), blurRadius: 9, offset: Offset(0, 2)),
-  Shadow(color: Color(0x99081230), blurRadius: 3),
-];
-
-/// Halo blanco: el monto se lee sobre el mapa claro y sobre el calor fuerte.
-const _labelHalo = [
-  Shadow(color: Colors.white, blurRadius: 1, offset: Offset(1.6, 0)),
-  Shadow(color: Colors.white, blurRadius: 1, offset: Offset(-1.6, 0)),
-  Shadow(color: Colors.white, blurRadius: 1, offset: Offset(0, 1.6)),
-  Shadow(color: Colors.white, blurRadius: 1, offset: Offset(0, -1.6)),
-  Shadow(color: Colors.white, blurRadius: 1, offset: Offset(1.2, 1.2)),
-  Shadow(color: Colors.white, blurRadius: 1, offset: Offset(-1.2, -1.2)),
-  Shadow(color: Colors.white, blurRadius: 1, offset: Offset(1.2, -1.2)),
-  Shadow(color: Colors.white, blurRadius: 1, offset: Offset(-1.2, 1.2)),
-  Shadow(color: Colors.white, blurRadius: 7),
-  Shadow(color: Colors.white, blurRadius: 7),
-];
-
-/// Los barrios del mapa «Noche»: calor, panal de cerca y el monto donde hay
+const _labelTouch = 44.0, _driverClear = 18.0;
+const _pillX = 9.0, _pillY = 3.0;
+/// Los barrios sobre el mapa: calor, panal de cerca y el monto donde hay
 /// adicional. En reposo no se redibuja.
 class DriverZoneExtrasLayer extends StatefulWidget {
   final ZoneExtras extras;
@@ -900,13 +871,14 @@ class _DriverZoneExtrasLayerState extends State<DriverZoneExtrasLayer>
           '+${zoneExtraShortMoney(amount, widget.extras.currency)}';
       // Si grande no cabe en su barrio, se prueba chica.
       for (final small in [if (size >= 56) false, true]) {
-        final base = small ? 13.0 : _textSize(amount);
+        final base = small ? 12.0 : _textSize(amount);
         final measured = _measure(
           text,
           shape.place.id == widget.selectedZoneId ? base * 1.12 : base,
         );
-        final width = measured.width + 6;
-        final height = measured.height;
+        // La píldora: el texto más su relleno y el borde.
+        final width = measured.width + 2 * _pillX + 3;
+        final height = measured.height + 2 * _pillY + 3;
         Rect rect(Offset at) =>
             Rect.fromCenter(center: at, width: width, height: height);
         LatLng? point;
@@ -980,7 +952,7 @@ class _DriverZoneExtrasLayerState extends State<DriverZoneExtrasLayer>
               semantics:
                   '${shape.place.name}, adicional de '
                   '${driverMoney(l.amount, currency)}',
-              size: l.small ? 13 : _textSize(l.amount),
+              size: l.small ? 12 : _textSize(l.amount),
               selected: l.id == widget.selectedZoneId,
               onTap: leaving ? null : () => widget.onZone(l.id),
             ),
@@ -1072,13 +1044,13 @@ class _DriverZoneExtrasLayerState extends State<DriverZoneExtrasLayer>
 
   double _textSize(double amount) {
     final amounts = _amounts.values.toSet().toList()..sort();
-    if (amounts.length < 2) return 17.5;
+    if (amounts.length < 2) return 15;
     final i = math.max(0, amounts.indexOf(amount));
-    return 15.5 + 4.5 * i / (amounts.length - 1);
+    return 13.5 + 3 * i / (amounts.length - 1);
   }
 }
 
-/// «+$300»: blanco con sombra o azul marino con halo; se toca en 44 de alto.
+/// «+$300» en una píldora azul de Express; se toca en 44 de alto.
 class _Amount extends StatelessWidget {
   final String label;
   final String semantics;
@@ -1111,23 +1083,33 @@ class _Amount extends StatelessWidget {
         ),
         child: Center(
           widthFactor: 1,
-          child: SizedBox(
-            height: _labelHeight,
-            child: Center(
-              widthFactor: 1,
+          child: DecoratedBox(
+            key: const ValueKey('zone-extra-pill'),
+            decoration: BoxDecoration(
+              color: zoneExtraBlue,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.white, width: 1.5),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x40050F28),
+                  blurRadius: 8,
+                  offset: Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: _pillX,
+                vertical: _pillY,
+              ),
               child: Text(
                 label,
                 maxLines: 1,
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? Colors.white
-                      : zoneExtraNavy,
+                  color: Colors.white,
                   fontSize: selected ? size * 1.12 : size,
                   fontWeight: FontWeight.w900,
-                  shadows: Theme.of(context).brightness == Brightness.dark
-                      ? _labelShadows
-                      : _labelHalo,
                 ),
               ),
             ),

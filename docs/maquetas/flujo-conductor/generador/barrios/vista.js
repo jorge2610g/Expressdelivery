@@ -33,7 +33,7 @@ function unproj(v,u,w){
 root.innerHTML=PLANTILLA;
 {
  const n=root.firstElementChild,cv=n.querySelector('canvas');
- const v={i:0,el:n,cv,g:cv.getContext('2d'),h2:n.querySelector('h2'),p:n.querySelector('.head p'),keep:new Map(),names:new Map(),W:0,H:0,k:1,th:0,obst:[],hex:{lv:null,prev:null,t0:0},ph:n};
+ const v={i:0,el:n,cv,g:cv.getContext('2d'),h2:n.querySelector('h2'),p:n.querySelector('.head p'),keep:new Map(),W:0,H:0,k:1,th:0,obst:[],hex:{lv:null,prev:null,t0:0},ph:n};
  const bs=n.querySelector('.bands');
  BANDS.forEach((b,k)=>{const x=document.createElement('button');x.textContent=b[0];x.setAttribute('aria-pressed',k===band);x.onclick=()=>setBand(k);bs.appendChild(x)});
  n.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>stopSim()||zoomTo(cam.s*(+b.dataset.z>0?1.8:1/1.8),v.W/2,(v.free[1]+v.free[3])/2,v));
@@ -49,7 +49,6 @@ function modo(si){claro=si;root.classList.toggle('claro',si);
  root.querySelectorAll('[data-modo]').forEach(b=>{const on=(b.dataset.modo==='claro')===si;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
  shown='';if(sim)simCard();request()}
 function ayuda(si){root.querySelector('.ayuda').hidden=!si}
-function theme(){}
 function card(){
  if(sim)return;
  const me=zoneAt(...DRIVER),z=sel!=null?Z[sel]:me,a=z?PAY[band][z.id]:0,ahora=band===2;
@@ -76,7 +75,6 @@ function measure(v){
  v.free=[0,58,v.W,segTop];v.keep.clear();
 }
 function layout(keep){
- theme();
  for(const v of views){
   v.W=v.cv.clientWidth;v.H=v.cv.clientHeight;if(!v.W)continue;
   const d=Math.min(2.5,devicePixelRatio||1);v.dpr=d;v.cv.width=Math.round(v.W*d);v.cv.height=Math.round(v.H*d);

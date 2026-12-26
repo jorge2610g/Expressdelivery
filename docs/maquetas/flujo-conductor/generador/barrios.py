@@ -1,7 +1,9 @@
-"""El mapa «Noche» de la pantalla 12: el modelo 1 aprobado por el propietario (2026-12-25), con sus datos de Iquique.
-Junta los archivos de noche/ en un solo script que va dentro del prototipo: window.ExpressNoche(elemento) lo monta."""
-import json, os
-D = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'noche')
+"""El mapa de barrios de la pantalla 12, con los datos de Iquique, sobre el mapa base de Mapbox.
+Junta los archivos de barrios/ en un solo script que va dentro del prototipo: window.ExpressBarrios(elemento) lo monta.
+barrios/base/ guarda las capturas de Mapbox GL v3.9.4 (streets-v12, y dark-v11 con paintDark de web/index.html) y la
+caja que cubre cada una."""
+import base64, json, os
+D = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'barrios')
 def _l(n): return open(os.path.join(D, n), encoding='utf-8').read()
 def _svg(d, x=''): return f'<svg viewBox="0 0 24 24"{x}>{d}</svg>'
 def _nav(i, t, on=''): return f'<span{on}>{_svg(i)}{t}</span>'
@@ -26,7 +28,7 @@ PLANTILLA = ('<div class="phone">'
   + _nav('<path d="M6 20v-9M12 20V5M18 20v-6" stroke-width="3"/>', 'Ganancias')
   + _nav('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M15 10h6v4h-6a2 2 0 0 1 0-4z"/>', 'Billetera')
   + _nav('<circle cx="12" cy="8" r="3.600"/><path d="M5 20c.8-4 3.600-5.500 7-5.500s6.200 1.500 7 5.500"/>', 'Perfil')
-  + '</nav></div><div class="attr">Mapa © OpenStreetMap</div>'
+  + '</nav></div><div class="attr"><img class="logo" alt="Mapbox" src="LOGO">© Mapbox © OpenStreetMap</div>'
   '<div class="ayuda" hidden><button class="velo" data-cerrar aria-label="Cerrar"></button><div class="hoja" role="dialog" aria-label="Cómo funcionan los adicionales"><h3>Cómo funcionan los adicionales</h3>'
   + _paso('El azul muestra dónde piden', 'Si en un barrio faltan conductores, el adicional se enciende solo; cuando llegan, se apaga. También puede haber horarios fijos.')
   + _paso('Precio fijo y ofertados', 'Cuenta en los dos. Si en un barrio coinciden horario y demanda, se paga el mayor, no la suma.')
@@ -35,10 +37,17 @@ PLANTILLA = ('<div class="phone">'
   + _paso('Tienen un tope', 'Hay un máximo por día. Al llegar, el mapa deja de ofrecerlos hasta mañana.')
   + '<button class="ok" data-cerrar>Entendido</button></div></div></div>')
 
+def _fondos():
+    def uri(n):
+        with open(os.path.join(D, 'base', n + '.webp'), 'rb') as f:
+            return 'data:image/webp;base64,' + base64.b64encode(f.read()).decode()
+    return json.dumps({m: {n: uri(f'{n}-{m}') for n in ('lejos', 'medio', 'cerca')} for m in ('claro', 'oscuro')})
+
 def script():
     motor = _l('motor.js').replace('/*DATOS*/null', _l('iquique.json').strip())
-    partes = [motor, _l('dibujo.js'), _l('etiquetas.js'), _l('vista.js'), _l('sim.js'), _l('montaje.js')]
-    return ('window.ExpressNoche=function(root){"use strict";let dead=false;const PLANTILLA=' + json.dumps(PLANTILLA, ensure_ascii=False) + ';\n'
+    fondos = 'const FONDOS=' + _fondos() + ';\nconst CAJAS=' + _l('base/cajas.json').strip() + ';'
+    partes = [motor, fondos, _l('dibujo.js'), _l('etiquetas.js'), _l('vista.js'), _l('sim.js'), _l('montaje.js')]
+    return ('window.ExpressBarrios=function(root){"use strict";let dead=false;const PLANTILLA=' + json.dumps(PLANTILLA.replace('LOGO', _l('base/mapbox-logo.txt').strip().replace('"', "'")), ensure_ascii=False) + ';\n'
             + '\n'.join(partes) + '\n};')
 
-CSS = _l('noche.css')
+CSS = _l('barrios.css')

@@ -413,13 +413,13 @@ void showDriverZoneExtraPaid(BuildContext context, ZoneExtraTrip extra) {
   });
 }
 
-const _night = Color(0xF5131A2A);
-const _nightSoft = Color(0xFF1F2940);
-const _nightText = Color(0xFFFFFFFF);
-const _nightMuted = Color(0xFFA9B6CF);
+const _darkCard = Color(0xF5131A2A);
+const _darkSoft = Color(0xFF1F2940);
+const _darkText = Color(0xFFFFFFFF);
+const _darkMuted = Color(0xFFA9B6CF);
 // Con texto blanco encima, 4,5:1 como mínimo.
-const _nightBlue = Color(0xFF1F66DD);
-const _nightChipText = Color(0xFFD5DEEF);
+const _darkBlue = Color(0xFF1F66DD);
+const _darkChipText = Color(0xFFD5DEEF);
 
 /// Tarjeta con lo que paga el barrio, la barra de horas y la ayuda.
 class DriverZoneExtrasCard extends StatelessWidget {
@@ -438,9 +438,9 @@ class DriverZoneExtrasCard extends StatelessWidget {
     final slot = controller.slot;
     // La tarjeta sigue el tema de la app.
     final dark = PassengerPalette.isDark(context);
-    final text = dark ? _nightText : PassengerPalette.ink;
-    final muted = dark ? _nightMuted : PassengerPalette.inkSoft;
-    final chipOn = dark ? _nightBlue : PassengerPalette.blue;
+    final text = dark ? _darkText : PassengerPalette.ink;
+    final muted = dark ? _darkMuted : PassengerPalette.inkSoft;
+    final chipOn = dark ? _darkBlue : PassengerPalette.blue;
     final (title, detail) = zoneExtraCardText(
       data,
       slot: slot,
@@ -478,8 +478,8 @@ class DriverZoneExtrasCard extends StatelessWidget {
                     maxLines: 1,
                     style: TextStyle(
                       color: on
-                          ? _nightText
-                          : (dark ? _nightChipText : PassengerPalette.ink),
+                          ? _darkText
+                          : (dark ? _darkChipText : PassengerPalette.ink),
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
                     ),
@@ -496,7 +496,7 @@ class DriverZoneExtrasCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       decoration: BoxDecoration(
-        color: dark ? _night : PassengerPalette.surface(context),
+        color: dark ? _darkCard : PassengerPalette.surface(context),
         borderRadius: BorderRadius.circular(24),
         boxShadow: driverFloatShadow,
       ),
@@ -550,7 +550,7 @@ class DriverZoneExtrasCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
-                color: dark ? _nightSoft : PassengerPalette.gray,
+                color: dark ? _darkSoft : PassengerPalette.gray,
                 borderRadius: BorderRadius.circular(22),
               ),
               // Hasta 5 horarios se reparten el ancho; con más, se deslizan.

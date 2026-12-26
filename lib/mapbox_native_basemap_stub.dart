@@ -7,7 +7,6 @@ class ExpressMapboxNativeBasemap extends StatelessWidget {
     super.key,
     required this.token,
     required this.dark,
-    this.night = false,
     required this.latitude,
     required this.longitude,
     required this.zoom,
@@ -18,7 +17,6 @@ class ExpressMapboxNativeBasemap extends StatelessWidget {
 
   final String token;
   final bool dark;
-  final bool night;
   final double latitude;
   final double longitude;
   final double zoom;

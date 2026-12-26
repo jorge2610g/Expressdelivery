@@ -416,8 +416,16 @@ void main() {
 
   test('el Inicio solo cambia con los adicionales a la vista', () {
     final home = File('lib/video_style_home.dart').readAsStringSync();
-    expect(home, contains('zoneExtras.showing == _zonesShown'));
-    expect(home, contains('_zonesShown &&'));
+    // Con y sin adicionales, el Inicio usa el mismo mapa base.
+    expect(
+      home,
+      contains('if (!driverVectorMapTest) _expressMapTileLayer(context),'),
+    );
+    expect(home, contains('dark: _riderHomeDark(context),'));
+    for (final gone in ['express_night_map', 'ExpressNightBasemap', 'night:']) {
+      expect(home, isNot(contains(gone)));
+    }
+    expect(File('lib/express_night_map.dart').existsSync(), isFalse);
     expect(home, isNot(contains('_driverNightTheme')));
     expect(home, isNot(contains('data: mapTheme')));
     // Apagado: el mapa de calor de siempre.
@@ -795,16 +803,23 @@ void main() {
             reason: text,
           );
         }
-        // El monto va sobre el mapa: claro con halo blanco, oscuro en blanco.
-        final style = tester.widget<Text>(find.text(r'+$500')).style!;
+        // El monto: píldora azul de Express con texto blanco en los dos modos.
         final light = brightness == Brightness.light;
-        expect(style.color, light ? zoneExtraNavy : Colors.white);
+        final pill = find.descendant(
+          of: find.byKey(const ValueKey('zone-extra-Cavancha')),
+          matching: find.byKey(const ValueKey('zone-extra-pill')),
+        );
+        final fill =
+            (tester.widget<DecoratedBox>(pill).decoration as BoxDecoration)
+                .color!;
+        expect(fill, zoneExtraBlue);
+        expect(ink(tester, r'+$500'), Colors.white);
+        expect(contrast(Colors.white, fill), greaterThanOrEqualTo(4.5));
         expect(
-          contrast(
-            style.color!,
-            style.shadows!.first.color.withValues(alpha: 1),
-          ),
-          greaterThanOrEqualTo(4.5),
+          tester
+              .getSize(find.byKey(const ValueKey('zone-extra-Cavancha')))
+              .height,
+          greaterThanOrEqualTo(44),
         );
         expect(_painter(tester).dark, !light);
         expect(

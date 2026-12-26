@@ -7,7 +7,7 @@ proto.py inserta HTML y JS; aquí las llaves van normales.
 from pedidos import B, I, IF, FOR, BT, SIM
 from cuenta import img
 from solicitudes import ROUTE
-from adicionales import NOCHE, CLASS as ZCLASS
+from adicionales import BARRIOS, CLASS as ZCLASS
 import re
 from cerca import streets, TURN, BX, BY, OX, OY
 import base64, os
@@ -102,7 +102,7 @@ MENU = IF('menu', BT('closeMenu', 'position:absolute;inset:0;width:100%;border:n
 
 # la brújula alterna «norte arriba» y «rumbo arriba»: gira el mapa, la aguja y la franja del punto azul
 MAPN = MAP.replace('<!--ruta-->', ROUTE).replace('width:0;height:0;transform:rotate(-8deg)', 'width:0;height:0;{{turn}}', 1).replace(ME, IF('meOn', '<div style="position:absolute;{{mePos}}{{meTurn}}">' + ME + '</div>', 'true') + IF('navOn', NAVME), 1)
-HTML = MAPN + IF('isHome', TOP + BOTTOM + NAV, 'true') + NOCHE + SUM + MENU
+HTML = MAPN + IF('isHome', TOP + BOTTOM + NAV, 'true') + BARRIOS + SUM + MENU
 STEPS = [('off', '1. Inicio · fuera de línea'), ('on', '1b. En línea, buscando viajes'), ('quiet', '1c. En línea, poco movimiento'), ('req', '1d. Llegaron solicitudes'), ('sum', '1e. Resumen de hoy'), ('menu', '1f. Menú'), ('plus', '1h. Modo Express y Modo Plus (moto)'), ('rain', '1i. Está lloviendo'), ('pend', '1j. Aprobación pendiente'), ('h_sched', '1k. Viaje programado aceptado'), ('h_ad', '1l. Anuncio del panel')]
 CSS = ('@keyframes zP{50%{opacity:.7}}.zp{animation:zP 2.2s ease-in-out infinite}'
   '@keyframes bvg{to{transform:rotate(360deg)}}.bvg{animation:bvg 2s linear infinite}'
