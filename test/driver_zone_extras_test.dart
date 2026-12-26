@@ -99,6 +99,12 @@ class _Service extends ExpressService {
   };
 }
 
+class _FailingService extends _Service {
+  @override
+  Future<Map<String, dynamic>> driverZoneExtras() async =>
+      throw Exception('sin red');
+}
+
 DriverZoneExtrasController _controller([_Service? service]) =>
     DriverZoneExtrasController(
       service ?? _Service(),
@@ -376,6 +382,37 @@ void main() {
     await controller.ensureRequests(rides);
     expect(service.asked, hasLength(2));
     expect(controller.requestNote(rides.first), isNull);
+  });
+
+  test('el calor normal espera a saber si hay adicionales', () async {
+    final service = _Service();
+    final controller = _controller(service);
+    expect(controller.answered, isFalse);
+    await controller.refresh();
+    expect(controller.answered, isTrue);
+    expect(controller.showing, isTrue);
+    controller.dispose();
+
+    // Si la consulta falla, el conductor no se queda sin el calor normal.
+    final failing = _controller(_FailingService());
+    var changes = 0;
+    failing.addListener(() => changes++);
+    await failing.refresh();
+    expect(failing.answered, isTrue);
+    expect(failing.showing, isFalse);
+    expect(changes, 1);
+    failing.dispose();
+
+    final home = File('lib/video_style_home.dart').readAsStringSync();
+    expect(
+      home,
+      matches(
+        RegExp(
+          r'!zoneExtras\.answered \|\|\s+zoneExtras\.showing \|\|\s+'
+          r'driverHeatCells\.isEmpty\s+\? const SizedBox\.shrink\(\)',
+        ),
+      ),
+    );
   });
 
   test('apagado no vuelve a consultar solicitudes', () async {

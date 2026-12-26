@@ -150,6 +150,10 @@ class DriverZoneExtrasController extends ChangeNotifier {
   final Map<String, ZoneExtraTrip?> _trips = {};
   final Map<String, String?> _tripStatus = {};
 
+  /// Ya se sabe si esta ciudad usa adicionales (o la consulta falló). Hasta
+  /// entonces no se pinta el calor normal: aparecería y se borraría enseguida.
+  bool answered = false;
+
   bool get showing => data.visible;
 
   ZoneExtraSlot? get slot {
@@ -167,9 +171,14 @@ class DriverZoneExtrasController extends ChangeNotifier {
     if (_loading || _disposed) return;
     _loading = true;
     try {
-      apply(ZoneExtras.parse(await service.driverZoneExtras()));
+      apply(ZoneExtras.parse(
+          await service.driverZoneExtras().timeout(const Duration(seconds: 10))));
     } catch (_) {
       // Sin la función o sin red no se muestra ningún error.
+      if (!answered) {
+        answered = true;
+        _changed();
+      }
     } finally {
       _loading = false;
     }
@@ -181,6 +190,7 @@ class DriverZoneExtrasController extends ChangeNotifier {
     final before = data.currentSlotId;
     data = next;
     _loaded = true;
+    answered = true;
     // Al cambiar de horario la vista vuelve sola a la hora actual.
     if (before != next.currentSlotId || slot == null) _slotId = null;
     if (!next.places.any((p) => p.id == selectedZoneId)) selectedZoneId = null;

@@ -15735,7 +15735,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
                               onRefresh: () => unawaited(zoneExtras.refresh()),
                             );
                           }
-                          return driverHeatCells.isEmpty
+                          // Nunca el calor normal antes que los barrios.
+                          return !zoneExtras.answered ||
+                                  zoneExtras.showing ||
+                                  driverHeatCells.isEmpty
                               ? const SizedBox.shrink()
                               : DriverHeatLayer(cells: driverHeatCells);
                         },
