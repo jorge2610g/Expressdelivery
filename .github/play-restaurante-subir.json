@@ -1,8 +1,8 @@
 {
-  "version": "2.0.8",
-  "codigo": 2008,
-  "ejecucion": 51820209541,
-  "sha256": "29e7d73c95e4258e95ec4568a2980cbcbd5d77f5b35120cdbb09fd06053e5da0",
-  "notas": "La app ahora se llama Express Aliados. Agregamos la política de privacidad y la opción para eliminar tu cuenta.",
+  "version": "2.0.9",
+  "codigo": 2009,
+  "ejecucion": 51915348583,
+  "sha256": "88e0db1cb2bdc4d06c5c91985db136d2e9ebf7d2749ea5fb847bc19994311d11",
+  "notas": "Si tu sesión se cierra, la app vuelve sola al ingreso en vez de quedarse sin actualizar.",
   "publicar": true
 }

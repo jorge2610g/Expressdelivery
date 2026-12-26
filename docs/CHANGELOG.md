@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1242) **Express Aliados 2.0.9 (2009): subida a la prueba interna de Google Play.** Lleva la salida automática cuando se cierra la sesión desde el servidor (Express_Restaurante #29 y #30). Producción sigue en la 2.0.7.
 - (PR #1241) **Android 1.6.26+215 para Prueba interna.** Lleva las llamadas con Stream primero (#1239), ofertado o precio fijo, los adicionales por barrio, la salida al cerrar la sesión y todo lo publicado en la web desde la 214.
 - (PR #1240) **Inicio del conductor: el mapa de calor normal ya no aparece antes que los barrios.** Donde hay adicionales por zona, se abre directo con los barrios. Donde no los hay, o si la consulta falla, el calor normal sale igual que antes.
 - (PR #1239) **Llamadas: Stream siempre primero y ZEGO solo en una emergencia grave.** El respaldo entra únicamente si nuestro servidor no logra hablar con Stream: 5 fallos graves, de 2 personas o más, durante 5 minutos o más y sin ninguna respuesta buena (`stream_call_health`, historial en `stream_call_emergencies`). Una llamada que no conecta, no se contesta o tiene mala señal no lo activa. Vuelve solo a Stream. Una sesión cerrada ya no da error 500. Permisos de Stream cerrados: un usuario no puede crear, hacer sonar ni grabar llamadas por su cuenta. El aviso `calls_refresh` llega desde la build 215.
