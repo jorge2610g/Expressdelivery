@@ -40,16 +40,16 @@ STAR = '<span style="display:flex;align-items:center;gap:2px;flex:none;font-size
 PLUS = IF('m.plus', f'<span style="display:flex;align-items:center;gap:2px;padding:3px 7px;border-radius:8px;background:#FFFFFF;color:{B};font-size:11px;font-weight:900">{I("bolt", 13, B)}Plus</span>')
 PROMO = IF('m.promo', '<span style="padding:3px 7px;border-radius:8px;background:#D92D20;color:#FFFFFF;font-size:11px;font-weight:900">{{m.promoT}}</span>')
 def shop(w, h):
-    return BT('m.open', f'flex:none;width:{w};border:none;background:transparent;padding:0;display:flex;flex-direction:column;text-align:left;color:#111827;scroll-snap-align:start',
+    return BT('m.open', f'flex:none;width:{w};border:none;background:transparent;padding:0;display:flex;flex-direction:column;text-align:left;color:#111827;scroll-snap-align:start', 
       f'<span style="position:relative;display:block;width:100%">' + ph('{{m.ph}}', f'width:100%;height:{h}px;border-radius:18px') + f'<span style="position:absolute;left:10px;top:10px;display:flex;gap:5px">{PROMO}{PLUS}</span></span>'
       + f'<span style="display:flex;align-items:center;gap:8px;width:100%;margin-top:8px"><span style="flex:1;min-width:0;font-size:15.5px;font-weight:900;{ELL}">{{{{m.name}}}}</span>{STAR}</span>'
-      + f'<span style="font-size:12.5px;color:#4B5563;margin-top:2px;width:100%;{ELL}">{{{{m.line}}}}</span>')
+      + f'<span style="font-size:12.5px;color:#4B5563;margin-top:2px;width:100%;{ELL}">{{{{m.line}}}}</span>', 'data-foto="{{m.name}}"')
 
 AD = BT('a.open', 'position:relative;flex:none;width:{{a.w}};height:148px;border:none;border-radius:20px;overflow:hidden;padding:0;text-align:left;color:#FFFFFF;scroll-snap-align:start',
   ph('{{a.ph}}', 'position:absolute;inset:0') + '<span style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,62,145,0.94) 0%,rgba(11,62,145,0.82) 42%,rgba(11,62,145,0) 82%)"></span>'
   + '<span style="position:absolute;left:16px;top:14px;bottom:14px;width:176px;display:flex;flex-direction:column;align-items:flex-start"><span style="font-size:11px;font-weight:700;opacity:.9">{{a.shop}}</span><span style="font-size:19px;font-weight:900;line-height:1.12;margin-top:3px">{{a.title}}</span>'
   + f'<span style="margin-top:auto;padding:7px 13px;border-radius:99px;background:#FFFFFF;color:{B};font-size:12.5px;font-weight:900">{{{{a.btn}}}}</span></span>'
-  + '<span style="position:absolute;right:10px;bottom:10px;padding:2px 7px;border-radius:7px;background:rgba(17,24,39,0.6);font-size:10.5px;font-weight:700">Anuncio</span>')
+  + '<span style="position:absolute;right:10px;bottom:10px;padding:2px 7px;border-radius:7px;background:rgba(17,24,39,0.6);font-size:10.5px;font-weight:700">Anuncio</span>', 'data-foto="{{a.shop}}"')
 
 COUPON = BT('poCoupon', 'width:100%;margin-top:22px;min-height:64px;border:none;border-radius:18px;background:#E6EEFC;padding:10px 14px;display:flex;align-items:center;gap:12px;text-align:left;color:#111827',
   f'<span style="width:40px;height:40px;border-radius:20px;background:{B};display:flex;align-items:center;justify-content:center;flex:none">{I("local_offer", 21, "#FFFFFF")}</span><span style="flex:1;display:flex;flex-direction:column;gap:1px"><span style="font-size:14.5px;font-weight:900">{{{{poCouponT}}}}</span><span style="font-size:12.5px;color:#4B5563">{{{{poCouponS}}}}</span></span>' + I('chevron_right', 22, '#4B5563'))

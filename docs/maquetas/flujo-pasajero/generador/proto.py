@@ -11,6 +11,7 @@ import cuenta
 import registro
 import vehdoc
 import esqueletos
+import efectos
 import portada
 import inicio4
 import cerca
@@ -142,6 +143,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 </div>
 
 <div style="width:390px;height:844px;border-radius:44px;border:10px solid #111827;box-sizing:border-box;overflow:clip;position:relative;background:#FFFFFF">
+{efectos.HTML}
 
 <sc-if value="{{{{isHome}}}}" hint-placeholder-val="{{{{true}}}}">
 <div style="position:absolute;inset:0;bottom:0;background:#FFFFFF;display:flex;flex-direction:column;overflow-y:auto;padding-bottom:104px;box-sizing:border-box">
@@ -580,9 +582,10 @@ class Component extends DCLogic {{
     this.navSc = (e) => {{ const t = e.target, nav = document.querySelector('nav[aria-label="Barra inferior"]'); if (!nav || !t.scrollHeight || !nav.parentElement.contains(t)) return;
       const y = Math.max(0, Math.min(t.scrollTop, t.scrollHeight - t.clientHeight)), d = y - (t.navY || 0); if (!d || (y > 0 && Math.abs(d) < 6)) return; t.navY = y;
       const hid = d > 0; if (hid !== !!this.navHid) {{ this.navHid = hid; this.setState({{ navT: Date.now() }}); }} }};
-    document.addEventListener('scroll', this.navSc, true); }}
+    document.addEventListener('scroll', this.navSc, true); this.fxStart(); }}
+{efectos.CLASS}
 {cerca.CLASS}
-  componentWillUnmount() {{ document.removeEventListener('scroll', this.navSc, true); clearTimeout(this.lnT); clearInterval(this.nbI); clearInterval(this.callI); }}
+  componentWillUnmount() {{ document.removeEventListener('scroll', this.navSc, true); clearTimeout(this.lnT); clearInterval(this.nbI); clearInterval(this.callI); this.fxStop(); }}
   fresh() {{
     return {{ screen: 'home', plan: false, sched: false, origin: 'Calle Arturo Pérez Canto 2062', dest: '', focus: 'dest', query: '', when: 'Ahora', service: 'ride' }};
   }}
