@@ -10,8 +10,8 @@ import 'driver_page_kit.dart';
 import 'driver_zone_extras.dart';
 import 'services/express_service.dart';
 
-// Adicionales por zona del conductor: estado, selector «Calor / Adicionales»,
-// tarjeta de horas, hoja de ayuda y textos (maqueta, pantalla 12).
+// Adicionales por zona del conductor: estado, tarjeta de horas, hoja de ayuda
+// y textos (maqueta, pantalla 12).
 
 /// Adicional de un viaje (`my_driver_zone_extra_trip_v1`).
 class ZoneExtraTrip {
@@ -44,50 +44,84 @@ class ZoneExtraTrip {
   }
 }
 
-/// Solo los viajes a precio fijo pueden tener adicional; los ofertados, nunca.
+/// Cuenta en precio fijo y en ofertados; quién paga lo decide el servidor.
 bool zoneExtraEligible(Map<String, dynamic> ride) =>
-    ride['pricing_mode'] == 'fixed' && ride['_express_delivery'] != true;
+    ride['_express_delivery'] != true;
 
-String zoneExtraRequestNote(num amount, num fare, String currency) =>
+String zoneExtraRequestNote(
+  num amount,
+  num fare,
+  String currency, {
+  bool fixed = true,
+}) =>
     'Adicional de la zona: ${zoneExtraLabel(amount, currency)} a tu '
-    'billetera. Ganas ${driverMoney(fare + amount, currency)} en total.';
+    'billetera. ${fixed ? 'Ganas ${driverMoney(fare + amount, currency)} en total.' : 'Se suma a lo que acuerden.'}';
 
-/// Título y detalle de la tarjeta de horas.
+/// Título y detalle de la tarjeta. [slot] null es ahora.
 (String, String) zoneExtraCardText(
-  ZoneExtras extras,
-  ZoneExtraSlot slot, {
+  ZoneExtras extras, {
+  ZoneExtraSlot? slot,
   String? selectedZoneId,
   LatLng? driver,
 }) {
-  final now = slot.id == extras.currentSlotId;
-  final detail = '${now ? 'Ahora' : 'Hoy'}, ${slot.long} · Solo precio fijo';
-  if (extras.driverDone) {
-    return ('Ya completaste tus adicionales de hoy', detail);
+  final kind = extras.paysRides ? 'Precio fijo y ofertados' : 'Envíos';
+  ZoneExtraSlot? current;
+  for (final s in extras.slots) {
+    if (s.id == extras.currentSlotId) current = s;
   }
-  if (extras.capped) return ('Hoy ya no quedan adicionales', detail);
-  String money(num amount) => zoneExtraLabel(amount, extras.currency);
-  for (final zone in slot.zones) {
-    if (zone.id == selectedZoneId) {
-      return ('${zone.name}: ${money(zone.amount)} por viaje', detail);
+  final amounts = extras.amounts(slot);
+  ZonePlace? selected;
+  for (final p in extras.places) {
+    if (p.id == selectedZoneId) selected = p;
+  }
+  final here = driver == null ? null : extras.placeAt(driver);
+  final place = selected ?? here;
+  String when() {
+    if (slot != null) {
+      final text = slot.long;
+      return '${text[0].toUpperCase()}${text.substring(1)} · $kind';
+    }
+    if (place?.source == 'demand' && amounts.containsKey(place!.id)) {
+      return 'Ahora · Piden mucho aquí · $kind';
+    }
+    return current == null
+        ? 'Ahora · $kind'
+        : 'Ahora, ${current.long} · $kind';
+  }
+
+  if (extras.driverDone) {
+    return ('Ya completaste tus adicionales de hoy', when());
+  }
+  if (extras.capped) return ('Hoy ya no quedan adicionales', when());
+  String money(num amount) =>
+      '+ ${zoneExtraShortMoney(amount, extras.currency)}';
+  final amount = amounts[place?.id];
+  if (place != null && amount != null) {
+    final name = selected == null ? 'Estás en ${place.name}' : place.name;
+    return ('$name · ${money(amount)} por viaje', when());
+  }
+  final title = place == null
+      ? 'Aquí no hay adicional${slot == null ? ' ahora' : ''}'
+      : '${place.name} · sin adicional${slot == null ? ' ahora' : ''}';
+  if (selected != null || slot != null || driver == null) {
+    return (title, when());
+  }
+  // El barrio con adicional más cercano al conductor.
+  ZonePlace? nearest;
+  var best = double.infinity;
+  for (final p in extras.places) {
+    if (!amounts.containsKey(p.id)) continue;
+    final meters = zoneRingMeters(p.ring, driver);
+    if (meters < best) {
+      best = meters;
+      nearest = p;
     }
   }
-  final here = driver == null ? null : extras.grid.cellAt(driver);
-  double? amount;
-  for (final zone in slot.zones) {
-    if (here != null && zone.contains(here)) amount = zone.amount;
-  }
-  if (now) {
-    return (
-      amount == null
-          ? 'Aquí no hay adicional ahora'
-          : 'Estás en ${money(amount)} por viaje',
-      detail,
-    );
-  }
   return (
-    'Aquí pagará '
-        '${amount == null ? 'sin adicional' : '${money(amount)} por viaje'}',
-    detail,
+    title,
+    nearest == null
+        ? when()
+        : 'Más cerca: ${nearest.name} ${money(amounts[nearest.id]!)}',
   );
 }
 
@@ -97,22 +131,22 @@ class DriverZoneExtrasController extends ChangeNotifier {
   final DateTime Function() clock;
   DriverZoneExtrasController(this.service, {this.clock = DateTime.now});
 
-  /// «Calor» o «Adicionales»: se recuerda mientras la app siga abierta.
-  static bool preferExtras = true;
-
   ZoneExtras data = ZoneExtras.off;
+
+  /// Otra hora que se está mirando; null es ahora.
   String? _slotId;
   String? selectedZoneId;
   bool _loading = false;
   bool _loaded = false;
   bool _disposed = false;
   Timer? _boundary;
+  String _paying = '';
   final Map<String, double> _requests = {};
   final Set<String> _askedRequests = {};
   final Map<String, ZoneExtraTrip?> _trips = {};
   final Map<String, String?> _tripStatus = {};
 
-  bool get showing => data.visible && preferExtras;
+  bool get showing => data.visible;
 
   ZoneExtraSlot? get slot {
     for (final s in data.slots) {
@@ -143,24 +177,20 @@ class DriverZoneExtrasController extends ChangeNotifier {
     final before = data.currentSlotId;
     data = next;
     _loaded = true;
-    // Al cambiar de horario la selección vuelve sola a la hora actual.
-    if (before != next.currentSlotId || slot == null) {
-      _slotId = next.currentSlotId ?? _upcoming(next)?.id;
-      if (slot == null && next.slots.isNotEmpty) _slotId = next.slots.first.id;
-      selectedZoneId = null;
+    // Al cambiar de horario la vista vuelve sola a la hora actual.
+    if (before != next.currentSlotId || slot == null) _slotId = null;
+    if (!next.places.any((p) => p.id == selectedZoneId)) selectedZoneId = null;
+    // Si cambia lo que paga, las solicitudes se vuelven a consultar.
+    final paying = '${next.enabled}${next.amounts()}';
+    if (paying != _paying) {
+      _paying = paying;
+      _askedRequests.clear();
     }
     _scheduleBoundary();
     _changed();
   }
 
   int get _minutes => clock().hour * 60 + clock().minute;
-
-  ZoneExtraSlot? _upcoming(ZoneExtras extras) {
-    for (final s in extras.slots) {
-      if (s.end > _minutes) return s;
-    }
-    return extras.slots.isEmpty ? null : extras.slots.last;
-  }
 
   void _scheduleBoundary() {
     _boundary?.cancel();
@@ -177,8 +207,9 @@ class DriverZoneExtrasController extends ChangeNotifier {
     );
   }
 
-  void selectSlot(String id) {
-    _slotId = id;
+  /// Elegir la hora actual es volver a «Ahora».
+  void selectSlot(String? id) {
+    _slotId = id == data.currentSlotId ? null : id;
     selectedZoneId = null;
     _changed();
   }
@@ -188,20 +219,11 @@ class DriverZoneExtrasController extends ChangeNotifier {
     _changed();
   }
 
-  /// Toque en el mapa: elige la zona del cuadrito tocado.
+  /// Toque en el mapa: elige el barrio tocado.
   void tapAt(LatLng point) {
-    final current = slot;
-    if (!showing || current == null) return;
-    final cell = data.grid.cellAt(point);
-    for (final zone in current.zones) {
-      if (zone.contains(cell)) return toggleZone(zone.id);
-    }
-  }
-
-  void setPreference(bool extras) {
-    preferExtras = extras;
-    selectedZoneId = null;
-    _changed();
+    if (!showing) return;
+    final place = data.placeAt(point);
+    if (place != null) toggleZone(place.id);
   }
 
   /// Una sola consulta por lote de solicitudes nuevas, sin frenar su aviso.
@@ -218,6 +240,7 @@ class DriverZoneExtrasController extends ChangeNotifier {
     _askedRequests.addAll(ids);
     try {
       final amounts = await service.driverZoneExtrasForRequests(ids);
+      ids.forEach(_requests.remove);
       for (final entry in amounts.entries) {
         final amount = double.tryParse('${entry.value}') ?? 0;
         if (amount > 0) _requests[entry.key] = amount;
@@ -236,6 +259,7 @@ class DriverZoneExtrasController extends ChangeNotifier {
       amount,
       double.tryParse('${ride['proposed_fare']}') ?? 0,
       '${ride['currency'] ?? data.currency}',
+      fixed: ride['pricing_mode'] == 'fixed',
     );
   }
 
@@ -389,80 +413,15 @@ void showDriverZoneExtraPaid(BuildContext context, ZoneExtraTrip extra) {
   });
 }
 
-/// Selector «Calor / Adicionales» sobre el mapa.
-class DriverZoneExtrasSwitch extends StatelessWidget {
-  final bool extras;
-  final ValueChanged<bool> onChanged;
-  const DriverZoneExtrasSwitch({
-    super.key,
-    required this.extras,
-    required this.onChanged,
-  });
+const _darkCard = Color(0xF5131A2A);
+const _darkSoft = Color(0xFF1F2940);
+const _darkText = Color(0xFFFFFFFF);
+const _darkMuted = Color(0xFFA9B6CF);
+// Con texto blanco encima, 4,5:1 como mínimo.
+const _darkBlue = Color(0xFF1F66DD);
+const _darkChipText = Color(0xFFD5DEEF);
 
-  @override
-  Widget build(BuildContext context) {
-    Widget option(bool value, String label) {
-      final on = extras == value;
-      return Semantics(
-        button: true,
-        selected: on,
-        child: Material(
-          color: on ? PassengerPalette.blue : Colors.transparent,
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => onChanged(value),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 40),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 15),
-                child: Center(
-                  widthFactor: 1,
-                  heightFactor: 1,
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      color:
-                          on ? Colors.white : PassengerPalette.text(context),
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Semantics(
-      container: true,
-      label: 'Qué ver en el mapa',
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: PassengerPalette.surface(context),
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: driverFloatShadow,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              option(false, 'Calor'),
-              const SizedBox(width: 4),
-              option(true, 'Adicionales'),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Tarjeta con lo que paga la zona, la barra de horas y la ayuda.
+/// Tarjeta con lo que paga el barrio, la barra de horas y la ayuda.
 class DriverZoneExtrasCard extends StatelessWidget {
   final DriverZoneExtrasController controller;
   final LatLng? driver;
@@ -474,37 +433,53 @@ class DriverZoneExtrasCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final data = controller.data;
+    if (!data.visible) return const SizedBox.shrink();
     final slot = controller.slot;
-    if (slot == null) return const SizedBox.shrink();
+    // La tarjeta sigue el tema de la app.
+    final dark = PassengerPalette.isDark(context);
+    final text = dark ? _darkText : PassengerPalette.ink;
+    final muted = dark ? _darkMuted : PassengerPalette.inkSoft;
+    final chipOn = dark ? _darkBlue : PassengerPalette.blue;
     final (title, detail) = zoneExtraCardText(
-      controller.data,
-      slot,
+      data,
+      slot: slot,
       selectedZoneId: controller.selectedZoneId,
       driver: driver,
     );
-    final slots = controller.data.slots;
-    Widget hour(ZoneExtraSlot s) {
-      final on = s.id == slot.id;
+    final slots = data.slots;
+    final hasCurrent = slots.any((s) => s.id == data.currentSlotId);
+    final chips = <(String?, String)>[
+      // Entre horarios, «Ahora» es la vuelta.
+      if (slots.isNotEmpty && !hasCurrent) (null, 'Ahora'),
+      for (final s in slots) (s.id, s.short),
+    ];
+    Widget hour((String?, String) chip) {
+      final (id, label) = chip;
+      final on = slot == null
+          ? id == (hasCurrent ? data.currentSlotId : null)
+          : id == slot.id;
       return Semantics(
         button: true,
         selected: on,
         child: Material(
-          color: on ? PassengerPalette.blue : Colors.transparent,
+          color: on ? chipOn : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: () => controller.selectSlot(s.id),
+            onTap: () => controller.selectSlot(id),
             child: SizedBox(
               height: 44,
               child: Center(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    s.short,
+                    label,
                     maxLines: 1,
                     style: TextStyle(
-                      color:
-                          on ? Colors.white : PassengerPalette.text(context),
+                      color: on
+                          ? _darkText
+                          : (dark ? _darkChipText : PassengerPalette.ink),
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
                     ),
@@ -521,7 +496,7 @@ class DriverZoneExtrasCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       decoration: BoxDecoration(
-        color: PassengerPalette.surface(context),
+        color: dark ? _darkCard : PassengerPalette.surface(context),
         borderRadius: BorderRadius.circular(24),
         boxShadow: driverFloatShadow,
       ),
@@ -537,8 +512,8 @@ class DriverZoneExtrasCard extends StatelessWidget {
                     Text(
                       title,
                       style: TextStyle(
-                        color: PassengerPalette.text(context),
-                        fontSize: 17,
+                        color: text,
+                        fontSize: 16.5,
                         height: 1.2,
                         fontWeight: FontWeight.w900,
                       ),
@@ -547,8 +522,8 @@ class DriverZoneExtrasCard extends StatelessWidget {
                     Text(
                       detail,
                       style: TextStyle(
-                        color: PassengerPalette.muted(context),
-                        fontSize: 13,
+                        color: muted,
+                        fontSize: 12.5,
                         height: 1.3,
                       ),
                     ),
@@ -562,35 +537,40 @@ class DriverZoneExtrasCard extends StatelessWidget {
                     const BoxConstraints.tightFor(width: 44, height: 44),
                 padding: EdgeInsets.zero,
                 onPressed: () => showDriverZoneExtrasHelp(context),
-                icon: Icon(Icons.help_outline_rounded,
-                    size: 24, color: PassengerPalette.muted(context)),
+                icon: Icon(
+                  Icons.help_outline_rounded,
+                  size: 24,
+                  color: muted,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: PassengerPalette.soft(context),
-              borderRadius: BorderRadius.circular(22),
-            ),
-            // Hasta 5 horarios se reparten el ancho; con más, se deslizan.
-            child: slots.length <= 5
-                ? Row(
-                    children: [
-                      for (final s in slots) Expanded(child: hour(s)),
-                    ],
-                  )
-                : SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
+          if (chips.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: dark ? _darkSoft : PassengerPalette.gray,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              // Hasta 5 horarios se reparten el ancho; con más, se deslizan.
+              child: chips.length <= 5
+                  ? Row(
                       children: [
-                        for (final s in slots)
-                          SizedBox(width: 64, child: hour(s)),
+                        for (final c in chips) Expanded(child: hour(c)),
                       ],
+                    )
+                  : SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final c in chips)
+                            SizedBox(width: 64, child: hour(c)),
+                        ],
+                      ),
                     ),
-                  ),
-          ),
+            ),
+          ],
         ],
       ),
     );
@@ -653,20 +633,32 @@ Future<void> showDriverZoneExtrasHelp(BuildContext context) =>
           ),
         ),
         const SizedBox(height: 18),
-        step(Icons.sell_rounded, 'Solo viajes a precio fijo',
-            'Los viajes con oferta no suman adicional.'),
+        step(
+            Icons.local_fire_department_rounded,
+            'El azul muestra dónde piden',
+            'Si en un barrio faltan conductores, el adicional se enciende '
+                'solo; cuando llegan, se apaga. También puede haber horarios '
+                'fijos.'),
+        step(
+            Icons.sell_rounded,
+            'Precio fijo y ofertados',
+            'Cuenta en los dos. Si en un barrio coinciden horario y demanda, '
+                'se paga el mayor, no la suma.'),
         step(
             Icons.place_rounded,
             'Cuenta dónde recoges',
-            'Ganas el adicional de la zona donde sube el pasajero, no el de '
-                'la zona donde lo dejas.'),
-        step(Icons.schedule_rounded, 'Cambian con la hora',
-            'Toca otra hora para ver qué zonas van a pagar más y organizarte.'),
+            'Ganas el adicional del barrio donde sube el pasajero, no el de '
+                'donde lo dejas.'),
         step(
             Icons.account_balance_wallet_rounded,
             'Van a tu billetera',
-            'Se suman al completar el viaje. No se pueden retirar: los usas en '
+            'Se pagan al terminar el viaje. No se pueden retirar: los usas en '
                 'tu suscripción, comisiones y compras en Express.'),
+        step(
+            Icons.speed_rounded,
+            'Tienen un tope',
+            'Hay un máximo por día. Al llegar, el mapa deja de ofrecerlos '
+                'hasta mañana.'),
         DriverSheetButton(
           label: 'Entendido',
           onPressed: () => Navigator.pop(context),

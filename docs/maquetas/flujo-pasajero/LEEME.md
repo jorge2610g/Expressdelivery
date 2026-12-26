@@ -2,7 +2,7 @@
 
 Copia en el repositorio de la maqueta interactiva «Express · Editar origen y destino» (artifact de Claude, lienzo de diseño). Se guarda aquí para que no se pierda cuando termina una sesión.
 
-- Artifact: https://claude.ai/artifact/LSo89XUuLrchi3nLBeosJ3
+- Artifact: https://claude.ai/artifact/PATx5rGfZU7jFY8GEcZ2Wa
 - Es solo diseño: no es código de la app ni se publica en la web.
 - **Para pasar la maqueta a la app, leer primero [`ESPECIFICACION.md`](ESPECIFICACION.md)**: reglas, pantalla por pantalla, dónde está cada cosa en el código, decisiones pendientes y lista de verificación.
 

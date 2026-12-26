@@ -19,10 +19,10 @@ Si algo no coincide, mandan `flujo-pasajero/`, `flujo-conductor/`, `flujo-restau
 
 | Maqueta | Enlace |
 |---|---|
-| Pasajero | https://claude.ai/artifact/LSo89XUuLrchi3nLBeosJ3 |
-| Conductor | https://claude.ai/artifact/GLw4nstMTvdeNeRK713n3t |
-| Restaurante | https://claude.ai/artifact/4nGGAVPU1AoJzubeeUbB8B |
-| Administrador | https://claude.ai/artifact/XhNqgh7qTV9cwmsMnqjq19 |
+| Pasajero | https://claude.ai/artifact/PATx5rGfZU7jFY8GEcZ2Wa |
+| Conductor | https://claude.ai/artifact/TV7zWYKz48vUEp2UJtUSA8 |
+| Restaurante | https://claude.ai/artifact/2aEM3r7DbyAVcMZM4skCLd |
+| Administrador | https://claude.ai/artifact/XrTeaaN21vdmWVZLYQYVcg |
 
 Enlaces comprobados el 2026-12-24. La del pasajero es pública; las otras tres solo las abre el propietario. Los enlaces anteriores ya no abren. Quien no tenga acceso usa los archivos del repositorio, que son los mismos.
 

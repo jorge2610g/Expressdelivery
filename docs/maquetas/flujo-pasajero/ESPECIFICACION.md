@@ -2,7 +2,7 @@
 
 Este documento dice **qué** hay que pasar de la maqueta a la app y **cómo**, pantalla por pantalla. Es para el propietario y para cualquier IA o programador que haga el rediseño.
 
-- Maqueta interactiva: https://claude.ai/artifact/LSo89XUuLrchi3nLBeosJ3. Copia en el repo: `proyecto/Prototipo.dc.html`. Fuente: `generador/proto.py`.
+- Maqueta interactiva: https://claude.ai/artifact/PATx5rGfZU7jFY8GEcZ2Wa. Copia en el repo: `proyecto/Prototipo.dc.html`. Fuente: `generador/proto.py`.
 - Capturas de cada pantalla: `capturas/` (nombre = número de pantalla).
 - Última revisión: 2026-12-21.
 
