@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' hide Size;
 
 import 'map_camera_lag.dart';
+import 'map_shown_again.dart';
 
 /// Android usa el SDK oficial de Mapbox (el mismo motor y los mismos estilos
 /// que la web). iOS no está en este alcance y sigue con las teselas de siempre.
@@ -140,6 +141,16 @@ class _ExpressMapboxNativeBasemapState extends State<ExpressMapboxNativeBasemap>
     try {
       await _map?.triggerRepaint();
     } catch (_) {}
+  }
+
+  /// La textura del mapa se pierde mientras está oculto (otra pestaña, otra
+  /// pantalla o la app en segundo plano) y queda en blanco hasta mover la
+  /// cámara: al volver se pide de nuevo el cuadro.
+  void _repaintOnReturn() {
+    if (!mounted || _map == null) return;
+    _frame.value++;
+    unawaited(_moveNativeCamera());
+    unawaited(_repaintNative());
   }
 
   Matrix4 _compensation(Size view) {
@@ -295,33 +306,36 @@ class _ExpressMapboxNativeBasemapState extends State<ExpressMapboxNativeBasemap>
 
   @override
   Widget build(BuildContext context) {
-    final map = MapWidget(
-      // Cambiar de token rehace el mapa; claro/oscuro solo cambia el estilo.
-      key: ValueKey<String>(widget.token),
-      styleUri: widget.dark ? _darkStyle : _lightStyle,
-      // Obligatorio con TLHC_VD. Sin esto, Android 14 o superior usa
-      // SurfaceView, Flutter lo mete en una pantalla virtual y la app se
-      // cierra si el mapa cambia de tamaño justo antes de quitarse (al elegir
-      // el destino: se cierra el teclado y se van el buscador y la tarjeta
-      // «Cerca de ti»). Ver mapbox-maps-flutter #887.
-      textureView: true,
-      // ignore: experimental_member_use
-      androidHostingMode: AndroidPlatformViewHostingMode.TLHC_VD,
-      // Sin reconocedores: el mapa nativo no se queda con los gestos.
-      gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{},
-      onMapCreated: _onCreated,
-      onStyleLoadedListener: (_) {
-        // Estilo cargado: ya no hay riesgo de pantalla en blanco.
-        _styleLoaded = true;
-        _watchdog?.cancel();
-        _paintDark();
-      },
-      onMapLoadedListener: (_) {
-        if (_loadedReported) return;
-        _loadedReported = true;
-        _watchdog?.cancel();
-        widget.onLoaded?.call(_clock.elapsedMilliseconds);
-      },
+    final map = MapShownAgain(
+      onShown: _repaintOnReturn,
+      child: MapWidget(
+        // Cambiar de token rehace el mapa; claro/oscuro solo cambia el estilo.
+        key: ValueKey<String>(widget.token),
+        styleUri: widget.dark ? _darkStyle : _lightStyle,
+        // Obligatorio con TLHC_VD. Sin esto, Android 14 o superior usa
+        // SurfaceView, Flutter lo mete en una pantalla virtual y la app se
+        // cierra si el mapa cambia de tamaño justo antes de quitarse (al elegir
+        // el destino: se cierra el teclado y se van el buscador y la tarjeta
+        // «Cerca de ti»). Ver mapbox-maps-flutter #887.
+        textureView: true,
+        // ignore: experimental_member_use
+        androidHostingMode: AndroidPlatformViewHostingMode.TLHC_VD,
+        // Sin reconocedores: el mapa nativo no se queda con los gestos.
+        gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{},
+        onMapCreated: _onCreated,
+        onStyleLoadedListener: (_) {
+          // Estilo cargado: ya no hay riesgo de pantalla en blanco.
+          _styleLoaded = true;
+          _watchdog?.cancel();
+          _paintDark();
+        },
+        onMapLoadedListener: (_) {
+          if (_loadedReported) return;
+          _loadedReported = true;
+          _watchdog?.cancel();
+          widget.onLoaded?.call(_clock.elapsedMilliseconds);
+        },
+      ),
     );
     // La forma del árbol no cambia nunca: el mapa nativo no se recrea.
     return IgnorePointer(
