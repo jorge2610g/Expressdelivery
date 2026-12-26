@@ -14,6 +14,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'map_tile_handover.dart';
+import 'express_night_map.dart';
 import 'mapbox_native_basemap.dart';
 import 'vector_basemap.dart';
 import 'vector_tiles_layer.dart';
@@ -916,7 +917,8 @@ class ExpressMapProvider {
       androidVectorActive;
 
   /// Color de fondo del estilo vigente (claro, oscuro raster u oscuro vectorial).
-  static Color mapBackground(bool dark) {
+  static Color mapBackground(bool dark, {bool night = false}) {
+    if (night) return expressNightLand;
     if (!dark) return const Color(0xFFF2EFE9);
     final vector = vectorMapEnabled.value &&
         !vectorMapFailed.value &&
@@ -1629,15 +1631,20 @@ class ExpressBaseTileLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final night = ExpressNightBasemap.of(context);
+    // En «Noche» las teselas se tiñen como capa completa (express_night_map).
+    final tileBuilder = night ? null : this.tileBuilder;
     if (expressNativeVectorSupported) {
       // Mismo criterio de oscuro que el mapa de teselas (quien pasa
       // tileBuilder ya decidió que es oscuro) y que el tema de la app.
-      final dark = tileBuilder != null ||
+      final dark = night ||
+          tileBuilder != null ||
           Theme.of(context).brightness == Brightness.dark;
       return ListenableBuilder(
         listenable: ExpressMapProvider.basemapChanges,
         builder: (context, _) {
-          final raster = _RasterTileLayer(tileBuilder: tileBuilder);
+          final raster =
+              _RasterTileLayer(tileBuilder: tileBuilder, night: night);
           // Sin vectorial: teselas de siempre (que caen a OpenStreetMap).
           if (!ExpressMapProvider.androidVectorActive) return raster;
           // Android: SDK oficial de Mapbox, igual que la web. Otros destinos
@@ -1645,16 +1652,21 @@ class ExpressBaseTileLayer extends StatelessWidget {
           if (expressMapboxNativeSupported) {
             // Fondo del estilo mientras Mapbox carga: sin cuadrícula.
             return ColoredBox(
-              color: dark ? const Color(0xFF17233A) : const Color(0xFFF2EFE9),
-              child: _ExpressMapboxNativeLayer(dark: dark),
+              color: night
+                  ? expressNightLand
+                  : dark
+                      ? const Color(0xFF17233A)
+                      : const Color(0xFFF2EFE9),
+              child: _ExpressMapboxNativeLayer(dark: dark, night: night),
             );
           }
-          return _ExpressNativeVectorScope(dark: dark, fallback: raster);
+          return _ExpressNativeVectorScope(
+              dark: dark, night: night, fallback: raster);
         },
       );
     }
     if (!vectorBasemapSupported) {
-      return _RasterTileLayer(tileBuilder: tileBuilder);
+      return _RasterTileLayer(tileBuilder: tileBuilder, night: night);
     }
     return ListenableBuilder(
       listenable: Listenable.merge([
@@ -1664,7 +1676,7 @@ class ExpressBaseTileLayer extends StatelessWidget {
       builder: (context, _) => ExpressMapProvider.vectorMapEnabled.value &&
               !ExpressMapProvider.vectorMapFailed.value
           ? const _ExpressVectorLayer()
-          : _RasterTileLayer(tileBuilder: tileBuilder),
+          : _RasterTileLayer(tileBuilder: tileBuilder, night: night),
     );
   }
 }
@@ -1673,9 +1685,10 @@ class ExpressBaseTileLayer extends StatelessWidget {
 /// sincronizada. Va como hijo de FlutterMap, así que se redibuja con cada
 /// cambio de cámara, igual que el mapa vectorial de la web.
 class _ExpressMapboxNativeLayer extends StatefulWidget {
-  const _ExpressMapboxNativeLayer({required this.dark});
+  const _ExpressMapboxNativeLayer({required this.dark, this.night = false});
 
   final bool dark;
+  final bool night;
 
   @override
   State<_ExpressMapboxNativeLayer> createState() =>
@@ -1698,6 +1711,7 @@ class _ExpressMapboxNativeLayerState extends State<_ExpressMapboxNativeLayer> {
     return ExpressMapboxNativeBasemap(
       token: ExpressMapProvider.publicTokenForVectorMap,
       dark: widget.dark,
+      night: widget.night,
       latitude: camera.center.latitude,
       longitude: camera.center.longitude,
       zoom: camera.zoom,
@@ -1712,10 +1726,12 @@ class _ExpressMapboxNativeLayerState extends State<_ExpressMapboxNativeLayer> {
 class _ExpressNativeVectorScope extends StatefulWidget {
   const _ExpressNativeVectorScope({
     required this.dark,
+    this.night = false,
     required this.fallback,
   });
 
   final bool dark;
+  final bool night;
   final Widget fallback;
 
   @override
@@ -1739,6 +1755,7 @@ class _ExpressNativeVectorScopeState extends State<_ExpressNativeVectorScope> {
     return ExpressNativeVectorTileLayer(
       token: ExpressMapProvider.publicTokenForVectorMap,
       dark: widget.dark,
+      night: widget.night,
       fallback: widget.fallback,
       onTileRequest: ExpressMapProvider.noteMapboxStaticTileRequest,
       onTileSuccess: ExpressMapProvider.noteMapboxTileSuccess,
@@ -1768,15 +1785,21 @@ class _ExpressVectorLayerState extends State<_ExpressVectorLayer> {
       camera.zoom,
       rotation: camera.rotation,
     );
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final night = ExpressNightBasemap.of(context);
+    final dark = night || Theme.of(context).brightness == Brightness.dark;
     // Mismo fondo que el estilo (paintDark en index.html): mientras Mapbox GL
     // carga no se ve una cuadrícula ni blanco, igual que la capa raster.
     return ColoredBox(
-      color: dark ? const Color(0xFF17233A) : const Color(0xFFF2EFE9),
+      color: night
+          ? expressNightLand
+          : dark
+              ? const Color(0xFF17233A)
+              : const Color(0xFFF2EFE9),
       child: ExpressVectorBasemap(
         controller: _controller,
         token: ExpressMapProvider.publicTokenForVectorMap,
         dark: dark,
+        night: night,
         latitude: camera.center.latitude,
         longitude: camera.center.longitude,
         zoom: camera.zoom,
@@ -1790,7 +1813,9 @@ class _ExpressVectorLayerState extends State<_ExpressVectorLayer> {
 class _RasterTileLayer extends StatefulWidget {
   final TileBuilder? tileBuilder;
 
-  const _RasterTileLayer({this.tileBuilder});
+  final bool night;
+
+  const _RasterTileLayer({this.tileBuilder, this.night = false});
 
   @override
   State<_RasterTileLayer> createState() => _ExpressBaseTileLayerState();
@@ -2041,13 +2066,17 @@ class _ExpressBaseTileLayerState extends State<_RasterTileLayer> {
     );
   }
 
+  // Al entrar o salir de «Noche» la capa cambia de padre sin perder teselas.
+  final _tilesKey = GlobalKey();
+
   @override
   Widget build(BuildContext context) {
     _built = true;
     final outgoing = _outgoing;
     final active = _active!;
     final zoom = MapCamera.maybeOf(context)?.zoom ?? 15;
-    return Stack(
+    final tiles = Stack(
+      key: _tilesKey,
       children: <Widget>[
         // Color de calle en lugar del gris por defecto de flutter_map.
         Positioned.fill(
@@ -2090,6 +2119,7 @@ class _ExpressBaseTileLayerState extends State<_RasterTileLayer> {
         _tileLayer(context, active),
       ],
     );
+    return widget.night ? expressNightTiles(tiles) : tiles;
   }
 }
 

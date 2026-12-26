@@ -20,6 +20,7 @@ class ExpressVectorPalette {
     required this.boundary,
     required this.text,
     required this.halo,
+    this.midRoad,
   });
 
   final String land;
@@ -29,6 +30,9 @@ class ExpressVectorPalette {
   final String majorRoad;
   final String majorCasing;
   final String minorRoad;
+
+  /// Calles intermedias (secundarias y terciarias), si van en otro tono.
+  final String? midRoad;
   final String minorCasing;
   final String boundary;
   final String text;
@@ -49,6 +53,23 @@ class ExpressVectorPalette {
     boundary: '#34445a',
     text: '#a9b8cb',
     halo: '#202a36',
+  );
+
+  /// «Noche» (solo el Inicio del conductor con barrios): los colores del
+  /// modelo aprobado, igual que la web.
+  static const night = ExpressVectorPalette(
+    land: '#1e2636',
+    green: '#1e2636',
+    water: '#0b2a6b',
+    building: '#222b3d',
+    majorRoad: '#46546f',
+    midRoad: '#38445d',
+    minorRoad: '#2c364c',
+    majorCasing: '#1e2636',
+    minorCasing: '#1e2636',
+    boundary: '#38445d',
+    text: '#8d9bb7',
+    halo: '#181f2e',
   );
 
   /// Modo claro: parecido a Mapbox Streets.
@@ -94,8 +115,15 @@ Map<String, dynamic> _width(double base, List<List<num>> stops) => {
     };
 
 /// Estilo completo (Mapbox GL style JSON) para el modo pedido.
-Map<String, dynamic> expressVectorStyle({required bool dark}) {
-  final p = dark ? ExpressVectorPalette.dark : ExpressVectorPalette.light;
+Map<String, dynamic> expressVectorStyle({
+  required bool dark,
+  bool night = false,
+}) {
+  final p = night
+      ? ExpressVectorPalette.night
+      : dark
+          ? ExpressVectorPalette.dark
+          : ExpressVectorPalette.light;
   final text = {
     'text-color': p.text,
     'text-halo-color': p.halo,
@@ -126,7 +154,7 @@ Map<String, dynamic> expressVectorStyle({required bool dark}) {
       'type': 'background',
       'paint': {'background-color': p.land},
     },
-    if (!dark)
+    if (!dark && !night)
       {
         'id': 'landuse-green',
         'type': 'fill',
@@ -204,6 +232,28 @@ Map<String, dynamic> expressVectorStyle({required bool dark}) {
         [18, 24],
       ]),
     ),
+    if (p.midRoad != null) ...[
+      road(
+        'road-mid-minor',
+        const ['tertiary', 'tertiary_link'],
+        p.midRoad!,
+        _width(1.5, [
+          [13, 0.6],
+          [18, 16],
+        ]),
+        minzoom: 13,
+      ),
+      road(
+        'road-mid-major',
+        const ['secondary', 'secondary_link'],
+        p.midRoad!,
+        _width(1.5, [
+          [6, 0.6],
+          [12, 2.4],
+          [18, 24],
+        ]),
+      ),
+    ],
     {
       'id': 'admin-boundary',
       'type': 'line',
@@ -257,8 +307,16 @@ Map<String, dynamic> expressVectorStyle({required bool dark}) {
 
   return {
     'version': 8,
-    'name': dark ? 'express-vector-dark' : 'express-vector-light',
-    'id': dark ? 'express-vector-dark' : 'express-vector-light',
+    'name': night
+        ? 'express-vector-night'
+        : dark
+            ? 'express-vector-dark'
+            : 'express-vector-light',
+    'id': night
+        ? 'express-vector-night'
+        : dark
+            ? 'express-vector-dark'
+            : 'express-vector-light',
     'metadata': {'version': 'express-vector-1'},
     'sources': {
       expressVectorSourceId: {'type': 'vector'},

@@ -124,6 +124,7 @@ import 'widgets/express_trip_card.dart';
 import 'marketplace_settlement_cards.dart';
 import 'driver_heat_layer.dart';
 import 'driver_zone_extras.dart';
+import 'express_night_map.dart';
 import 'driver_zone_extras_ui.dart';
 import 'driver_home_pieces.dart';
 import 'driver_notice_sheet.dart';
@@ -15558,13 +15559,16 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 Positioned.fill(
                   key: const ValueKey('driver-vector-basemap'),
                   child: ColoredBox(
-                    color: mapDark
-                        ? const Color(0xFF17233A)
-                        : const Color(0xFFF2EFE9),
+                    color: night
+                        ? expressNightLand
+                        : mapDark
+                            ? const Color(0xFF17233A)
+                            : const Color(0xFFF2EFE9),
                     child: ExpressVectorBasemap(
                       controller: driverVectorMap,
                       token: ExpressMapProvider.publicTokenForVectorMap,
                       dark: mapDark,
+                      night: night,
                       latitude: (current ?? expressFallback).latitude,
                       longitude: (current ?? expressFallback).longitude,
                       zoom: current == null ? 13 : 15,
@@ -15587,7 +15591,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 // FlutterMap no se recrea.
                 key: const ValueKey('driver-flutter-map'),
                 // Siempre presente: cambiar de tema no recrea el mapa.
-                child: Theme(
+                child: ExpressNightBasemap(
+                  night: night,
+                  child: Theme(
                   data: mapTheme,
                   child: FlutterMap(
                   mapController: mapController,
@@ -15595,7 +15601,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     minZoom: 9,
                     backgroundColor: driverVectorMapTest
                         ? Colors.transparent
-                        : ExpressMapProvider.mapBackground(mapDark),
+                        : ExpressMapProvider.mapBackground(mapDark,
+                            night: night),
                     initialCenter: current ?? expressFallback,
                     initialZoom: current == null ? 13 : 15,
                     onTap: (_, point) {
@@ -15808,6 +15815,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                       MarkerLayer(markers: markers, rotate: true),
                     const ExpressMapAttribution(),
                   ],
+                ),
                 ),
                 ),
               ),

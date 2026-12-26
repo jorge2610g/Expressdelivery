@@ -7,6 +7,7 @@ class ExpressNativeVectorTileLayer extends StatelessWidget {
     super.key,
     required this.token,
     required this.dark,
+    this.night = false,
     required this.fallback,
     this.onTileRequest,
     this.onTileSuccess,
@@ -15,6 +16,7 @@ class ExpressNativeVectorTileLayer extends StatelessWidget {
 
   final String token;
   final bool dark;
+  final bool night;
   final Widget fallback;
   final VoidCallback? onTileRequest;
   final VoidCallback? onTileSuccess;

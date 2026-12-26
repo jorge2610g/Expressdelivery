@@ -13,15 +13,16 @@ const bool expressNativeVectorSupported = true;
 const String expressMapboxVectorTileUrl =
     'https://api.mapbox.com/v4/mapbox.mapbox-streets-v8/{z}/{x}/{y}.mvt';
 
-final Map<bool, vtr.Theme?> _themes = <bool, vtr.Theme?>{};
+final Map<(bool, bool), vtr.Theme?> _themes = <(bool, bool), vtr.Theme?>{};
 
 /// Estilo ya leído, uno por modo. Devuelve null si el estilo no se puede
 /// leer; entonces el mapa usa las teselas de siempre.
 @visibleForTesting
-vtr.Theme? expressVectorTheme({required bool dark}) {
-  return _themes.putIfAbsent(dark, () {
+vtr.Theme? expressVectorTheme({required bool dark, bool night = false}) {
+  return _themes.putIfAbsent((dark, night), () {
     try {
-      return vtr.ThemeReader().read(expressVectorStyle(dark: dark));
+      return vtr.ThemeReader()
+          .read(expressVectorStyle(dark: dark, night: night));
     } catch (_) {
       return null;
     }
@@ -114,6 +115,7 @@ class ExpressNativeVectorTileLayer extends StatefulWidget {
     super.key,
     required this.token,
     required this.dark,
+    this.night = false,
     required this.fallback,
     this.onTileRequest,
     this.onTileSuccess,
@@ -122,6 +124,7 @@ class ExpressNativeVectorTileLayer extends StatefulWidget {
 
   final String token;
   final bool dark;
+  final bool night;
   final Widget fallback;
   final VoidCallback? onTileRequest;
   final VoidCallback? onTileSuccess;
@@ -170,11 +173,12 @@ class _ExpressNativeVectorTileLayerState
 
   @override
   Widget build(BuildContext context) {
-    final theme = expressVectorTheme(dark: widget.dark);
+    final theme =
+        expressVectorTheme(dark: widget.dark, night: widget.night);
     if (theme == null || widget.token.isEmpty) return widget.fallback;
     return VectorTileLayer(
       // Cambiar de claro a oscuro rehace la capa con el estilo nuevo.
-      key: ValueKey<bool>(widget.dark),
+      key: ValueKey<(bool, bool)>((widget.dark, widget.night)),
       tileProviders: _providers,
       theme: theme,
       tileOffset: TileOffset.mapbox,
