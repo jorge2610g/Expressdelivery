@@ -428,6 +428,49 @@ void main() {
     expect(isOn(tester, 'offered'), isTrue);
   });
 
+  testWidgets('en pausa se puede apagar precio fijo', (tester) async {
+    final service = FakeModes()..balance = 0;
+    await show(tester, DriverWorkModesPage(service: service));
+    await tester.tap(find.text('Apagar precio fijo'));
+    await tester.pumpAndSettle();
+    expect(service.saves, 1);
+    expect(service.offered, isTrue);
+    expect(service.fixed, isFalse);
+    expect(find.text('Precio fijo en pausa'), findsNothing);
+    expect(find.text('Apagar precio fijo'), findsNothing);
+  });
+
+  testWidgets('sin plan se puede apagar ofertado', (tester) async {
+    final service = FakeModes()..planOk = false;
+    await show(tester, DriverWorkModesPage(service: service));
+    await tester.tap(find.text('Apagar ofertado'));
+    await tester.pumpAndSettle();
+    expect(service.saves, 1);
+    expect(service.offered, isFalse);
+    expect(service.fixed, isTrue);
+    expect(find.text('Elige un plan para recibir ofertados'), findsNothing);
+    expect(find.text('Apagar ofertado'), findsNothing);
+  });
+
+  testWidgets('si el otro no está elegido, no sale el botón de apagar', (
+    tester,
+  ) async {
+    final onlyFixed = FakeModes()
+      ..offered = false
+      ..balance = 0;
+    await show(tester, DriverWorkModesPage(service: onlyFixed));
+    expect(find.text('Precio fijo en pausa'), findsOneWidget);
+    expect(find.text('Apagar precio fijo'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    final onlyOffered = FakeModes()
+      ..fixed = false
+      ..planOk = false;
+    await show(tester, DriverWorkModesPage(service: onlyOffered));
+    expect(find.text('Elige un plan para recibir ofertados'), findsOneWidget);
+    expect(find.text('Apagar ofertado'), findsNothing);
+  });
+
   testWidgets('sin plan obligatorio no se pide plan', (tester) async {
     final service = FakeModes()
       ..planRequired = false
@@ -454,6 +497,9 @@ void main() {
         scale: 1.5,
       );
       expect(find.text('Recarga \$ 700 o más'), findsOneWidget);
+      expect(find.text('Ver planes'), findsOneWidget);
+      expect(find.text('Apagar ofertado'), findsOneWidget);
+      expect(find.text('Apagar precio fijo'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       for (final balance in [100.0, 900.0]) {

@@ -367,6 +367,10 @@ class DriverBanner extends StatelessWidget {
   final String? text;
   final String? action;
   final VoidCallback? onAction;
+
+  /// Segunda salida, en texto, junto a la acción principal.
+  final String? secondary;
+  final VoidCallback? onSecondary;
   const DriverBanner({
     super.key,
     required this.tone,
@@ -375,6 +379,8 @@ class DriverBanner extends StatelessWidget {
     this.text,
     this.action,
     this.onAction,
+    this.secondary,
+    this.onSecondary,
   });
 
   @override
@@ -407,19 +413,40 @@ class DriverBanner extends StatelessWidget {
                   Text(text!,
                       style: TextStyle(color: fg, fontSize: 13.5, height: 1.4)),
                 ],
-                if (action != null) ...[
+                if (action != null || secondary != null) ...[
                   const SizedBox(height: 10),
-                  FilledButton(
-                    onPressed: onAction,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 48),
-                      backgroundColor: PassengerPalette.blue,
-                      foregroundColor: Colors.white,
-                      shape: const StadiumBorder(),
-                    ),
-                    child: Text(action!,
-                        style: const TextStyle(
-                            fontSize: 14.5, fontWeight: FontWeight.w800)),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (action != null)
+                        FilledButton(
+                          onPressed: onAction,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                            backgroundColor: PassengerPalette.blue,
+                            foregroundColor: Colors.white,
+                            shape: const StadiumBorder(),
+                          ),
+                          child: Text(action!,
+                              style: const TextStyle(
+                                  fontSize: 14.5, fontWeight: FontWeight.w800)),
+                        ),
+                      if (secondary != null)
+                        TextButton(
+                          onPressed: onSecondary,
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                            // Sola, queda alineada con el texto del aviso.
+                            padding: action == null ? EdgeInsets.zero : null,
+                            foregroundColor: fg,
+                          ),
+                          child: Text(secondary!,
+                              style: const TextStyle(
+                                  fontSize: 14.5, fontWeight: FontWeight.w800)),
+                        ),
+                    ],
                   ),
                 ],
               ],

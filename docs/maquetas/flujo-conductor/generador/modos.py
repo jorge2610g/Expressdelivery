@@ -23,9 +23,9 @@ PAGES = r"""
       const on = { mo: !!st.mo && !!st.mp, mf: !!st.mf && !mPausa }, flip = (k) => () => { const o = k === 'mo' ? 'mf' : 'mo'; if (on[k] && !on[o]) return say2('Elige al menos uno'); if (k === 'mf' && !on.mf && st.ms < MIN) return mTop(true); if (k === 'mo' && !st.mp) return set({ mo: true, toast: null, pg: 'sub', ws: 'nosub' }); set({ [k]: !on[k], toast: null }); };
       return { t: 'Qué viajes recibo', back: 'prof', b: [
         { rows: list([{ t: 'Ofertado', s: 'Pagas tu plan. Sin beneficios.', sw: 1, on: on.mo, go: flip('mo') }, { ic: 'workspace_premium', tone: st.mp ? 'ok' : 'wait', t: st.mp ? 'Plan activo' : 'Sin plan vigente', s: st.mp ? 'Hasta el 28/12' : '', go: page('sub', { ws: st.mp ? null : 'nosub' }) }]) },
-        ...(st.mo && !st.mp ? [note('wait', 'info', 'Elige un plan para recibir ofertados', '', 'Ver planes', page('sub', { ws: 'nosub' }))] : []),
+        ...(st.mo && !st.mp ? [note('wait', 'info', 'Elige un plan para recibir ofertados', '', 'Ver planes', page('sub', { ws: 'nosub' }), st.mf ? 'Apagar ofertado' : '', () => set({ mo: false, toast: null }))] : []),
         { rows: list([{ t: 'Precio fijo', s: 'Pagas 10 % por viaje, de tu saldo. Con cupones y adicionales.', sw: 1, on: on.mf, go: flip('mf') }, { ic: 'account_balance_wallet', t: 'Saldo ' + BsN(st.ms), chip: 'Recargar', cs: 'blue', noch: true, go: () => mTop(false) }]) },
-        ...(mPausa ? [note('wait', 'pause_circle', 'Precio fijo en pausa', 'Recarga Bs 5 o más')] : [])] };
+        ...(mPausa ? [note('wait', 'pause_circle', 'Precio fijo en pausa', 'Recarga Bs 5 o más', '', null, st.mo ? 'Apagar precio fijo' : '', () => set({ mf: false, toast: null }))] : [])] };
     };
     SH.mtop = () => [st.mneed ? 'Recarga para empezar' : 'Recargar saldo', [{ text: 'Mínimo Bs 5. De tu saldo sale el 10\u00a0% de cada viaje.' }, seg([['5', 'Bs 5'], ['10', 'Bs 10'], ['20', 'Bs 20']], String(st.amt), (k) => set({ amt: k })), btn('Recargar', () => set({ sh: 'pay', ws: 'bob' })), btn('Ahora no', () => set({ sh: null }), 'line')]];
     if (st.md) {
