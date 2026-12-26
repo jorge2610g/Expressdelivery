@@ -268,6 +268,12 @@ class DriverRequestView extends StatefulWidget {
 
   /// Tipo de viaje. Null cuando el título ya lo dice (envío o pedido).
   final String? category;
+
+  /// Línea bajo el encabezado (el cupón en precio fijo).
+  final String? headline;
+
+  /// Etiquetas junto al tipo de viaje; las fuertes van en azul oscuro.
+  final List<({String label, bool strong})> tags;
   final List<Widget> notes;
   final String fromLabel;
   final String from;
@@ -300,6 +306,8 @@ class DriverRequestView extends StatefulWidget {
     required this.price,
     required this.fixed,
     this.category,
+    this.headline,
+    this.tags = const [],
     this.notes = const [],
     this.fromLabel = 'Recogida',
     required this.from,
@@ -521,8 +529,33 @@ class _DriverRequestViewState extends State<DriverRequestView> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (w.category != null) ...[
-          Align(alignment: Alignment.centerLeft, child: _Tag(w.category!)),
+        if (w.headline != null) ...[
+          Text(
+            w.headline!,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: PassengerPalette.isDark(context)
+                  ? const Color(0xFF7CE3A1)
+                  : _okGreen,
+              fontSize: 14.5,
+              height: 1.35,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (w.category != null || w.tags.isNotEmpty) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (w.category != null) _Tag(w.category!),
+                for (final tag in w.tags) _Tag(tag.label, strong: tag.strong),
+              ],
+            ),
+          ),
           const SizedBox(height: 12),
         ],
         for (final note in w.notes) ...[note, const SizedBox(height: 12)],
@@ -1163,21 +1196,26 @@ class _Tile extends StatelessWidget {
 class _Tag extends StatelessWidget {
   final String label;
   final double size;
-  const _Tag(this.label, {this.size = 12.5});
+  final bool strong;
+  const _Tag(this.label, {this.size = 12.5, this.strong = false});
 
   @override
   Widget build(BuildContext context) => Container(
         padding: EdgeInsets.symmetric(horizontal: 11, vertical: size > 13 ? 7 : 4),
         decoration: BoxDecoration(
-          color: PassengerPalette.accentSoft(context),
+          color: strong
+              ? PassengerPalette.blueDark
+              : PassengerPalette.accentSoft(context),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: PassengerPalette.isDark(context)
-                ? const Color(0xFFC6DAFC)
-                : PassengerPalette.blueDark,
+            color: strong
+                ? Colors.white
+                : PassengerPalette.isDark(context)
+                    ? const Color(0xFFC6DAFC)
+                    : PassengerPalette.blueDark,
             fontSize: size,
             fontWeight: FontWeight.w800,
           ),

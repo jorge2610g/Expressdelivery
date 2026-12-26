@@ -34,6 +34,7 @@ import 'driver_championship_page.dart';
 import 'driver_championship_visibility.dart';
 import 'driver_subscription_page.dart';
 import 'driver_wallet_gateway_dialog.dart';
+import 'driver_work_modes.dart';
 import 'driver_withdrawal_card.dart';
 import 'driver_portrait.dart';
 import 'document_review_service.dart';
@@ -963,8 +964,12 @@ class _WalletBundle {
   /// Ganado en adicionales por zona; null si no hay nada que mostrar.
   final ({double today, double week, String currency})? zoneExtras;
 
+  /// «Ofertado y precio fijo» encendido: cambian los títulos de movimientos.
+  final bool workModes;
+
   const _WalletBundle({
     this.zoneExtras,
+    this.workModes = false,
     required this.wallet,
     required this.movements,
     required this.payments,
@@ -1003,6 +1008,18 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
   void initState() {
     super.initState();
     _refreshPending();
+    driverWorkModesRevision.addListener(_onWorkModesRevision);
+  }
+
+  @override
+  void dispose() {
+    driverWorkModesRevision.removeListener(_onWorkModesRevision);
+    super.dispose();
+  }
+
+  /// Una recarga hecha desde otra pantalla se ve aquí.
+  void _onWorkModesRevision() {
+    if (mounted && widget.driver) setState(() => refresh++);
   }
 
   void _refreshPending() {
@@ -1036,7 +1053,11 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
     final zoneExtrasFuture = widget.driver
         ? loadZoneExtrasEarned(widget.service)
         : Future.value(null);
+    final workModes = widget.driver
+        ? (await loadDriverWorkModes(widget.service))?.enabled == true
+        : false;
     return _WalletBundle(
+      workModes: workModes,
       zoneExtras: await zoneExtrasFuture,
       withdrawal: await withdrawalFuture,
       wallet: await walletFuture,
@@ -1073,6 +1094,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
 
   Future<void> _reviewPending(Map<String, dynamic> pending) async {
     await _openGateway(pending);
+    driverWorkModesRevision.value++;
     if (!mounted) return;
     setState(() {
       refresh++;
@@ -1181,6 +1203,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
       final checkout = await widget.service.createDriverWalletGateway(amount);
       if (!mounted) return;
       await _openGateway(checkout);
+      driverWorkModesRevision.value++;
       if (mounted) setState(() {
         refresh++;
         _refreshPending();
@@ -3132,6 +3155,30 @@ class ExpressHelpPage extends StatelessWidget {
     required this.driver,
   });
 
+  /// Con «Ofertado y precio fijo» encendido la comisión depende del modo.
+  List<Map<String, String>> _driverQuestions(DriverWorkModes? modes) {
+    if (modes == null || !modes.enabled) return _questions;
+    final percent = driverPercent(modes.percent);
+    return [
+      for (final item in _questions)
+        switch (item['q']) {
+          '¿Cómo funciona mi billetera?' => {
+              'q': item['q']!,
+              'a': 'Los pagos electrónicos se acreditan a tu billetera. En '
+                  'precio fijo, de tu saldo sale el $percent % de cada viaje '
+                  'terminado.',
+            },
+          '¿Qué comisión cobra Express?' => {
+              'q': item['q']!,
+              'a': 'En precio fijo pagas $percent % por viaje, de tu saldo, '
+                  'con cupones y adicionales. En ofertado pagas tu plan, sin '
+                  'comisión por viaje y sin beneficios.',
+            },
+          _ => item,
+        },
+    ];
+  }
+
   List<Map<String, String>> get _questions {
     if (driver) {
       return const [
@@ -3197,8 +3244,10 @@ class ExpressHelpPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (driver) {
-      return _DriverHelpView(
-        questions: _questions,
+      return FutureBuilder<DriverWorkModes?>(
+        future: loadDriverWorkModes(service),
+        builder: (context, snapshot) => _DriverHelpView(
+        questions: _driverQuestions(snapshot.data),
         onSupport: () => Navigator.push(
           context,
           MaterialPageRoute(
@@ -3209,6 +3258,7 @@ class ExpressHelpPage extends StatelessWidget {
           (Icons.description_outlined, 'Términos y condiciones', _terms),
           (Icons.privacy_tip_outlined, 'Privacidad', _privacy),
         ],
+      ),
       );
     }
     return Scaffold(

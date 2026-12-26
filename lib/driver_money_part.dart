@@ -682,14 +682,48 @@ class _DriverFilterFormState extends State<_DriverFilterForm> {
       );
 }
 
+/// Al terminar un viaje de precio fijo con comisión muestra el desglose (13i).
+/// false si no corresponde: todo sigue como antes.
+Future<bool> openDriverTripSummary(
+    BuildContext context, ExpressService service, String tripId) async {
+  try {
+    final payments = await service.myPayments();
+    if (!payments.any((p) =>
+        p['trip_id']?.toString() == tripId &&
+        _money(p['commission_amount']) > 0)) {
+      return false;
+    }
+    final rows = await service.myTrips(limit: 10);
+    final found = DriverRecordsLoader(service)
+        .trips(rows)
+        .where((r) => r.id == tripId && !r.cancelled);
+    if (found.isEmpty || !context.mounted) return false;
+    final record = found.first;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => DriverRecordDetailPage(
+            service: service, record: record, finished: true),
+      ),
+    );
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 /// Detalle de un servicio del conductor.
 class DriverRecordDetailPage extends StatefulWidget {
   final ExpressService service;
   final DriverRecord record;
+
+  /// Recién terminado: «Viaje terminado» con «Ver mi billetera».
+  final bool finished;
   const DriverRecordDetailPage({
     super.key,
     required this.service,
     required this.record,
+    this.finished = false,
   });
 
   @override
@@ -699,6 +733,14 @@ class DriverRecordDetailPage extends StatefulWidget {
 class _DriverRecordDetailPageState extends State<DriverRecordDetailPage> {
   Map<String, dynamic>? payment;
   List<LatLng> road = const [];
+  ZoneExtraTrip? extra;
+
+  /// Viaje de precio fijo que pagó comisión.
+  bool get _charged =>
+      r.trip &&
+      !r.cancelled &&
+      !r.market &&
+      _money(payment?['commission_amount']) > 0;
 
   DriverRecord get r => widget.record;
 
@@ -733,12 +775,62 @@ class _DriverRecordDetailPageState extends State<DriverRecordDetailPage> {
       for (final row in rows) {
         if (row[key]?.toString() == r.id) {
           if (mounted) setState(() => payment = row);
+          if (mounted && _charged) await _loadExtra();
           return;
         }
       }
     } catch (_) {
       // Sin el pago se muestra la tarifa del servicio, como siempre.
     }
+  }
+
+  Future<void> _loadExtra() async {
+    try {
+      final found =
+          ZoneExtraTrip.parse(await widget.service.driverZoneExtraTrip(r.id));
+      if (mounted && found != null && found.counts) {
+        setState(() => extra = found);
+      }
+    } catch (_) {
+      // Sin el adicional se muestra el resto del desglose.
+    }
+  }
+
+  /// Los montos salen del pago y del viaje: aquí solo se ordenan.
+  List<(String, String, DriverValue)> _chargedRows() {
+    String m(Object? v) => driverMoney(v, payment?['currency'] ?? r.currency);
+    var coupon = _money(r.data['promotion_credit_amount']);
+    if (coupon <= 0) coupon = _money(r.route['benefit_discount_amount']);
+    final finalFare =
+        expressMoneyDouble(r.data['final_fare']) ?? r.amount;
+    final value = r.route['benefit_original_fare'] != null
+        ? finalFare + coupon
+        : finalFare;
+    final commission = _money(payment?['commission_amount']);
+    final percent = _money(payment?['commission_percent']);
+    final net = expressMoneyDouble(payment?['driver_net_amount']) ??
+        value - coupon - commission;
+    final bonus = extra?.amount ?? 0;
+    final zone = extra?.zoneName ?? '';
+    return [
+      ('Valor del viaje', m(value), DriverValue.normal),
+      ('El pasajero te paga', m(value - coupon), DriverValue.normal),
+      if (coupon > 0) ('Express te pone', m(coupon), DriverValue.normal),
+      if (bonus > 0)
+        (
+          zone.isEmpty ? 'Adicional' : 'Adicional $zone',
+          '+ ${m(bonus)}',
+          DriverValue.normal
+        ),
+      (
+        percent > 0
+            ? 'Comisión Express ${driverPercent(percent)} %'
+            : 'Comisión Express',
+        m(-commission),
+        DriverValue.normal
+      ),
+      ('Te queda', m(net + coupon + bonus), DriverValue.total),
+    ];
   }
 
   List<(String, String, DriverValue)> _moneyRows() {
@@ -804,11 +896,13 @@ class _DriverRecordDetailPageState extends State<DriverRecordDetailPage> {
     String address(String key) => _hubRouteAddress(r.route,
         addressKey: key, fallback: 'Resolviendo ubicación…');
     return DriverPage(
-      title: parcel
-          ? 'Detalle del envío'
-          : r.market
-              ? 'Detalle del pedido'
-              : 'Detalle del viaje',
+      title: widget.finished
+          ? 'Viaje terminado'
+          : parcel
+              ? 'Detalle del envío'
+              : r.market
+                  ? 'Detalle del pedido'
+                  : 'Detalle del viaje',
       tabBar: false,
       children: [
         DriverBanner(
@@ -816,7 +910,8 @@ class _DriverRecordDetailPageState extends State<DriverRecordDetailPage> {
           icon:
               r.cancelled ? Icons.cancel_rounded : Icons.check_circle_rounded,
           title: r.cancelled ? 'Cancelado' : 'Completado',
-          text: driverHistoryWhen(r.when, DateTime.now()),
+          text: '${driverHistoryWhen(r.when, DateTime.now())}'
+              '${_charged ? ' · Precio fijo' : ''}',
         ),
         if (a != null && b != null) _DriverRecordMap(a: a, b: b, road: road),
         DriverSheetCard(children: [
@@ -833,47 +928,60 @@ class _DriverRecordDetailPageState extends State<DriverRecordDetailPage> {
             subtitle: 'Destino',
           ),
         ]),
-        DriverValues(_moneyRows()),
-        DriverValues([
-          (
-            parcel
-                ? 'Código de envío'
-                : r.market
-                    ? 'Código de pedido'
-                    : 'Código de viaje',
-            code,
-            DriverValue.normal
-          ),
-          if ((r.name ?? '').isNotEmpty)
+        DriverValues(_charged ? _chargedRows() : _moneyRows()),
+        if (widget.finished)
+          DriverSheetButton(
+            label: 'Ver mi billetera',
+            onPressed: () => Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    ExpressWalletPage(service: widget.service, driver: true),
+              ),
+            ),
+          )
+        else ...[
+          DriverValues([
             (
-              parcel ? 'Remitente' : (r.market ? 'Local' : 'Pasajero'),
-              r.name!,
+              parcel
+                  ? 'Código de envío'
+                  : r.market
+                      ? 'Código de pedido'
+                      : 'Código de viaje',
+              code,
               DriverValue.normal
             ),
-          if (distance != null)
+            if ((r.name ?? '').isNotEmpty)
+              (
+                parcel ? 'Remitente' : (r.market ? 'Local' : 'Pasajero'),
+                r.name!,
+                DriverValue.normal
+              ),
+            if (distance != null)
+              (
+                'Distancia',
+                '${distance.toStringAsFixed(1).replaceAll('.', ',')} km',
+                DriverValue.normal
+              ),
+            if (duration != null)
+              ('Duración estimada', '$duration min', DriverValue.normal),
             (
-              'Distancia',
-              '${distance.toStringAsFixed(1).replaceAll('.', ',')} km',
+              'Método de pago',
+              _hubPaymentLabel(payment?['method'] ?? r.route['payment_method']),
               DriverValue.normal
             ),
-          if (duration != null)
-            ('Duración estimada', '$duration min', DriverValue.normal),
-          (
-            'Método de pago',
-            _hubPaymentLabel(payment?['method'] ?? r.route['payment_method']),
-            DriverValue.normal
-          ),
-        ]),
-        DriverSheetButton(
-          label: 'Soporte',
-          outlined: true,
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => ExpressCenterPage(service: widget.service),
+          ]),
+          DriverSheetButton(
+            label: 'Soporte',
+            outlined: true,
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ExpressCenterPage(service: widget.service),
+              ),
             ),
           ),
-        ),
+        ],
       ],
     );
   }

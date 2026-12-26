@@ -1706,6 +1706,43 @@ class ExpressService {
         : const <String, dynamic>{};
   }
 
+  /// «Qué viajes recibo»: elección, saldo y plan del conductor.
+  Future<Map<String, dynamic>> myDriverWorkModes() async {
+    final result = await supabase.rpc(
+      'my_driver_work_modes_v1',
+      params: {'p_channel': runtimeChannel},
+    );
+    return result is Map
+        ? Map<String, dynamic>.from(result)
+        : const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> setMyDriverWorkModes(
+      bool offered, bool fixed) async {
+    final result = await supabase.rpc(
+      'set_my_driver_work_modes_v1',
+      params: {
+        'p_offered': offered,
+        'p_fixed': fixed,
+        'p_channel': runtimeChannel,
+      },
+    );
+    return result is Map
+        ? Map<String, dynamic>.from(result)
+        : const <String, dynamic>{};
+  }
+
+  /// `{id de solicitud: montos}` de los viajes de precio fijo (máximo 50).
+  Future<Map<String, dynamic>> myDriverRideMoney(List<String> ids) async {
+    final result = await supabase.rpc(
+      'my_driver_ride_money_v1',
+      params: {'p_channel': runtimeChannel, 'p_ids': ids},
+    );
+    return result is Map
+        ? Map<String, dynamic>.from(result)
+        : const <String, dynamic>{};
+  }
+
   /// Adicionales por zona y hora de hoy, del entorno de la cuenta.
   Future<Map<String, dynamic>> driverZoneExtras() async {
     final result = await supabase.rpc(

@@ -684,7 +684,11 @@ class DriverMenuActions {
   final VoidCallback onPermissions;
   final VoidCallback onFloatingWindow;
   final VoidCallback onSwitchMode;
+
+  /// Los retos solo valen en precio fijo.
+  final bool showChallenges;
   const DriverMenuActions({
+    this.showChallenges = true,
     required this.onChallenges,
     required this.onReferrals,
     required this.onTutorials,
@@ -771,12 +775,13 @@ class _DriverMenuState extends State<DriverMenu> {
           builder: (context, _) {
             final fresh = DriverTutorialsBadge.newCount.value;
             final tiles = [
-              _MenuTile(
-                icon: Icons.flag_rounded,
-                title: 'Retos',
-                subtitle: 'Inscríbete y revisa tu progreso',
-                onTap: () => _open(actions.onChallenges),
-              ),
+              if (actions.showChallenges)
+                _MenuTile(
+                  icon: Icons.flag_rounded,
+                  title: 'Retos',
+                  subtitle: 'Inscríbete y revisa tu progreso',
+                  onTap: () => _open(actions.onChallenges),
+                ),
               _MenuTile(
                 icon: Icons.people_alt_rounded,
                 title: 'Referidos',
