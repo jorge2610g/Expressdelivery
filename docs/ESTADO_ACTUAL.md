@@ -77,7 +77,7 @@ Las cuatro están completas en el repositorio: pasajero, conductor y restaurante
 
 ## Pendientes
 
-0. **Ofertado y precio fijo: falta probarlo.** Publicado en la web y el panel; en teléfono llega con el próximo APK (215). Lo no probado y dos decisiones de dinero están en la sección 8 de `docs/ENCARGO_OFERTADO_Y_PRECIO_FIJO.md`. No encender en Producción sin orden del propietario.
+0. **Ofertado y precio fijo: falta probarlo.** Publicado en la web y el panel; en teléfono llega con el próximo APK (215). Lo no probado y una nota de dinero están en la sección 8 de `docs/ENCARGO_OFERTADO_Y_PRECIO_FIJO.md`. No encender en Producción sin orden del propietario.
 
 1. **Decisiones del propietario:**
    - Demanda: hoy casi nunca sube el precio (pide 3 solicitudes en 0,75 km y 5 minutos). Se recomendó 2 km y 10 minutos por ciudad, y decidir si se mantiene el −10 %.
