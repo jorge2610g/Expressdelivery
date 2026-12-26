@@ -1,6 +1,6 @@
 # Estado actual de Express — 2026-12-26
 
-Foto del proyecto. Datos comprobados el 2026-12-24 en GitHub, en Supabase (`zgpijrznvaskgcmauwxx`) y en los `version.json` públicos. Google Play no se revisó. Salvo que se diga, **nada de esto es prueba en teléfono real**. El estado anterior, con más detalle de diciembre, está en `docs/historico/ESTADO_2026-12-22.md`.
+Foto del proyecto. Datos comprobados el 2026-12-26 en GitHub, en Supabase (`zgpijrznvaskgcmauwxx`) y en los `version.json` públicos. Google Play no se revisó. Salvo que se diga, **nada de esto es prueba en teléfono real**. El estado anterior, con más detalle de diciembre, está en `docs/historico/ESTADO_2026-12-22.md`.
 
 Cuando cambie el estado (unión, publicación, build, migración), actualizar este archivo en el mismo PR y cambiar la fecha del título.
 
@@ -17,6 +17,8 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## En espera del próximo APK
 
+- **Express 215, sin pedir (2026-12-26).** Ya en la web y falta en teléfonos: #1213 (sesión cerrada), #1215 (mapa sin saltos), #1216 y #1220 (adicionales por barrio), #1219 y #1232 (ofertar o precio fijo), #1221 (sin cobertura) y #1226, #1229 y #1233 a #1237 (qué viajes recibe el conductor). Necesaria antes de encender en Producción los adicionales o «ofertado y precio fijo».
+- **Express Aliados, versión siguiente a la 2.0.8, sin pedir.** Lleva la salida automática cuando se cierra la sesión desde el servidor.
 - **Express 1.6.25 (214), en Prueba interna de Google Play desde el 2026-12-25 (#1206).** Release `single-app-android-qa-v1.6.25-build214-sha43799bcf4935-jobc99425de`. El primer intento falló porque Maven Central respondió 429; se repitió igual y entró. Abrir la app ya no corta la música (Stream ponía el modo llamada al conectarse) y la ruta, los puntos y los vehículos siguen al mapa al arrastrarlo. Falta la prueba en teléfono, también una llamada entrante y una saliente.
 - **Express 1.6.24 (213), en Prueba interna de Google Play desde el 2026-12-25; reemplaza a la 212.** Google aceptó la subida automática después de que el propietario declarara el micrófono en primer plano. Release `single-app-android-qa-v1.6.24-build213-sha2a6b1443f74c-job4b8c95c6`. Corrige «Conectando…» al terminar una llamada con el teléfono bloqueado. Las llamadas de Stream entre dos Android ya conectan (dos seguidas con la 212, tras publicar `zego-call` v107); falta probar del pasajero al conductor y el bloqueo con la 213. Lleva también #909, #1194, #1195, #1196 y #1197. No se promueve a Producción sin orden del propietario.
 - **Express 1.6.23 (212), compilada y firmada el 2026-12-25; nunca entró en Google Play** (rechazo por la declaración de micrófono) y ya no hace falta subirla. El contador interno `app_release_gate` solo avanza cuando Play acepta la subida: si vuelve a pasar, hay que reservar el número siguiente con una migración como `20261231100000_reserva_android_213` (aplicada, registrada como `20261225160346`) antes de pedir otra compilación.
@@ -24,7 +26,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 - **Después de la 211 (#909):** el campo del código de WhatsApp y el registro de conductor ya no fallan. En la web, ya; en Android llega con el próximo APK.
 - **Express 1.6.21 (210), subida el 2026-12-24 a Prueba interna.** Lleva #1179, #1180, #1182, #1184 y #1185. Falta la prueba en teléfono; no se promueve a Producción sin orden del propietario.
 - **Express 1.6.20 (209), subida el 2026-12-24 a Prueba interna.** El inicio con los 4 servicios (#1179) no va en ella. Falta la prueba en teléfono; no se promueve a Producción sin orden del propietario. Lleva #1177 y además: #1118 a #1121, #1124 a #1129, #1131, #1132, #1137 y #1138, el ícono navideño, #1161 (la app se cerraba al elegir el destino en Android 14 o superior; arreglo probable, falta confirmarlo en un teléfono) y #1162 (esqueleto del Inicio del conductor).
-- **Panel y Restaurantes:** nada pendiente. Express Admin 1.1.8 (56) lleva las fotos de los pedidos de restaurante y súper, y la 1.1.7 (55), las del vehículo y de los envíos y los adicionales por zona; Express Restaurante 2.0.6 (2006), el módulo de envíos y la foto de la entrega, también en los pedidos de la app. Generados el 2026-12-24, sin probar en teléfono. El rediseño igual a la maqueta va en Express Admin 1.1.6 (54) y en Express Restaurante 2.0.4 (2004), generados el 2026-12-24. Qué quedó distinto en el panel y por qué: `Adminexpress/docs/CONTINUAR_MAQUETA_PANEL.md`.
+- **Panel:** nada pendiente. Express Admin 1.1.8 (56) lleva las fotos de los pedidos de restaurante y súper, y la 1.1.7 (55), las del vehículo y de los envíos y los adicionales por zona; Express Restaurante 2.0.6 (2006), el módulo de envíos y la foto de la entrega, también en los pedidos de la app. Generados el 2026-12-24, sin probar en teléfono. El rediseño igual a la maqueta va en Express Admin 1.1.6 (54) y en Express Restaurante 2.0.4 (2004), generados el 2026-12-24. Qué quedó distinto en el panel y por qué: `Adminexpress/docs/CONTINUAR_MAQUETA_PANEL.md`.
 
 ## Servicios por ciudad
 
@@ -53,7 +55,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 - **Repartidor a la vista del local y pagos del local (2026-12-25, PR #1196).** Migraciones `20261230090000` (registrada como `20261225120955`), `20261230100000` (como `20261225120311`; en Producción la Transferencia solo se ofrece si el local tiene cuenta bancaria) y `20261230110000` (como `20261225121024`; un local con Mercado Pago conectado puede apagar efectivo y transferencia), aplicadas. Va en Express Restaurante 2.0.7. Falta probarlo con un pedido real.
 - **Foto revisada, «Llegué» con confirmación, llamadas y menú propio (2026-12-25, PR #1197).** Migración `20261231090000_llamada_del_cliente_en_camino` aplicada (registrada como `20261225121808`); `zego-call` v106 y `marketplace-payments` v111 desplegadas: el cliente llama solo con el pedido recogido, el repartidor siempre. En Android sale con la build 212. Falta probar en teléfono, con una llamada y con un pago real.
 - **Interruptores por alcance:** 45 claves en `feature_switch_scoped_keys_v1()`. `marketplace_fixed_dispatch_enabled` está encendido solo en Prueba. `whatsapp_verification_enabled`, solo en Producción. `zego_calls_enabled`, en los dos. `stream_calls_enabled` (llamadas con Stream: web y, desde la build 212, Android), solo en Prueba. La verificación de carnet del pasajero la pide solo Iquique Producción.
-- **Tareas programadas activas: 22.**
+- **Tareas programadas activas: 23.** Sin fallos en las 24 horas anteriores al 2026-12-26.
 - **Funciones de los últimos días:** `admin-restaurant-access` v85 (acceso temporal por entorno), `admin-order-refund`, `admin-build-worker`, `merchant-build-worker`, `merchant-push` y `express-push-dispatch` v129.
 - **Migración B de WhatsApp:** `20261206141000` está aplicada (registrada como `20261210004232`). No volver a aplicarla.
 - **Sin aplicar:** `20261023120000_driver_web_registration_approval_email`. Necesita el secreto de Vault `driver_approval_service_role_key`; sin él bloquearía las aprobaciones de conductores.
@@ -81,8 +83,6 @@ Las cuatro están completas en el repositorio: pasajero, conductor y restaurante
 
 1. **Decisiones del propietario:**
    - Demanda: hoy casi nunca sube el precio (pide 3 solicitudes en 0,75 km y 5 minutos). Se recomendó 2 km y 10 minutos por ciudad, y decidir si se mantiene el −10 %.
-   - Cobro al pasajero por cancelar: el servidor cobra solo si cancela en los primeros 5 minutos, la app avisa del cobro siempre y la maqueta dice «pasados 5 minutos». Falta decidir cuál vale.
-   - Lluvia: la medición del clima de Trinidad está apagada desde el 2026-12-16; el recargo no funciona hasta reactivarla.
    - Reembolso automático de Mercado Pago cuando cancela el local: en pausa. Hoy está solo en la maqueta.
    - Textos del restaurante copiados tal cual del código (al final de `docs/maquetas/flujo-restaurante/LEEME.md`).
    - Si el servidor bloquea las acciones de conductor de cuentas de Producción desde la web, la prioridad de conductores en Prueba, y qué pasa con las ofertas pendientes al desconectarse.
