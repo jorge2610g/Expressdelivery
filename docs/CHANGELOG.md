@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1243) **Documentación: tres versiones entregadas el 2026-12-26.** Express 1.6.26 (215) y Express Aliados 2.0.9 (2009) en la prueba interna de Google Play; Express Admin 1.1.9 (57) ofrecida dentro de la app. Ninguna probada en teléfono; Producción no cambia.
 - (PR #1242) **Express Aliados 2.0.9 (2009): subida a la prueba interna de Google Play.** Lleva la salida automática cuando se cierra la sesión desde el servidor (Express_Restaurante #29 y #30). Producción sigue en la 2.0.7.
 - (PR #1241) **Android 1.6.26+215 para Prueba interna.** Lleva las llamadas con Stream primero (#1239), ofertado o precio fijo, los adicionales por barrio, la salida al cerrar la sesión y todo lo publicado en la web desde la 214.
 - (PR #1240) **Inicio del conductor: el mapa de calor normal ya no aparece antes que los barrios.** Donde hay adicionales por zona, se abre directo con los barrios. Donde no los hay, o si la consulta falla, el calor normal sale igual que antes.
