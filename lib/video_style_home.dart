@@ -12856,7 +12856,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
 
   /// «Viaje terminado» con el desglose (13i); false si no hubo comisión.
   Future<bool> _showTripSummary(Map<String, dynamic> trip) async {
-    if (!mounted || !workModes.data.enabled || !workModes.data.fixed) {
+    // La comisión acordada se muestra aunque después cambie lo que recibe.
+    if (!mounted || !workModes.data.enabled) {
       return false;
     }
     return openDriverTripSummary(
@@ -12985,13 +12986,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
         currency: workModes.data.currency,
       );
 
-  Future<void> _openWorkModes([String? message]) async {
+  Future<void> _openWorkModes() async {
     if (!mounted) return;
-    if (message != null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
-    }
     await Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
@@ -13006,19 +13002,17 @@ class _DriverMapHomeState extends State<DriverMapHome>
       context,
       icon: Icons.pause_circle_filled_rounded,
       title: 'Precio fijo en pausa',
-      message: message ?? 'Recarga tu saldo para recibir viajes de precio fijo',
+      message: message ??
+          'Llegaste al límite de tu deuda. Recarga para recibir viajes',
       primaryLabel: 'Recargar',
     );
     if (recharge && mounted) await _rechargeDriver();
   }
 
-  /// Aviso según lo que dejó al conductor sin viajes ('plan', 'saldo' o 'ambos').
+  /// Aviso según lo que dejó al conductor sin viajes ('plan' o 'saldo').
   Future<void> _showDriverBlocked(String? block) async {
     if (block == 'saldo') {
       await _showBalancePaused();
-    } else if (block == 'ambos') {
-      await _openWorkModes(
-          'Elige un plan o recarga tu saldo para conectarte');
     } else {
       await _showSubscriptionExpiredDialog();
     }
@@ -13262,12 +13256,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
           ? e.message.trim()
           : e.toString().replaceFirst('Bad state: ', '').trim();
       final normalized = rawMessage.toLowerCase();
-      if (normalized.contains('recarga tu saldo para recibir')) {
+      if (normalized.contains('límite de tu deuda')) {
         await _showBalancePaused(rawMessage);
-        return;
-      }
-      if (normalized.contains('elige un plan o recarga')) {
-        await _openWorkModes(rawMessage);
         return;
       }
       if (normalized.contains('no coincide con tu zona')) {
@@ -16606,11 +16596,13 @@ class _DriverRequestPopup extends StatelessWidget {
             icon: Icons.inventory_2_outlined,
             text: shipmentParcel,
           ),
-        if (money != null)
+        if (money?.commissionLine(currency) case final line?)
           DriverRequestNote(
             key: const ValueKey('driver-commission-offer-line'),
-            icon: Icons.percent_rounded,
-            text: money.commissionLine(currency),
+            icon: money!.commission > 0
+                ? Icons.percent_rounded
+                : Icons.account_balance_wallet_rounded,
+            text: line,
           ),
         // Con los montos del servidor, el cupón y el adicional ya van arriba.
         if (money == null && couponFree)

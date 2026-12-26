@@ -3160,20 +3160,21 @@ class ExpressHelpPage extends StatelessWidget {
   List<Map<String, String>> _driverQuestions(DriverWorkModes? modes) {
     if (modes == null || !modes.enabled) return _questions;
     final percent = driverPercent(modes.percent);
+    final limit = driverMoney(modes.debtLimit, modes.currency);
     return [
       for (final item in _questions)
         switch (item['q']) {
           '¿Cómo funciona mi billetera?' => {
               'q': item['q']!,
-              'a': 'Los pagos electrónicos se acreditan a tu billetera. En '
-                  'precio fijo, de tu saldo sale el $percent % de cada viaje '
-                  'terminado.',
+              'a': 'Los pagos electrónicos se acreditan a tu billetera. Sin '
+                  'plan, de tu saldo sale el $percent % de cada viaje de '
+                  'precio fijo y puedes deber hasta $limit.',
             },
           '¿Qué comisión cobra Express?' => {
               'q': item['q']!,
-              'a': 'En precio fijo pagas $percent % por viaje, de tu saldo, '
-                  'con cupones y adicionales. En ofertado pagas tu plan, sin '
-                  'comisión por viaje y sin beneficios.',
+              'a': 'Con un plan vigente no pagas comisión por viaje. Sin plan '
+                  'recibes solo precio fijo y pagas $percent % por viaje. Los '
+                  'cupones y adicionales son de precio fijo.',
             },
           _ => item,
         },

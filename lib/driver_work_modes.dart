@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'design/express_skeleton.dart';
 import 'design/passenger_palette.dart';
@@ -14,8 +13,9 @@ import 'express_account_pages.dart' show DriverTopupForm;
 import 'friendly_app_error.dart';
 import 'services/express_service.dart';
 
-// «Ofertado y precio fijo»: el conductor elige qué viajes recibe
-// (docs/maquetas/flujo-conductor, pantalla 13). Con el interruptor
+// «Ofertado y precio fijo»: con plan el conductor elige qué viajes recibe, sin
+// comisión; sin plan recibe precio fijo, paga comisión y puede deber hasta un
+// límite (docs/maquetas/flujo-conductor, pantalla 13). Con el interruptor
 // `driver_work_modes_enabled` apagado nada de esto aparece ni llama al
 // servidor. Los montos los calcula el servidor: la app solo los muestra.
 
@@ -30,11 +30,17 @@ double _number(Object? value) => double.tryParse('$value') ?? 0;
 /// Respuesta de `my_driver_work_modes_v1`.
 class DriverWorkModes {
   final bool enabled;
+
+  /// Lo que recibe de verdad: sin plan, solo precio fijo.
   final bool offered;
   final bool fixed;
+
+  /// Con plan vigente elige qué recibe y no paga comisión.
+  final bool canChoose;
   final double percent;
-  final double minBalance;
-  final double lowBalance;
+
+  /// Cuánto puede deber sin plan.
+  final double debtLimit;
   final String currency;
   final double balance;
 
@@ -44,16 +50,16 @@ class DriverWorkModes {
   final bool planOk;
   final DateTime? planUntil;
 
-  /// null, 'plan', 'saldo' o 'ambos'.
+  /// null, 'plan' o 'saldo'.
   final String? block;
 
   const DriverWorkModes({
     required this.enabled,
     this.offered = true,
     this.fixed = false,
+    this.canChoose = true,
     this.percent = 0,
-    this.minBalance = 0,
-    this.lowBalance = 0,
+    this.debtLimit = 0,
     this.currency = 'BOB',
     this.balance = 0,
     this.fixedState = 'off',
@@ -71,9 +77,9 @@ class DriverWorkModes {
       enabled: true,
       offered: raw['offered'] != false,
       fixed: raw['fixed'] == true,
+      canChoose: raw['can_choose'] != false,
       percent: _number(raw['percent']),
-      minBalance: _number(raw['min_balance']),
-      lowBalance: _number(raw['low_balance']),
+      debtLimit: _number(raw['debt_limit']),
       currency: '${raw['currency'] ?? 'BOB'}',
       balance: _number(raw['balance']),
       fixedState: '${raw['fixed_state'] ?? 'off'}',
@@ -90,18 +96,18 @@ class DriverWorkModes {
   /// Retos y adicionales solo valen en precio fijo.
   bool get showsBenefits => !enabled || fixed;
 
-  /// Lo elegido y pagado: sin plan o sin saldo el interruptor sale apagado
-  /// (propietario, 2026-12-26). La elección se conserva y vuelve al pagar.
-  bool get offeredOn => offered && (!planRequired || planOk);
+  /// En pausa el interruptor de precio fijo sale apagado.
   bool get fixedOn => fixed && !paused;
 
   /// «Ofertado», «Precio fijo» u «Ofertado y precio fijo», según lo que recibe.
-  String get label => offeredOn && fixedOn
+  String get label => offered && fixedOn
       ? 'Ofertado y precio fijo'
       : fixedOn
       ? 'Precio fijo'
-      : offeredOn
+      : offered
       ? 'Ofertado'
+      : paused
+      ? 'Precio fijo en pausa'
       : 'Elige qué viajes recibir';
 }
 
@@ -152,9 +158,15 @@ class DriverRideMoney {
       : '+ ${driverMoney(extra, currency)} adicional'
             '${extraName.isEmpty ? '' : ' $extraName'}';
 
-  String commissionLine(Object? currency) =>
-      'Comisión ${driverMoney(commission, currency)} · '
-      'Te quedan ${driverMoney(net, currency)}';
+  /// Sin comisión (con plan) solo se dice cuánto queda si hay cupón o
+  /// adicional; si no, no hay línea.
+  String? commissionLine(Object? currency) {
+    final left = 'Te quedan ${driverMoney(net, currency)}';
+    if (commission > 0) {
+      return 'Comisión ${driverMoney(commission, currency)} · $left';
+    }
+    return coupon > 0 || extra > 0 ? left : null;
+  }
 }
 
 /// null si no se pudo consultar. Con el interruptor apagado no se llama a
@@ -167,31 +179,6 @@ Future<DriverWorkModes?> loadDriverWorkModes(ExpressService service) async {
   } catch (_) {
     return null;
   }
-}
-
-// La recarga pedida para empezar: al entrar, precio fijo se enciende solo.
-String _pendingKey(ExpressService service) =>
-    'driver_fixed_pending_${service.userId}';
-const _pendingLife = Duration(hours: 24);
-
-Future<void> setDriverFixedPending(ExpressService service, bool value) async {
-  final preferences = await SharedPreferences.getInstance();
-  if (value) {
-    await preferences.setInt(
-      _pendingKey(service),
-      DateTime.now().millisecondsSinceEpoch,
-    );
-  } else {
-    await preferences.remove(_pendingKey(service));
-  }
-}
-
-Future<bool> _driverFixedPending(ExpressService service) async {
-  final preferences = await SharedPreferences.getInstance();
-  final since = preferences.getInt(_pendingKey(service));
-  return since != null &&
-      DateTime.now().millisecondsSinceEpoch - since <
-          _pendingLife.inMilliseconds;
 }
 
 /// Estado de «Qué viajes recibo» mientras una pantalla lo necesita.
@@ -244,22 +231,7 @@ class DriverWorkModesController extends ChangeNotifier {
       _changed();
       return;
     }
-    var next = found;
-    if (next.enabled && !next.fixed && next.balance >= next.minBalance) {
-      try {
-        if (await _driverFixedPending(service)) {
-          final saved = DriverWorkModes.parse(
-            await service.setMyDriverWorkModes(next.offered, true),
-          );
-          await setDriverFixedPending(service, false);
-          next = saved;
-          driverWorkModesRevision.value++;
-        }
-      } catch (_) {
-        // Se vuelve a intentar en la próxima actualización.
-      }
-    }
-    apply(next);
+    apply(found);
   }
 
   void apply(DriverWorkModes next) {
@@ -270,6 +242,7 @@ class DriverWorkModesController extends ChangeNotifier {
     // Si cambia lo que se cobra, los montos se vuelven a consultar.
     if (before.fixed != next.fixed ||
         before.percent != next.percent ||
+        before.canChoose != next.canChoose ||
         before.enabled != next.enabled ||
         before.balance != next.balance) {
       _asked.clear();
@@ -355,29 +328,27 @@ Future<void> simulateDriverTopup(
     );
 }
 
-/// Recarga de siempre. Con [amount] va directo al pago; sin él pide el monto.
-/// Devuelve false si no se llegó a abrir el pago.
-Future<bool> openDriverRecharge(
+/// Recarga de siempre: pide el monto y abre el pago.
+Future<void> openDriverRecharge(
   BuildContext context,
   ExpressService service, {
   required String currency,
-  num? amount,
 }) async {
-  amount ??= await showDriverSheet<num>(
+  final amount = await showDriverSheet<num>(
     context,
     builder: (_) => [DriverTopupForm(currency: currency)],
   );
-  if (amount == null || !context.mounted) return false;
+  if (amount == null || !context.mounted) return;
   try {
     if (service.runtimeChannel != 'production') {
       await simulateDriverTopup(context, service, amount);
-      return true;
+      return;
     }
     final pending = await service.pendingDriverWalletGateway();
     final checkout = pending != null && pending['purpose'] == 'wallet_topup'
         ? pending
         : await service.createDriverWalletGateway(amount);
-    if (!context.mounted) return false;
+    if (!context.mounted) return;
     await showDriverSheet<void>(
       context,
       dismissible: false,
@@ -391,7 +362,6 @@ Future<bool> openDriverRecharge(
       ],
     );
     driverWorkModesRevision.value++;
-    return true;
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -400,61 +370,7 @@ Future<bool> openDriverRecharge(
         ),
       );
     }
-    return false;
   }
-}
-
-/// Montos sugeridos para empezar: el mínimo, el doble y el cuádruple.
-List<num> driverStartAmounts(double minBalance) {
-  final base = minBalance < 1 ? 1.0 : minBalance;
-  return {
-    for (final times in const [1, 2, 4])
-      if (base * times <= 5000)
-        base * times == (base * times).roundToDouble()
-            ? (base * times).round()
-            : base * times,
-  }.toList();
-}
-
-/// Hoja «Recarga para empezar» (13c). Devuelve el monto elegido.
-Future<num?> showDriverStartRecharge(
-  BuildContext context,
-  DriverWorkModes modes,
-) {
-  final amounts = driverStartAmounts(modes.minBalance);
-  if (amounts.isEmpty) return Future.value(5000);
-  var selected = amounts.last;
-  return showDriverSheet<num>(
-    context,
-    builder: (context) => [
-      const DriverSheetTitle('Recarga para empezar'),
-      DriverText(
-        'Mínimo ${driverMoney(modes.minBalance, modes.currency)}. De tu '
-        'saldo sale el ${driverPercent(modes.percent)} % de cada viaje.',
-      ),
-      const SizedBox(height: 12),
-      StatefulBuilder(
-        builder: (context, setLocal) => DriverSegments<num>(
-          options: [
-            for (final a in amounts) (a, driverMoney(a, modes.currency)),
-          ],
-          value: selected,
-          onChanged: (a) => setLocal(() => selected = a),
-        ),
-      ),
-      const SizedBox(height: 14),
-      DriverSheetButton(
-        label: 'Recargar',
-        onPressed: () => Navigator.pop(context, selected),
-      ),
-      const SizedBox(height: 8),
-      DriverSheetButton(
-        label: 'Ahora no',
-        outlined: true,
-        onPressed: () => Navigator.pop(context),
-      ),
-    ],
-  );
 }
 
 /// Etiqueta del inicio con lo que recibe el conductor; al tocarla se cambia.
@@ -497,7 +413,7 @@ class DriverWorkModesPill extends StatelessWidget {
   }
 }
 
-/// Aviso del inicio: saldo bajo (13d) o precio fijo en pausa (13e).
+/// Aviso del inicio: cerca del límite (13d) o precio fijo en pausa (13e).
 class DriverWorkModesNotice extends StatelessWidget {
   final DriverWorkModes modes;
   final VoidCallback onRecharge;
@@ -517,6 +433,51 @@ class DriverWorkModesNotice extends StatelessWidget {
     final wait = driverToneColors(context, DriverTone.wait);
     final background = paused ? wait.$1 : PassengerPalette.surface(context);
     final ink = paused ? wait.$2 : PassengerPalette.text(context);
+    final icon = Icon(
+      paused
+          ? Icons.pause_circle_filled_rounded
+          : Icons.account_balance_wallet_rounded,
+      color: paused ? ink : PassengerPalette.accent(context),
+    );
+    final texts = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          paused
+              ? 'Precio fijo en pausa'
+              : 'Debes ${driverMoney(-modes.balance, modes.currency)} '
+                    'de comisiones',
+          style: TextStyle(
+            color: ink,
+            fontSize: 14.5,
+            height: 1.3,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        Text(
+          paused
+              ? 'Recarga o compra un plan'
+              : 'Al llegar a '
+                    '${driverMoney(modes.debtLimit, modes.currency)} se pausa',
+          style: TextStyle(color: ink, fontSize: 13),
+        ),
+      ],
+    );
+    final button = FilledButton(
+      onPressed: onRecharge,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        backgroundColor: PassengerPalette.blue,
+        foregroundColor: Colors.white,
+        shape: const StadiumBorder(),
+      ),
+      child: const Text(
+        'Recargar',
+        style: TextStyle(fontWeight: FontWeight.w800),
+      ),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
@@ -533,58 +494,33 @@ class DriverWorkModesNotice extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-          child: Row(
-            children: [
-              Icon(
-                paused
-                    ? Icons.pause_circle_filled_rounded
-                    : Icons.account_balance_wallet_rounded,
-                color: paused ? ink : PassengerPalette.accent(context),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      paused
-                          ? 'Precio fijo en pausa'
-                          : 'Te quedan '
-                                '${driverMoney(modes.balance, modes.currency)} '
-                                'para comisiones',
-                      style: TextStyle(
-                        color: ink,
-                        fontSize: 14.5,
-                        height: 1.3,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    if (paused)
-                      Text(
-                        'Recarga '
-                        '${driverMoney(modes.minBalance, modes.currency)} o más',
-                        style: TextStyle(color: ink, fontSize: 13),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilledButton(
-                onPressed: onRecharge,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  backgroundColor: PassengerPalette.blue,
-                  foregroundColor: Colors.white,
-                  shape: const StadiumBorder(),
-                ),
-                child: const Text(
-                  'Recargar',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-            ],
+          child: LayoutBuilder(
+            builder: (context, box) {
+              // Con letra grande en un teléfono angosto el botón va debajo.
+              final narrow =
+                  box.maxWidth / MediaQuery.textScalerOf(context).scale(1) <
+                  240;
+              return Row(
+                children: [
+                  icon,
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: narrow
+                        ? Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              texts,
+                              const SizedBox(height: 8),
+                              button,
+                            ],
+                          )
+                        : texts,
+                  ),
+                  if (!narrow) ...[const SizedBox(width: 8), button],
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -655,15 +591,11 @@ class _ModeHeader extends StatelessWidget {
   );
 }
 
-/// Perfil › Dinero › «Qué viajes recibo» (13b, 13e y 13f).
+/// Perfil › Dinero › «Qué viajes recibo» (13b, 13c, 13d y 13e).
 class DriverWorkModesPage extends StatefulWidget {
   final ExpressService service;
   final WidgetBuilder? plansPage;
-  const DriverWorkModesPage({
-    super.key,
-    required this.service,
-    this.plansPage,
-  });
+  const DriverWorkModesPage({super.key, required this.service, this.plansPage});
 
   @override
   State<DriverWorkModesPage> createState() => _DriverWorkModesPageState();
@@ -701,75 +633,47 @@ class _DriverWorkModesPageState extends State<DriverWorkModesPage>
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
+  /// Con plan: cada interruptor se apaga o enciende; queda al menos uno.
+  /// Sin plan, Ofertado lleva a los planes.
   Future<void> _toggleOffered() async {
     if (_saving) return;
     final data = _modes.data;
-    if (data.offeredOn) {
-      if (!data.fixedOn) {
-        _say('Elige al menos uno');
-        return;
-      }
-      await _save(false, true);
-      return;
-    }
-    // Se guarda la elección: en cuanto tenga plan sale encendido.
-    if (!data.offered && !await _save(true, data.fixed)) return;
-    if (data.planRequired && !data.planOk && mounted) await _plans();
+    if (!data.canChoose) return _plans();
+    if (data.offered && !data.fixed) return _say('Elige al menos uno');
+    await _save(!data.offered, data.fixed);
   }
 
   Future<void> _toggleFixed() async {
     if (_saving) return;
     final data = _modes.data;
-    if (data.fixedOn) {
-      if (!data.offeredOn) {
-        _say('Elige al menos uno');
-        return;
-      }
-      await _save(true, false);
-      return;
+    if (!data.canChoose) {
+      return _say(
+        data.paused
+            ? 'Recarga o compra un plan para seguir'
+            : 'Sin plan recibes solo precio fijo',
+      );
     }
-    if (data.balance >= data.minBalance) {
-      await _save(data.offered, true);
-      return;
-    }
-    setState(() => _saving = true);
-    try {
-      final amount = await showDriverStartRecharge(context, data);
-      if (amount == null || !mounted) return;
-      await _recharge(amount: amount, start: !data.fixed);
-    } catch (e) {
-      if (mounted) _say(friendlyActionError('No se pudo guardar', e));
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
+    if (data.fixed && !data.offered) return _say('Elige al menos uno');
+    await _save(data.offered, !data.fixed);
   }
 
-  Future<bool> _save(bool offered, bool fixed) async {
+  Future<void> _save(bool offered, bool fixed) async {
     setState(() => _saving = true);
     try {
-      await setDriverFixedPending(widget.service, false);
       await _modes.save(offered, fixed);
-      return true;
     } catch (e) {
       if (mounted) _say(friendlyActionError('No se pudo guardar', e));
-      return false;
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
-  Future<void> _recharge({num? amount, bool start = false}) async {
-    if (start) await setDriverFixedPending(widget.service, true);
-    if (!mounted) return;
-    final opened = await openDriverRecharge(
+  Future<void> _recharge() async {
+    await openDriverRecharge(
       context,
       widget.service,
       currency: _modes.data.currency,
-      amount: amount,
     );
-    if (start && !opened) {
-      await setDriverFixedPending(widget.service, false);
-    }
     await _modes.refresh();
   }
 
@@ -813,74 +717,86 @@ class _DriverWorkModesPageState extends State<DriverWorkModesPage>
 
   List<Widget> _content(DriverWorkModes data) {
     final until = data.planUntil;
-    final active = data.planRequired ? data.planOk : until != null;
+    final debt = data.balance < 0;
+    final limit = driverMoney(data.debtLimit, data.currency);
+    // En una ciudad sin plan obligatorio no se nombra un plan que no tiene.
+    final hasPlan = data.planRequired || until != null;
     String two(int v) => v.toString().padLeft(2, '0');
-    final money = driverMoney(data.balance, data.currency);
-    return [
-      DriverSheetCard(
-        children: [
-          _ModeHeader(
-            key: const ValueKey('work-mode-offered'),
-            title: 'Ofertado',
-            text: 'Pagas tu plan. Sin beneficios.',
-            value: data.offeredOn,
-            onTap: _saving ? null : () => unawaited(_toggleOffered()),
-          ),
-          // Sin plan obligatorio en la ciudad, no se pide.
-          if (active || data.planRequired)
-            DriverRow(
-              icon: Icons.workspace_premium_rounded,
-              tone: active ? DriverTone.ok : DriverTone.wait,
-              title: active ? 'Plan activo' : 'Sin plan vigente',
-              subtitle: active && until != null
-                  ? 'Hasta el ${two(until.day)}/${two(until.month)}'
-                  : null,
-              chevron: true,
-              onTap: _plans,
-            ),
-        ],
-      ),
-      if (data.offered && data.planRequired && !data.planOk)
-        DriverBanner(
-          tone: DriverTone.wait,
-          icon: Icons.info_rounded,
-          title: 'Elige un plan para recibir ofertados',
-          action: 'Ver planes',
-          onAction: _plans,
-          // El servidor exige al menos uno elegido.
-          secondary: data.fixed ? 'Apagar ofertado' : null,
-          onSecondary: _saving ? null : () => unawaited(_save(false, true)),
+    final balanceRow = DriverRow(
+      key: const ValueKey('work-mode-balance'),
+      icon: Icons.account_balance_wallet_rounded,
+      title: debt
+          ? 'Debes ${driverMoney(-data.balance, data.currency)}'
+          : 'Saldo ${driverMoney(data.balance, data.currency)}',
+      subtitle: data.canChoose ? null : 'Puedes deber hasta $limit',
+      chip: 'Recargar',
+      chipTone: DriverTone.blue,
+      onTap: () => unawaited(_recharge()),
+    );
+    final offered = DriverSheetCard(
+      children: [
+        _ModeHeader(
+          key: const ValueKey('work-mode-offered'),
+          title: 'Ofertado',
+          text: data.canChoose
+              ? '${hasPlan ? 'Con tu plan' : 'Sin comisión'}. Sin beneficios.'
+              : 'Con un plan recibes también ofertados, sin comisión.',
+          value: data.offered,
+          onTap: _saving ? null : () => unawaited(_toggleOffered()),
         ),
-      DriverSheetCard(
-        children: [
-          _ModeHeader(
-            key: const ValueKey('work-mode-fixed'),
-            title: 'Precio fijo',
-            text:
-                'Pagas ${driverPercent(data.percent)} % por viaje, de tu '
-                'saldo. Con cupones y adicionales.',
-            value: data.fixedOn,
-            onTap: _saving ? null : () => unawaited(_toggleFixed()),
-          ),
+        if (!data.canChoose)
           DriverRow(
-            key: const ValueKey('work-mode-balance'),
-            icon: Icons.account_balance_wallet_rounded,
-            title: 'Saldo $money',
-            chip: 'Recargar',
+            icon: Icons.workspace_premium_rounded,
+            tone: DriverTone.wait,
+            title: 'Sin plan vigente',
+            chip: 'Ver planes',
             chipTone: DriverTone.blue,
-            onTap: () => unawaited(_recharge()),
+            onTap: _plans,
+          )
+        // Sin plan obligatorio en la ciudad no hay plan que mostrar.
+        else if (hasPlan)
+          DriverRow(
+            icon: Icons.workspace_premium_rounded,
+            tone: DriverTone.ok,
+            title: 'Plan activo',
+            subtitle: until == null
+                ? null
+                : 'Hasta el ${two(until.day)}/${two(until.month)}',
+            chevron: true,
+            onTap: _plans,
           ),
-        ],
-      ),
+      ],
+    );
+    final fixed = DriverSheetCard(
+      children: [
+        _ModeHeader(
+          key: const ValueKey('work-mode-fixed'),
+          title: 'Precio fijo',
+          text: data.canChoose
+              ? 'Sin comisión${hasPlan ? ' con tu plan' : ''}. '
+                    'Con cupones y adicionales.'
+              : 'Pagas ${driverPercent(data.percent)} % por viaje. '
+                    'Con cupones y adicionales.',
+          value: data.fixedOn,
+          onTap: _saving ? null : () => unawaited(_toggleFixed()),
+        ),
+        // Con plan el saldo solo importa si quedó una deuda.
+        if (!data.canChoose || debt) balanceRow,
+      ],
+    );
+    if (data.canChoose) return [offered, fixed];
+    return [
+      fixed,
       if (data.paused)
         DriverBanner(
           tone: DriverTone.wait,
           icon: Icons.pause_circle_filled_rounded,
           title: 'Precio fijo en pausa',
-          text: 'Recarga ${driverMoney(data.minBalance, data.currency)} o más',
-          secondary: data.offered ? 'Apagar precio fijo' : null,
-          onSecondary: _saving ? null : () => unawaited(_save(true, false)),
+          text: 'Llegaste al límite de $limit. Recarga o compra un plan.',
+          action: 'Recargar',
+          onAction: () => unawaited(_recharge()),
         ),
+      offered,
     ];
   }
 }
