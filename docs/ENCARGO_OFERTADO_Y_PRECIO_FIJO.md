@@ -110,7 +110,7 @@ R42 a R44, con el patrón de «Adicionales» (`lib/admin_pricing_extras.dart` y 
 - [x] Panel — PR: Adminexpress #410
 - [x] Maquetas y documentación — PR: #1227 y Adminexpress #410
 
-Migraciones: `20261231180000_ofertado_y_precio_fijo` (registrada como `20261226022647`), `20261231190000_ofertado_precio_fijo_ajustes` (registrada como `20261226024646`) y `20261231200000_ofertado_precio_fijo_plan_en_lista` (lista del panel con el plan).
+Migraciones: `20261231180000_ofertado_y_precio_fijo` (registrada como `20261226022647`), `20261231190000_ofertado_precio_fijo_ajustes` (registrada como `20261226024646`) y `20261231200000_ofertado_precio_fijo_plan_en_lista` (registrada como `20261226025726`; lista del panel con el plan).
 
 **Probado en el servidor**, con cuentas de Prueba y deshaciendo todo al final: apagado, igual que antes; efectivo, QR, billetera, mixto (parcial y completo); cupón fijo, en porcentaje y del 100 %; adicional; comisión de 0 %; pago repetido; cancelación; saldo insuficiente; viaje encadenado; viaje programado (reservar, liberar, activar y cobrar); cambio de comisión con el viaje ya asignado; permisos. La billetera completa con cupón la rechaza una regla que ya existía (el cupón solo va con efectivo o QR).
 
@@ -120,6 +120,8 @@ Migraciones: `20261231180000_ofertado_y_precio_fijo` (registrada como `202612260
 - Recarga real con QR y el encendido solo al entrar el dinero: en Prueba no se puede recargar desde la app; el saldo se da con un ajuste de billetera en el panel. El encendido solo tiene prueba automática.
 - Dos aceptaciones en el mismo instante desde dos teléfonos (sí el viaje encadenado, que reserva las dos comisiones).
 - «Envíos con comisión» encendido, y un envío completo con el interruptor encendido: solo la regla que los deja fuera.
+
+**Pendiente:** subir las maquetas del conductor y del panel a sus artefactos (la sesión no tenía acceso a ellos); en los repositorios ya están al día.
 
 **Diferencias con la maqueta:** decimales con punto, como toda la app; la billetera (13j) conserva sus totales y su fila del plan; la tarjeta flotante de Android usa líneas de texto; «Viaje terminado» sale después de calificar y solo con comisión. El encendido solo tras recargar se recuerda 24 horas en ese teléfono.
 
