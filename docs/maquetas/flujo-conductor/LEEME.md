@@ -200,6 +200,10 @@ En la app (PR #1225 y #1226, `lib/driver_work_modes.dart`): encendido en Prueba 
 
 **La app se diferencia en:** los decimales van con punto (Bs 0.70), como en toda la app; la billetera (13j) conserva sus totales y su fila del plan; la tarjeta flotante de Android muestra cupón, adicional y comisión como líneas de texto; «Viaje terminado» (13i) sale después de calificar y solo si hubo comisión.
 
+**En el Inicio (2026-12-26):** debajo de «Modo Express / Plus», una etiqueta blanca con lo que recibe («Ofertado», «Precio fijo» u «Ofertado y precio fijo»). Se ve en línea y fuera de línea, no durante un servicio, y abre 13b. Se ve en 13d y 13e.
+
+**Recarga en Prueba:** el saldo entra al momento, simulado y sin cobro («Recarga simulada en Prueba; no hubo cobro real.»).
+
 Pasos: 13a fila «Qué viajes recibo» en Perfil, 13b la pantalla con los interruptores, 13c encender sin saldo (recarga con QR y vuelve encendido), 13d saldo bajo, 13e en pausa (Inicio y pantalla), 13f sin plan, 13g y 13h las dos solicitudes, 13i viaje terminado, 13j billetera. Solo en claro. Importes, planes y saldos son de ejemplo. Generador: `generador/modos.py`. Capturas `13*.png`.
 
 ## Pantalla 1: lo que tiene hoy la app (`capturas/hoy/`)

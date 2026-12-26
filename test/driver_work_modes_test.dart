@@ -23,6 +23,7 @@ class FakeModes extends ExpressService {
   int modeCalls = 0;
   int moneyCalls = 0;
   int saves = 0;
+  final topups = <num>[];
   Map<String, dynamic> money = {};
   List<Map<String, dynamic>> payments = [];
   Map<String, dynamic>? zoneExtra;
@@ -78,6 +79,12 @@ class FakeModes extends ExpressService {
   Future<Map<String, dynamic>> myDriverRideMoney(List<String> ids) async {
     moneyCalls++;
     return money;
+  }
+
+  @override
+  Future<void> simulateDriverTopup(num amount) async {
+    topups.add(amount);
+    balance += amount;
   }
 
   @override
@@ -278,6 +285,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(service.saves, 0);
     expect(service.fixed, isFalse);
+  });
+
+  testWidgets('en Prueba la recarga es simulada y enciende precio fijo', (
+    tester,
+  ) async {
+    final service = FakeModes()
+      ..fixed = false
+      ..balance = 0;
+    await show(tester, DriverWorkModesPage(service: service));
+    await tester.tap(find.byKey(const ValueKey('work-mode-fixed')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Recargar').last);
+    await tester.pumpAndSettle();
+    expect(service.topups, [20]);
+    expect(
+      find.text('Recarga simulada en Prueba; no hubo cobro real.'),
+      findsOneWidget,
+    );
+    expect(service.fixed, isTrue);
+    expect(find.text('Saldo Bs 20'), findsOneWidget);
+  });
+
+  testWidgets('etiqueta del inicio: dice el modo y se puede tocar', (
+    tester,
+  ) async {
+    var taps = 0;
+    for (final (offered, fixed, label) in [
+      (true, true, 'Ofertado y precio fijo'),
+      (true, false, 'Ofertado'),
+      (false, true, 'Precio fijo'),
+    ]) {
+      await show(
+        tester,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: DriverWorkModesPill(
+            modes: DriverWorkModes(
+              enabled: true,
+              offered: offered,
+              fixed: fixed,
+            ),
+            onTap: () => taps++,
+          ),
+        ),
+        size: const Size(320, 600),
+      );
+      await tester.tap(find.text(label));
+    }
+    expect(taps, 3);
   });
 
   test('al entrar la recarga, precio fijo se enciende solo', () async {

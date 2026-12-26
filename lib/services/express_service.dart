@@ -3569,6 +3569,14 @@ class ExpressService {
         'amount': amount,
       });
 
+  /// Solo cuentas de Prueba: recarga la billetera del conductor sin cobrar.
+  Future<void> simulateDriverTopup(num amount) async {
+    await supabase.rpc(
+      'preview_simulate_driver_topup_v1',
+      params: {'p_amount': amount},
+    );
+  }
+
   /// Solo cuentas de Prueba: abona dinero de prueba como si se hubiera pagado el QR.
   Future<void> simulateExtraTripPrepay(num amount) async {
     await supabase.rpc(
