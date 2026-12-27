@@ -1,4 +1,4 @@
-# Estado actual de Express — 2026-12-26
+# Estado actual de Express — 2026-12-27
 
 Foto del proyecto. Datos comprobados el 2026-12-26 en GitHub, en Supabase (`zgpijrznvaskgcmauwxx`) y en los `version.json` públicos. Google Play no se revisó. Salvo que se diga, **nada de esto es prueba en teléfono real**. El estado anterior, con más detalle de diciembre, está en `docs/historico/ESTADO_2026-12-22.md`.
 
@@ -67,6 +67,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## Lo último
 
+- **Errores de red y mensaje al cancelar (27 de diciembre, PR #1253 sin unir):** los errores de red al refrescar configuración y catálogo ya no quedan sueltos; Restaurante/Súper no hace `setState` con la pantalla cerrada; si falla la consulta de la devolución, «Cancelar pedido» ya no pide devolver a mano. El cambio del monitor está en el código, pero la función `express-qa-monitor` **no está desplegada**.
 - **Fase 3 de pasajeros y conductores (24 de diciembre, #1177):** compra mínima, cancelar pedido, cobro por cancelar solo después de 5 minutos, contactos de confianza, punto de recogida comprobado, renovaciones del conductor sin salir de línea y llamadas que conectan solo con un servicio en curso. Las renovaciones automáticas funcionan donde la aprobación automática real está encendida (Prueba y Trinidad Producción); en Iquique Producción siguen manuales. Sin probar en teléfono.
 - **Acceso temporal del panel a un local (24 de diciembre, #1166 y Adminexpress #378):** abre el entorno elegido en el panel con una cuenta temporal de Express y se cierra siempre a los 30 minutos. Las dos cuentas (Producción y Prueba) se crean solas la primera vez; están marcadas `restaurant_panel_access` en `account_runtime_bindings.source`. No borrarlas.
 - **Operador de ciudad (#1165, Adminexpress #377):** el servidor ya respeta sus permisos en su ciudad. Falta la prueba con la sesión real del operador. 10 de 21 módulos todavía no dan acceso y el panel lo dice.

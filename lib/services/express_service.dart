@@ -3165,11 +3165,12 @@ class ExpressService {
     })();
 
     _runtimeConfigRefresh = future;
+    // El error lo recibe quien usa `future`; la copia de whenComplete se ignora.
     future.whenComplete(() {
       if (identical(_runtimeConfigRefresh, future)) {
         _runtimeConfigRefresh = null;
       }
-    });
+    }).ignore();
     return future;
   }
 
@@ -3236,7 +3237,7 @@ class ExpressService {
       if (identical(_serviceCatalogRefreshes[audience], future)) {
         _serviceCatalogRefreshes.remove(audience);
       }
-    });
+    }).ignore();
     return future;
   }
 
