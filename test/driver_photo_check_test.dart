@@ -98,6 +98,8 @@ void main() {
   testWidgets('antes de la cámara se ve el ejemplo y las pautas', (tester) async {
     await open(tester, (_) async => const DriverPhotoVerdict.accepted(), prep: true);
     expect(find.text('Con polera o camisa'), findsOneWidget);
+    expect(find.text('Sin audífonos, lentes, gorra ni mascarilla'), findsOneWidget);
+    expect(find.text('Sin objetos en las manos ni delante'), findsOneWidget);
     expect(find.text('De frente, que se vean tus hombros'), findsOneWidget);
     if (Platform.environment['VER_EJEMPLO'] != null) {
       await expectLater(find.byKey(const Key('driver-guided-illustration')),
