@@ -15,6 +15,7 @@ import 'driver_manual_identity_capture.dart';
 import 'design/passenger_palette.dart';
 import 'driver_document_cards.dart';
 import 'driver_documents_view.dart';
+import 'socure_verification_page.dart';
 import 'driver_photo_reupload_banner.dart';
 import 'driver_notice_sheet.dart';
 import 'driver_photo_verification.dart';
@@ -1449,6 +1450,9 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   Widget _profileStep() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
+      // Solo conductores de Chile con la función activa; si no, no ocupa nada.
+      if (countryCode?.toUpperCase() == 'CL' && approval != 'approved')
+        SocureVerificationEntry(zoneId: zoneId),
       _UploadTile(
         icon: Icons.badge_outlined,
         title: 'Carga tu documento',

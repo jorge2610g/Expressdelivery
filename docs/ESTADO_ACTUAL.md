@@ -25,6 +25,11 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## En espera del próximo APK
 
+- **Socure para conductores de Chile, encendido solo en Prueba (#1266).** Con permiso del propietario, el 2026-12-27 se aplicó `20270105000000_socure_conductores_chile` (en la base, `20261227075202`) y se desplegaron `socure-docv-start` v21 (con JWT), `socure-docv-webhook` v23 (sin JWT) y `driver-auto-approval-run` v86 (con JWT, como antes), idénticas al repositorio. La pantalla en Android llega con el próximo APK.
+  - Producción apagada hasta que el propietario escriba «enciéndelo». En Iquique hay que encender `socure_docv_enabled` y también la aprobación automática y la lectura de documentos, hoy apagadas.
+  - Decidido por el propietario: Luxand sigue comparando la foto de perfil con la del carnet. Precio real: US$ 0,80 por verificación, con US$ 1.000 de crédito. La base aún tiene US$ 1 y tope de US$ 9 al mes: falta que diga el tope para cambiar los dos.
+  - El consentimiento lo pide la página de Socure antes de la captura. El propietario confirmó que los secretos están (sandbox y `*_PROD`); sus valores no se han probado en Producción.
+  - Falta probar con un carnet chileno en el sandbox: si Socure devuelve el número de serie en lugar del RUT, todos irían a revisión manual.
 - **«Nuevo producto» con el editor completo (#1259):** publicado en la web de comercios y en Express Aliados 2.0.12. Sin probar en teléfono.
 - **Horarios que pasan la medianoche:** publicado en la web de comercios, en Express Aliados 2.0.12 y en el panel 1.1.13 (61). Sin probar en teléfono.
 - **Express Aliados 2.0.12 (2012), en prueba interna de Google Play desde el 2026-12-27; reemplaza a la 2.0.11.** Lleva «Nuevo producto» completo y los horarios que pasan la medianoche. Falta la prueba en teléfono.
