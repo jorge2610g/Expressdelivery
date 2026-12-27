@@ -14,7 +14,12 @@ void main() {
 
   test('la licencia de Chile: el vencimiento es la fecha de control', () {
     expect(edge, contains("job.kind === 'driver_license' ? 'license'"));
-    expect(edge, contains("if (cardType === 'license') return `\${PROMPT}\\n\${LICENSE_PROMPT}`;"));
+    expect(edge, contains(r'`${PROMPT}\n${LICENSE_PROMPT}'));
+    // El reverso solo se lee en Chile y si el frente no trae la fecha; de él solo salen las fechas.
+    expect(edge, contains("d.country === 'CL' && !d.expiry_date && await readBack()"));
+    expect(edge, contains("for (const field of ['issue_date', 'expiry_date'])"));
+    expect(edge, contains("job.kind === 'identity_card' ? await readBack() : null"));
+    expect(edge, contains('calls_spent: calls'));
     expect(edge, contains('expiry_date es la «FECHA DE CONTROL»'));
     expect(edge, contains('issue_date es la «FECHA ÚLTIMO CONTROL»'));
   });
