@@ -239,7 +239,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Documento de identidad'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(find.byType(SocureVerificationPage), findsNothing);
     // Otro toque mientras espera no inicia (ni paga) otra verificación.
     await tester.tap(find.text('Documento de identidad'), warnIfMissed: false);
@@ -248,7 +248,7 @@ void main() {
 
     answer.complete(const SocureStart.failed('Sin conexión'));
     await tester.pumpAndSettle();
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(find.text('Sin conexión'), findsOneWidget);
     expect(starts, 1);
   });

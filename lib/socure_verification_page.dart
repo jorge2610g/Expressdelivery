@@ -142,7 +142,7 @@ bool socureNeedsManual(SocureState? state, {bool fallback = false}) =>
     !(state.status == null || state.status!.isEmpty || state.status == 'pending');
 
 /// Al tocar «Documento de identidad»: con Socure activo y sin resultado se abre Socure, sin pantallas en medio.
-/// Mientras Socure da su enlace el conductor sigue donde estaba, con un indicador pequeño.
+/// Mientras Socure da su enlace el conductor sigue donde estaba, con una barra fina arriba.
 /// Devuelve `true` si toca abrir el formulario (Socure apagado, ya terminado, o fotos a mano) y `false` si el
 /// conductor volvió atrás.
 Future<bool> socureFirst(
@@ -162,7 +162,10 @@ Future<bool> socureFirst(
   final waiting = OverlayEntry(
     builder: (_) => const Stack(children: [
       ModalBarrier(dismissible: false),
-      Center(child: CircularProgressIndicator()),
+      Align(
+        alignment: Alignment.topCenter,
+        child: SafeArea(child: LinearProgressIndicator(minHeight: 3)),
+      ),
     ]),
   );
   Overlay.of(context).insert(waiting);
