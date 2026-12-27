@@ -83,6 +83,8 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## Maquetas
 
+**A la espera del propietario (2026-12-27):** formas de pedir nuevas en las maquetas de pasajero y conductor. No están en la app; al aprobarlas hay que quitar el mínimo que hoy rechaza el servidor en el precio ofertado y permitir viajes sin precio y sin destino.
+
 Las cuatro están completas en el repositorio: pasajero, conductor y restaurante en `docs/maquetas/`, y administrador en `Adminexpress/docs/maquetas/flujo-panel/`. Enlaces y forma de usarlas en `docs/maquetas/LEEME.md`. El **rediseño completo del panel** (grupo R) está terminado y en la web (Adminexpress #382, #383 y #385).
 
 ## Pendientes

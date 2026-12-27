@@ -1045,6 +1045,14 @@ La pantalla de llamada es la de la app (`lib/express_call_page.dart`). El conduc
 - **En llamada con la app en segundo plano (`35f`):** aviso fijo con el nombre, el cronómetro y «Colgar». Tocarlo vuelve a la llamada.
 - Solo Android. Los cuadros de permiso los dibuja el teléfono: su texto exacto puede cambiar según la versión. Los botones «Simular: …» son de la maqueta y no van en la app.
 
+### 4.31 Formas de pedir (Propuesta, sin aprobar, 2026-12-27)
+
+Está solo en la maqueta: **no pasarlo a la app** hasta que el propietario lo apruebe. Usa las pantallas, textos y lógica de hoy; lo que sigue es lo único nuevo.
+
+- **Precio bajo lo sugerido** (paso «4f»): la fila de oferta queda como hoy (nombre del servicio y «Tú eliges tu precio»). El monto baja del sugerido (se detiene en $ 100) y al tocarlo se escribe. Donde decía «{Servicio} · mínimo $ …» dice «{Servicio} · sugerido $ …». Debajo de la fila, aviso ámbar que no bloquea: «Está por debajo de lo sugerido. Súbelo si quieres que más conductores se animen.» con «Usar $ 2.500».
+- **«Que el conductor ponga el precio»** (pasos «4g» y «7b»): fila nueva con el nombre del servicio y ese texto, «Ver ofertas» a la derecha, sin cupón, billetera ni medidor de demanda; botón «Pedir ofertas». Buscando: «Buscando conductor», sin aceptar automáticamente. Ofertas y viaje: como hoy, con PIN y el precio aceptado en «Tarifa del viaje» y en el total.
+- **«Pedir sin destino»** (pasos «Sin destino 1» a «6»): botón bajo «¿A dónde vas?». «Fija el punto de encuentro» de hoy más el carrusel de servicios, «Destino y precio: los acuerdas con el conductor. Le pagas directo.» y «Pedir ahora». La búsqueda, la tarjeta del viaje (Chat, Llamar, Compartir, SOS) y el fin son los de hoy, sin PIN, tarifa, QR de pago, ruta ni destino; en la tarjeta, «Ya están conectados. Acuerden el destino y el precio.»; al final, «Viaje finalizado». El conductor finaliza al recoger o al llegar.
+
 ## Efectos de movimiento (maqueta, 2026-12-26)
 
 **Aprobación del propietario pendiente; no está en la app.** Código de la maqueta: `generador/efectos.py`. No cambian colores, tarjetas, textos, tamaños ni el flujo: al terminar, cada pantalla queda igual que sin efectos. Solo se anima `transform`, `opacity` y `stroke-dashoffset` (y el radio de las esquinas de la foto que vuela). Ningún efecto bloquea toques.

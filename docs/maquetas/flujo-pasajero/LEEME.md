@@ -30,6 +30,8 @@ Copia en el repositorio de la maqueta interactiva «Express · Editar origen y d
 | `generador/cerca.py` | «Cerca de ti» y «Fija tu destino»: mapa vivo con conductores. También el inicio sin cobertura o sin servicios activos (pasos «1q» y «1r», y el botón «Simular» del inicio). |
 | `generador/inicio4.py` | Inicio con los 4 servicios: secciones debajo del mapa. |
 | `generador/perfil.py` | Editar perfil, foto y verificación por WhatsApp. |
+| `generador/precio.py` | Propuesta (sin aprobar): «Que el conductor ponga el precio» y aviso bajo lo sugerido. |
+| `generador/sin_destino.py` | Propuesta (sin aprobar): «Pedir sin destino»: Express solo conecta, de la recogida a calificar. |
 | `generador/gen.py` | Generador antiguo de `Main` e `Inicio-A…E`. Solo historia: si se corre, reescribe esos tableros y `canvas.json`. |
 
 Los archivos `.dc.html` necesitan el lienzo de diseño de Claude para verse; abiertos sueltos en el navegador no se ven bien.

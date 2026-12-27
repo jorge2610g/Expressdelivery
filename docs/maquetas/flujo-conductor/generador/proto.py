@@ -72,7 +72,7 @@ JS = '''class Component extends DCLogic {
 ''' + llamada.JS + '''    base.call = null; base.tripStart = false;
     // la llamada sale encima del viaje en curso
     for (const k of Object.keys(callJumps)) jumps[k] = { ...jumps.ride_go, ...callJumps[k] };
-    const cur = mdCur || callCur || adiCur || pgCur || outCur || svCur || (st.dn && st.toast ? st.dn + '_done' : null) || (st.list ? (st.req ? 'list' : 'empty') : st.wait ? 'wait' : job ? (st.job === 'offer2' ? 'offer' : st.ask != null && st.job === 'offer' ? 'counter' : st.job) : homeCur);
+    const cur = mdCur || callCur || adiCur || pgCur || outCur || svCur || (st.dn && st.toast ? st.dn + '_done' : null) || (st.list ? (st.req ? 'list' : 'empty') : st.wait ? (st.job === 'quote' ? 'qwait' : 'wait') : job ? (st.job === 'offer2' ? 'offer' : st.ask != null && st.job === 'offer' ? 'counter' : st.job === 'quote' && st.od ? 'qtype' : st.job) : homeCur);
     const secNow = st.md ? 'modos' : callCur ? 'out' : adiCur ? 'adi' : pgSec || (outCur ? 'out' : svCur || (st.dn && st.toast) ? 'trip' : cur === homeCur ? 'home' : 'reqs'), sec1 = secNow === 'home' && st.sec1 ? st.sec1 : secNow, first = { home: {}, reqs: jumps.list, trip: jumps.ride_go, out: jumps.o_bub, hist: jumps.hi, earn: jumps.ea, wal: jumps.wa, prof: jumps.pr, work: jumps.pr_veh, menup: jumps.me_ret, warn: jumps.w_docs, adi: jumps.x_map, modos: jumps.md_a };
     v.hasBig = sec1 !== 'home'; if (st.dn && st.toast) for (const k of ['ride', 'parcel', 'food', 'market']) v['is_' + k] = k === st.dn;
     for (const k of ['home', 'reqs', 'trip', 'out', 'hist', 'earn', 'wal', 'prof', 'work', 'menup', 'warn', 'adi', 'modos']) { const o = sec1 === k; v['is_' + k] = o; v['sec_' + k] = () => set({ ...base, ...first[k] }); v['secSt_' + k] = (k === 'modos' ? 'grid-column:span 3;' : '') + 'min-height:38px;border:none;border-radius:12px;padding:0 1px;font-size:11.5px;font-weight:800;cursor:pointer;background:' + (o ? '#0B57D0' : 'transparent') + ';color:' + (o ? '#FFFFFF' : '#111827'); }
@@ -80,7 +80,7 @@ JS = '''class Component extends DCLogic {
     for (const k of Object.keys(jumps)) {
       const on = cur === k;
       v['jump_' + k] = () => set({ ...base, ...jumps[k] });
-      v['stepStyle_' + k] = 'min-height:' + (sec1 === 'prof' ? 30 : 31) + 'px;border:none;border-radius:10px;text-align:left;padding:0 12px;font-size:14px;cursor:pointer;font-weight:' + (on ? '800' : '500') + ';color:' + (on ? '#0B57D0' : '#111827') + ';background:' + (on ? '#E6EEFC' : 'transparent');
+      v['stepStyle_' + k] = 'min-height:' + (sec1 === 'reqs' ? 25 : sec1 === 'prof' ? 30 : 31) + 'px;border:none;border-radius:10px;text-align:left;padding:0 12px;font-size:14px;cursor:pointer;font-weight:' + (on ? '800' : '500') + ';color:' + (on ? '#0B57D0' : '#111827') + ';background:' + (on ? '#E6EEFC' : 'transparent');
     }
     return v;
   }
