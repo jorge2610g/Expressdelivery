@@ -1,4 +1,5 @@
 import 'core/supabase_client.dart';
+import 'driver_document_cards.dart' show driverNumberFix;
 import 'driver_work_modes.dart';
 import 'services/express_service.dart';
 
@@ -49,6 +50,10 @@ List<String> driverRegistrationMissingItems({
           return;
         }
         if (status == 'approved') return;
+        if (driverNumberFix(entry)) {
+          missing.add('Carné · número: $reason');
+          return;
+        }
         if (status == 'rejected') {
           missing.add(
             reason.isEmpty ? '$label: rechazado.' : '$label: rechazado · $reason',

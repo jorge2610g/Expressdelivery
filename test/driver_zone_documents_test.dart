@@ -214,4 +214,53 @@ void main() {
       expect(source.contains('carnet antiguo'), isFalse, reason: path);
     }
   });
+
+  testWidgets('número que no coincide: la fila pide corregirlo y el formulario lo explica',
+      (tester) async {
+    const why = 'El número no coincide con el de la licencia que subiste.';
+    await tester.pumpWidget(_wrap(Column(children: [
+      DriverZoneDocumentRows(
+        requirements: [_req('a', 'Licencia de conducir', 'Licencia vigente.')],
+        documentsByRequirement: const {
+          'a': {
+            'status': 'rejected',
+            'rejection_reason': 'Frente: $why',
+            'review_parts': {
+              'front': {'status': 'rejected', 'fix': 'number', 'reason': why},
+            },
+          },
+        },
+        onOpen: (_) {},
+      ),
+      DriverDocumentForm(
+        title: 'Licencia',
+        description: '',
+        required: true,
+        statusLabel: 'Rechazado',
+        statusColor: Colors.red,
+        icon: Icons.badge_outlined,
+        slots: [_slot('front', 'Frente', path: 'x', status: 'En revisión')],
+        numberController: TextEditingController(text: '123'),
+        numberError: why,
+      ),
+    ])));
+    expect(find.text('Corregir'), findsOneWidget);
+    expect(find.text('Subir de nuevo'), findsNothing);
+    expect(find.text(why), findsNWidgets(2));
+  });
+
+  test('carnet: si solo falla el número no se dice que el frente está mal', () {
+    final (state, parts) = driverIdentityState(
+      documents: const [
+        {'document_type': 'identity_card', 'verification_method': 'manual', 'status': 'rejected'},
+      ],
+      reviewParts: const {
+        'front': {'status': 'rejected', 'fix': 'number'},
+        'back': {'status': 'pending'},
+      },
+      profilePhotoPath: '',
+    );
+    expect(state, DriverDocState.rejected);
+    expect(parts, ['número']);
+  });
 }
