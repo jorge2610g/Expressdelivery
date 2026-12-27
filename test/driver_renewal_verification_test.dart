@@ -110,6 +110,7 @@ void main() {
     expect(apply, isNot(contains('set approval_status')));
     final setup = File('lib/driver_setup.dart').readAsStringSync();
     expect(setup, contains('driverPhotoVerifyingText'));
-    expect('kickDocumentReview();'.allMatches(setup).length, 4);
+    // Registro, documentos corregidos y foto de perfil: los tres envíos piden la revisión.
+    expect('kickDocumentReview();'.allMatches(setup).length, 3);
   });
 }

@@ -116,10 +116,26 @@ Map<String, dynamic>? sanitizeDriverFormDraft(
       if (!empty) docs[id.toString()] = entry;
     });
   }
+  final rawVehicle = raw['vehicle'];
+  List<String> texts(Object? list) => [
+        if (list is List)
+          for (final item in list)
+            if (item is String && item.isNotEmpty) item,
+      ];
   return <String, dynamic>{
     'saved_at': savedAt.millisecondsSinceEpoch,
     'profile_photo_path': _ownPath(raw['profile_photo_path'], userId),
     'docs': docs,
+    if (rawVehicle is Map)
+      'vehicle': <String, dynamic>{
+        for (final key in ['brand', 'model', 'color', 'plate', 'year'])
+          key: (rawVehicle[key]?.toString() ?? '').trim(),
+        'photos': [
+          for (final path in texts(rawVehicle['photos']))
+            if (_ownPath(path, userId) != null) path,
+        ],
+        'services': texts(rawVehicle['services']),
+      },
   };
 }
 

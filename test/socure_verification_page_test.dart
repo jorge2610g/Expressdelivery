@@ -65,7 +65,7 @@ void main() {
           zoneId: 'zona',
           load: (_) async => const SocureState('accepted', SocurePhotos('f', 'r', 's')),
           manual: const Text('Fotos a mano'),
-          onPhotos: (photos) => got = photos,
+          onPhotos: (photos, _) => got = photos,
         ),
       ),
     ));

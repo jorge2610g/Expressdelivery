@@ -898,9 +898,9 @@ Fuente: `generador/arranque.py`, `generador/ilustraciones/` (modelos 3D) y `gene
    - El ícono del teléfono solo cambia con una versión nueva de la app, y hace falta otra para quitarlo. El de la ficha de Play se sube aparte en Play Console.
    - Hoy `flutter_launcher_icons` genera solo el ícono clásico, sin capas adaptables; al implementar se agregan `adaptive_icon_background` y `adaptive_icon_foreground` con las dos capas (sin margen extra: el dibujo ya entra en la zona segura de 66 dp).
 
-### 4.25 Registro de conductor rediseñado (capturas `31` a `31g`)
+### 4.25 Registro de conductor rediseñado (capturas `31` a `31i`)
 
-Fuente en la maqueta: `generador/registro.py`. En la app: `DriverSetupPage` (`lib/driver_setup.dart`). Pide los mismos datos que hoy y usa los mismos mensajes; cambia la presentación.
+**Aprobado por el propietario el 2026-12-27 y pasado a la app.** Fuente en la maqueta: `generador/registro.py`. En la app: `DriverSetupPage` (`lib/driver_setup.dart`) con las piezas de `lib/driver_registration_kit.dart`. Pide los mismos datos que antes; cambia la presentación. «Hoy», abajo, es la pantalla anterior.
 
 **Qué cambia respecto de hoy**
 
@@ -922,7 +922,9 @@ Fuente en la maqueta: `generador/registro.py`. En la app: `DriverSetupPage` (`li
    - Los envíos (`delivery`, `parcel_moto`) no están activos para conductores en ninguna ciudad; si se activan, hay que decidir su nombre aquí.
    - Si hay uno solo, viene elegido (como hoy). Auto y Confort se pueden elegir juntos; pasar a otro tipo de vehículo reemplaza la elección, como hoy.
 3. **Perfil** (`31c-registro-perfil`): número, frente, reverso y foto de perfil, que es una sola (4.26). Las fotos usan la cámara guiada de hoy (`lib/driver_guided_capture.dart`, `31d-registro-camara`), con sus consejos previos, linterna y galería, que la maqueta no repite.
-4. **Vehículo** (`31e-registro-vehiculo`): marca, modelo, placa, año, color y de 1 a 4 fotos. Año y color siguen siendo opcionales. El color pasa de texto libre a muestras y guarda el nombre («Azul»); falta una opción «Otro» para colores que no están. Si la opción elegida admite más de un tipo de vehículo, aquí se pregunta cuál.
+   - **Chile con Socure encendido** (`31h-registro-socure`): primero sale «Verifica tu identidad» y nada más. Al volver aprobado, el RUT y las fotos ya están puestos. Si Socure está apagado, falla o no responde, salen las fotos a mano.
+   - **Foto de perfil mal sacada** (`31i-registro-foto-rechazada`): el motivo en rojo y «Tomar otra foto». Si la selfie de Socure sirvió para verificar pero no para el perfil, se conserva y solo se pide la de perfil.
+4. **Vehículo** (`31e-registro-vehiculo`): marca, modelo, placa, año, color y de 1 a 4 fotos. Año y color siguen siendo opcionales. El color pasa de texto libre a muestras y guarda el nombre («Azul»); «Otro» deja escribir uno que no está. Si la opción elegida admite más de un tipo de vehículo, aquí se pregunta cuál.
 5. **Documentos** (`31f-registro-documentos`): solo los que pide la ciudad además del carné. Hoy Chile pide la licencia (número, frente, reverso y vencimiento); Bolivia no pide nada más, así que el paso no aparece y son 4 en lugar de 5. La lista sale de `driver_document_requirements`.
 6. **Revisión** (`31g-registro-revision`) y **Registro enviado**. Al salir sin terminar, el Perfil avisa «Completa tus datos de conductor y vehículo para enviar la solicitud.» «Confirma que la información es correcta.» es el único mensaje nuevo.
 
@@ -1089,7 +1091,7 @@ La pantalla de llamada es la de la app (`lib/express_call_page.dart`). El conduc
 - **D18 – Métodos de pago.** Resuelto (propietario, 2026-12-21): saldo en Billetera Express, botón «Reintentar» y sin la etiqueta «Preferido / Seleccionar» (4.15).
 - **D19 – Cuenta.** (a) Resuelto (propietario, 2026-12-24): se pregunta antes de cerrar sesión. (b) Iquique: ¿activar un servicio para conductores o cerrar el registro ahí hasta que lo haya (hoy se quedan trabados en el paso 1)?
 - **D20 – Navidad y arranque.** (a) Animación de arranque: resuelto, «Logo que se dibuja». (b) Ícono: resuelto, C. (c) ¿Desde y hasta qué fecha se ven los dibujos navideños?
-- **D21 – Registro de conductor.** (a) ¿Se aprueba el rediseño? (b) Bolivia no pide licencia de conducir: ¿es a propósito? (c) «Vehículo y documentos»: rediseñado, ver 4.26.
+- **D21 – Registro de conductor.** (a) Rediseño aprobado el 2026-12-27. (b) Bolivia no pide licencia de conducir: ¿es a propósito? (c) «Vehículo y documentos»: rediseñado, ver 4.26.
 - **D23 – Precisión en «Cerca de ti»: DECIDIDO (2026-12-21).** De unos 110 m a unos 11 m. Ya aplicado en la base.
 - **D22 – Correcciones y foto única.** (a) ¿Se aprueba 4.26? (b) A los 11 conductores que tienen dos fotos con contenido distinto, ¿se les deja la de perfil o la facial? (c) **Decidido (2026-12-21):** editar el vehículo no manda a revisión ni saca de línea; solo carné, licencia y foto de perfil. Migración `20261221233000_editar_vehiculo_sin_revision`. Verificar vehículos queda para más adelante.
 
