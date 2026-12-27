@@ -104,6 +104,7 @@ Cuatro maquetas son la guía de las pantallas: pasajero, conductor, restaurante 
 
 - Solo cuando el propietario escribe «genera APK».
 - Se suben juntos la versión de `pubspec.yaml` y `.github/build-requests/android-internal.json` (`version_name` y `build_number`). El workflow oficial compila y sube a Prueba interna.
+- **Todo APK que se genere, de Express o de Express Aliados, se sube siempre a la Prueba interna de Google Play** (propietario, 2026-12-27). Producción sigue exigiendo una orden aparte.
 - Las apps del panel y de restaurantes se compilan en su repositorio, al cambiar `.github/release-request.json` en `main` y subir la versión. También solo por orden del propietario.
 - Pasar a Producción o Play, marcar la actualización como obligatoria o enviar avisos requiere **otra orden explícita**.
 

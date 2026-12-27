@@ -11,6 +11,7 @@ Punto de partida: `docs/START_HERE.md`. Estado publicado, trabajo en curso y pen
 5. **Hablar siempre en español (2026-12-18).** Toda respuesta, mensaje, informe o pregunta al propietario va en español, nunca en inglés. Vale también para los agentes (`programador`, `explorador`) y para textos de PR y commits.
 6. **Lo que no está activo no se muestra (2026-12-22).** Un servicio o función sin activar en la ciudad y el entorno de la cuenta no aparece en ninguna pantalla del pasajero ni del conductor: ni en filtros, historial, permisos, cupones o textos, y nunca como «No disponible», «Muy pronto» o «Próximamente». Aparece solo cuando se activa. Excepciones: Restaurante y Súper salen como «Muy pronto» en el inicio si el panel los pone en ese estado (propietario, 2026-12-22); lo que está en curso se ve hasta terminar y el dinero ya ganado o cobrado no se oculta.
 7. **Verificación del conductor automática (2026-12-22).** Didit lee los documentos y Luxand compara la cara con el carnet; si todo coincide se aprueba solo. Al administrador solo llega lo sospechoso.
+8. **Todo APK va a Prueba interna (2026-12-27).** Todo APK que se genere, de Express o de Express Aliados, se sube siempre a la Prueba interna de Google Play. Producción sigue exigiendo una orden aparte.
 
 ## Maquetas (2026-12-21)
 
@@ -26,7 +27,7 @@ Punto de partida: `docs/START_HERE.md`. Estado publicado, trabajo en curso y pen
 ## Android y web
 
 - Paquete `com.express.usuario1`, entrypoint `lib/mobile_main.dart`. Versión (`pubspec.yaml`) y build (`.github/build-requests/android-internal.json`) suben juntos. No reutilizar UUID de build ni cambiar la fuente de una candidata ya compilada.
-- En Google Play Producción: 1.6.26+215, al 100 % y publicada en `app_releases` como actualización obligatoria desde el 2026-12-26 (antes, 1.6.19+208). En Prueba interna, sin promover: 1.6.20+209, 1.6.21+210 y 1.6.22+211 (2026-12-24). 1.6.23+212 compilada, no entró en Play. 1.6.24+213 subida a Prueba interna el 2026-12-25; reemplaza a la 212. 1.6.25+214 subida a Prueba interna el 2026-12-25; falta la prueba en teléfono. Siguiente build: 216. GPS real y llamadas Zego confirmados por el propietario el 2026-12-19.
+- En Google Play Producción: 1.6.26+215, al 100 % y publicada en `app_releases` como actualización obligatoria desde el 2026-12-26 (antes, 1.6.19+208). En Prueba interna, sin promover: 1.6.20+209, 1.6.21+210 y 1.6.22+211 (2026-12-24). 1.6.23+212 compilada, no entró en Play. 1.6.24+213 subida a Prueba interna el 2026-12-25; reemplaza a la 212. 1.6.25+214 subida a Prueba interna el 2026-12-25; falta la prueba en teléfono. 1.6.27+216 pedida el 2026-12-27 para Prueba interna. Siguiente build: 217. GPS real y llamadas Zego confirmados por el propietario el 2026-12-19.
 - Web de pasajeros y conductores: `https://expressviajes.online/`; panel: `https://admin.expressviajes.online/`. Confirmar con `version.json`. Modo conductor web solo para cuentas de Prueba.
 
 ## Base de datos (Supabase `zgpijrznvaskgcmauwxx`)
