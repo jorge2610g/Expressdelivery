@@ -105,6 +105,8 @@ Cuatro maquetas son la guía de las pantallas: pasajero, conductor, restaurante 
 - Solo cuando el propietario escribe «genera APK».
 - Se suben juntos la versión de `pubspec.yaml` y `.github/build-requests/android-internal.json` (`version_name` y `build_number`). El workflow oficial compila y sube a Prueba interna.
 - Las apps del panel y de restaurantes se compilan en su repositorio, al cambiar `.github/release-request.json` en `main` y subir la versión. También solo por orden del propietario.
+- Express Aliados, además, sube sola: `play-restaurante-subir.yml` revisa cada 5 minutos y lleva el paquete a la Prueba interna de Google Play. No hay segundo paso ni se toca Producción. El archivo `.github/play-restaurante-subir.json` queda para subir a mano.
+- **«Genera APK» es un solo paso** (propietario, 2026-12-27): se genera el APK de cada app que toca el cambio, sin que tenga que nombrarlas. Express y Express Aliados llegan solas a la Prueba interna de Google Play; Express Admin se ofrece como actualización dentro de la propia app (`accion: "apk"` y novedades), no va a Google Play. Producción, actualización crítica y avisos siguen exigiendo una orden aparte.
 - Pasar a Producción o Play, marcar la actualización como obligatoria o enviar avisos requiere **otra orden explícita**.
 
 ## 9. Prohibido

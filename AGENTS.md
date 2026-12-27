@@ -10,6 +10,7 @@ Todo se escribe en español, incluidos los PRs, los commits y los informes.
 - **Una sola web de pasajeros y conductores:** `https://expressviajes.online/`, entrypoint `lib/web_main.dart`. El modo conductor en la web es solo para cuentas de Prueba.
 - **Un solo panel:** `https://admin.expressviajes.online/` (repositorio `jorge2610g/Adminexpress`).
 - **Express Aliados** (antes Express Restaurante) es la única app aparte: es para el comercio y vive en el repositorio `jorge2610g/Express_Restaurante`.
+- **«Genera APK» de Express Aliados** es un solo paso en su repositorio: lo compilado sube solo a la Prueba interna (`play-restaurante-subir.yml`, cada 5 minutos). Nunca Producción.
 - No hay app de repartidor: los repartidores usan Express con las mismas pantallas del conductor.
 - **Prueba y Producción** son contextos de **cuenta** (`account_runtime_bindings.environment`), no binarios ni URLs.
   - Comparten la configuración de ciudades, zonas, tarifas y servicios.
@@ -39,3 +40,9 @@ Todo se escribe en español, incluidos los PRs, los commits y los informes.
 
 - Vigente: `docs/START_HERE.md`, `docs/ESTADO_ACTUAL.md`, `docs/CHANGELOG.md`, `docs/DOCUMENTATION_POLICY.md` y `docs/modulos/`.
 - Histórica: `docs/historico/`. No da instrucciones. Allí quedan revocadas las ideas de apps o webs de Preview separadas, Shorebird y «Express_Repartidor».
+
+## «Genera APK» es un solo paso (propietario, 2026-12-27)
+Se genera el APK de cada app que toca el cambio, sin que tenga que nombrarlas, y cada una llega sola a su destino:
+- Express (pasajeros y conductores) y Express Aliados (restaurantes): Prueba interna de Google Play.
+- Express Admin (Adminexpress): se ofrece como actualización dentro de la propia app, con `accion: "apk"` y novedades; no va a Google Play.
+- Producción, actualización crítica y avisos siguen exigiendo una orden aparte.
