@@ -37,9 +37,17 @@ const CARD_PROMPT_NEW = [
   'FORMATO NUEVO DE BOLIVIA: todos los datos están en el frente. Si recibes una segunda imagen (reverso), úsala solo como apoyo y no inventes datos.',
 ].join('\n');
 
+// El texto base solo describe la licencia de Bolivia: en la de Chile el vencimiento tiene otro nombre.
+const LICENSE_PROMPT = [
+  'LICENCIA DE CONDUCIR DE CHILE: también puedes recibir esta licencia (country CL, document_type licencia_conducir). El document_number es el RUN con su dígito verificador.',
+  'No dice «vencimiento»: expiry_date es la «FECHA DE CONTROL» (o «PRÓXIMO CONTROL»), hasta cuando vale la licencia. issue_date es la «FECHA ÚLTIMO CONTROL». No las confundas: la fecha de control es posterior a la del último control. En Chile las fechas van día, mes y año, y el mes puede venir con letras (por ejemplo 26 OCT 2031).',
+  'No uses como vencimiento la fecha de la primera licencia ni la de nacimiento. Si no se lee la fecha de control, devuelve null en expiry_date. Esta licencia puede NO tener fecha de nacimiento: eso es normal.',
+].join('\n');
+
 function promptFor(cardType: string | null, images: number): string {
   if (cardType === 'old') return `${PROMPT}\n${CARD_PROMPT_OLD}`;
   if (cardType === 'new') return `${PROMPT}\n${CARD_PROMPT_NEW}`;
+  if (cardType === 'license') return `${PROMPT}\n${LICENSE_PROMPT}`;
   return images > 1 ? `${PROMPT}\nRecibes frente y reverso del mismo documento; une los datos de ambas caras.` : PROMPT;
 }
 
@@ -172,7 +180,8 @@ async function processJob(admin: any, job: any, geminiKey: string, pepper: strin
         }
       } catch { /* sigue solo con el frente */ }
     }
-    const cardType = job.kind === 'identity_card' && (job.card_type === 'old' || job.card_type === 'new') ? job.card_type : null;
+    const cardType = job.kind === 'driver_license' ? 'license'
+      : job.kind === 'identity_card' && (job.card_type === 'old' || job.card_type === 'new') ? job.card_type : null;
 
     const started = Date.now();
     let d: any = await readWithDidit(admin, job, bytes, backBytes);
