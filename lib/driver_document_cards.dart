@@ -117,6 +117,16 @@ class DriverDocumentFormSlot {
   final VoidCallback? onView;
 }
 
+/// Etiqueta del número de un documento. En Chile el número de la licencia es el RUT.
+String driverDocNumberLabel(String code, String? country) {
+  final c = code.toLowerCase();
+  if (c == 'driver_license' && country?.toUpperCase() == 'CL') {
+    return 'Número de la licencia (RUT)';
+  }
+  final policy = ['soat', 'soa', 'insurance', 'seguro'].any(c.contains);
+  return policy ? 'Número de póliza' : 'Número del documento';
+}
+
 /// Formulario único de un documento: título, estado, número, vencimiento y
 /// filas de fotos. Lo usan la cédula/carné, la licencia, el SOA y los demás.
 class DriverDocumentForm extends StatelessWidget {
