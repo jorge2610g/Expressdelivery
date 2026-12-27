@@ -92,6 +92,8 @@ String socureMessage(String? code) {
     case 'not_configured':
     case 'monthly_cap':
       return 'Ahora no podemos hacer esta verificación. Sigue con tu registro: revisaremos tus documentos.';
+    case 'finished':
+      return 'Tu verificación ya terminó. Vuelve a la lista para ver el resultado.';
     default:
       return 'No pudimos iniciar la verificación. Intenta de nuevo o sigue con tu registro.';
   }

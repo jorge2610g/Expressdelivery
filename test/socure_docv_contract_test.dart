@@ -17,6 +17,14 @@ void main() {
     rules = read('supabase/functions/_shared/socure.mjs');
   });
 
+  test('una verificación a medias se retoma antes de pagar otra', () {
+    final resume = start.indexOf('reused: true');
+    expect(resume, greaterThan(0));
+    expect(resume, lessThan(start.indexOf("rpc('socure_docv_reserve_v1'")));
+    expect(start, contains("'evaluation_completed'"));
+    expect(start, contains('LINK_VALID_MS = 23 * 60 * 60 * 1000'));
+  });
+
   test('la tabla tiene RLS, solo lectura propia y sin escritura de cliente', () {
     expect(migration, contains('enable row level security'));
     expect(migration, contains('for select to authenticated'));
@@ -66,7 +74,6 @@ void main() {
     expect(start, contains("'socure_docv_access_v1'"));
     expect(start, contains("'socure_docv_reserve_v1'"));
     expect(start, contains("country: 'CL'"));
-    expect(start, contains('PENDING_REUSE_MS = 30 * 60 * 1000'));
     expect(start, contains("error: 'provider_error'"));
     expect(start, isNot(contains('res.text()')));
     expect(chile, contains("upper(z.country_code) = 'CL'"));

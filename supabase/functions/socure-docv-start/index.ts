@@ -17,12 +17,46 @@ const json = (body: unknown, status = 200) =>
 
 // Avisa a Express (Socure va dentro de un marco) y, si se abrió aparte, pide volver.
 const REDIRECT = 'https://expressviajes.online/socure-listo.html';
-const PENDING_REUSE_MS = 30 * 60 * 1000;
+// El enlace de Socure vale 1 día («Link Validity» en su panel); después hay que crear otra.
+const LINK_VALID_MS = 23 * 60 * 60 * 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function toE164(raw: unknown): string | undefined {
   const digits = String(raw ?? '').replace(/[\s().-]/g, '').replace(/^\+/, '');
   return /^[1-9][0-9]{7,14}$/.test(digits) ? `+${digits}` : undefined;
+}
+
+// ¿Socure ya cerró esta verificación?
+async function isFinished(config: any, evalId: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${config.baseUrl}/api/evaluation/${encodeURIComponent(evalId)}`, {
+      headers: { Authorization: `Bearer ${config.apiKey}`, Accept: 'application/json' },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) {
+      await res.body?.cancel();
+      return false;
+    }
+    return (await res.json())?.eval_status === 'evaluation_completed';
+  } catch {
+    return false;
+  }
+}
+
+// El aviso de Socure no llegó: se le pide al webhook que lea y guarde el resultado.
+async function closeFinished(url: string, environment: string, evalId: string): Promise<boolean> {
+  const token = Deno.env.get(environment === 'production' ? 'SOCURE_WEBHOOK_TOKEN_PROD' : 'SOCURE_WEBHOOK_TOKEN') ?? '';
+  try {
+    const res = await fetch(`${url}/functions/v1/socure-docv-webhook`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token.trim()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ eval_id: evalId }),
+      signal: AbortSignal.timeout(20000),
+    });
+    return res.ok && (await res.json())?.ignored === undefined;
+  } catch {
+    return false;
+  }
 }
 
 Deno.serve(async (request) => {
@@ -52,19 +86,29 @@ Deno.serve(async (request) => {
   const config = socureConfig(String(environment), (name: string) => Deno.env.get(name));
   if (!config) return json({ ok: false, error: 'not_configured' }, 503);
 
-  // Una verificación pendiente reciente del mismo entorno se devuelve tal cual.
+  // Si dejó una a medias en este entorno, sigue con esa: cada verificación nueva se paga. Las que Socure ya cerró
+  // las guarda el webhook. Si Socure no contesta, se retoma igual.
   const { data: pending } = await admin
     .from('socure_docv_checks')
-    .select('capture_url')
+    .select('id, eval_id, capture_url')
     .eq('user_id', userId)
     .eq('environment', environment)
     .eq('status', 'pending')
     .not('capture_url', 'is', null)
-    .gte('created_at', new Date(Date.now() - PENDING_REUSE_MS).toISOString())
+    .not('eval_id', 'like', 'reserva-%')
+    .gte('created_at', new Date(Date.now() - LINK_VALID_MS).toISOString())
     .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (pending?.capture_url) return json({ ok: true, capture_url: pending.capture_url, reused: true });
+    .limit(3);
+  for (const check of pending ?? []) {
+    if (await isFinished(config, check.eval_id)) {
+      if (!await closeFinished(url, String(environment), check.eval_id)) return json({ ok: false, error: 'provider_error' }, 502);
+      const { data: now } = await admin.from('socure_docv_checks').select('status').eq('id', check.id).maybeSingle();
+      if (now?.status === 'error') continue; // venció sin verificar nada
+      return json({ ok: false, error: 'finished' }, 409); // ya hay resultado: la app lo muestra al volver a tocar
+    }
+    await admin.from('socure_docv_checks').update({ opened_at: new Date().toISOString() }).eq('id', check.id);
+    return json({ ok: true, capture_url: check.capture_url, reused: true });
+  }
 
   const { data: profile } = await admin.from('users').select('full_name, phone').eq('id', userId).maybeSingle();
 
