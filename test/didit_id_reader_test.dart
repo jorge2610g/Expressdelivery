@@ -6,12 +6,27 @@ void main() {
   final fn = File('supabase/functions/document-review-run/index.ts').readAsStringSync();
   final sql = File('supabase/migrations/20261209010000_didit_id_reader_switch.sql').readAsStringSync();
 
-  test('el lector Didit solo corre con su interruptor y cae a Gemini si falla', () {
+  test('Gemini lee primero; Didit solo con su interruptor y si hay dudas', () {
     expect(fn, contains("p_key: 'didit_id_reader_enabled'"));
     expect(fn, contains("Deno.env.get('DIDIT_API_KEY')"));
-    expect(fn, contains('let d: any = await readWithDidit('));
-    expect(fn, contains('if (!d) {'));
-    expect(fn, contains('callGemini(geminiKey'));
+    expect(
+      fn,
+      contains(
+        "if (job.kind === 'identity_card' && needsSecondReader(d, job.typed_number ?? null)) {",
+      ),
+    );
+    expect(
+      fn.indexOf('await callGemini(geminiKey'),
+      lessThan(fn.indexOf('await readWithDidit(')),
+    );
+    // Si Didit no responde queda lo que leyó Gemini; sin ninguna lectura, se reintenta.
+    expect(fn, contains('if (second) {'));
+    expect(
+      fn,
+      contains("if (!d) return await fail(geminiError ?? 'bad_model_output', calls);"),
+    );
+    // El tope mensual cuenta los trabajos por este nombre de modelo.
+    expect(fn, contains("readerModel = 'didit-id-verification';"));
   });
 
   test('sin aprobación de Didit la confianza queda baja (revisión manual)', () {
@@ -25,7 +40,7 @@ void main() {
     expect(sql, contains("('didit_id_reader_enabled', 'production', false)"));
   });
 
-  test('tope mensual: al llegar a US\$9 lee Gemini y nunca se arriesga el tope', () {
+  test('tope mensual: al llegar a US\$9 queda solo Gemini y nunca se arriesga el tope', () {
     final cap = File('supabase/migrations/20261209190000_didit_monthly_cap.sql').readAsStringSync();
     expect(cap, contains('didit_monthly_cap_usd numeric(8,2) not null default 9.00'));
     expect(cap, contains("where j.model = 'didit-id-verification'"));
