@@ -939,7 +939,7 @@ Pedido del propietario (2026-12-21). Fuente en la maqueta: `generador/vehdoc.py`
 3. **Foto nueva** (`32b-documentos-foto-nueva`): queda «Foto nueva, sin enviar» y aparece «Enviar a revisión». Se envía lo que esté listo; lo demás sigue por corregir.
 4. **Vehículo** (`32c-documentos-vehiculo`): solo se edita, con el formulario del registro, y se guarda al momento.
    - **Decidido por el propietario (2026-12-21): el vehículo no se revisa ni se rechaza.** Lo que el conductor ingrese queda visible y aprobado automáticamente, porque no hay forma de comprobar con la placa si el color o los datos son verdaderos. No agregar al panel botones para rechazar vehículos.
-5. **En revisión** (`32d-documentos-revision`).
+5. **En revisión** (`32d-documentos-revision`): solo cuando no queda nada por corregir. En la app, la foto de perfil o del vehículo pedida otra vez sale en la lista con su motivo.
 
 La maqueta no muestra lo que sigue y debe conservarse: los avisos de vencimiento («Documento vencido», «Tu documento se vencerá pronto») y los demás documentos de la zona (licencia en Chile), que se corrigen de la misma forma por frente y reverso.
 

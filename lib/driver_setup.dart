@@ -3006,6 +3006,7 @@ class _DriverVehicleDocumentsPageState
   Future<Map<String, dynamic>> _load() async {
     // Se pide ya, en paralelo: al tocar el carnet se sabe adónde ir sin esperar.
     final socure = loadSocureState(null);
+    final photoRequests = fetchDriverPhotoRequests();
     final state = _asMap(await supabase.rpc('my_driver_onboarding_state'));
     final profile = _asMap(state['profile']);
     final countryCode = _value(profile['country_code']);
@@ -3047,6 +3048,7 @@ class _DriverVehicleDocumentsPageState
       'profile_photo_path': profilePhotoPath,
       'expiry_notices': expiryNotices,
       'socure': await socure,
+      'photo_requests': await photoRequests,
     };
   }
 
@@ -3123,6 +3125,10 @@ class _DriverVehicleDocumentsPageState
             onOpen: (section, {int step = 0, String? requirementId}) => section == 'identity'
                 ? _openIdentity(data)
                 : _openSection(section, step: step, requirementId: requirementId),
+            onPhoto: (photo) async {
+              await openDriverPhotoRequest(context, widget.service, photo);
+              if (mounted) _reload();
+            },
           ),
         ],
       );

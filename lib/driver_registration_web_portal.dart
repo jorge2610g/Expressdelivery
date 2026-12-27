@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'design/express_skeleton.dart';
+import 'driver_photo_reupload_banner.dart';
 import 'driver_setup.dart';
 import 'phone_country_location.dart';
 import 'whatsapp_verification_gate.dart';
@@ -83,7 +84,9 @@ class _ExpressDriverRegistrationWebPortalState
           profile['approval_status']?.toString().trim().toLowerCase() ??
               'not_started';
       final documents = state['documents'];
-      final needsCorrection = nextStatus == 'rejected' ||
+      // La foto de perfil o del vehículo pedida otra vez no está en los documentos.
+      final photos = await fetchDriverPhotoRequests();
+      final needsCorrection = photos.isNotEmpty ||
           (documents is List && documents.any((item) {
             if (item is! Map) return false;
             if (item['status']?.toString().toLowerCase() == 'rejected') {
@@ -420,7 +423,7 @@ class _ExpressDriverRegistrationWebPortalState
                 const SizedBox(height: 10),
                 Text(
                   _needsCorrection
-                      ? 'Falta corregir un documento'
+                      ? 'Falta corregir un documento o una foto'
                       : 'Solicitud en revisión',
                   style: Theme.of(context)
                       .textTheme
@@ -430,15 +433,15 @@ class _ExpressDriverRegistrationWebPortalState
                 const SizedBox(height: 8),
                 Text(
                   _needsCorrection
-                      ? 'Revisa el motivo y reemplaza el documento solicitado. Después podrás reenviar tu registro desde aquí.'
+                      ? 'Revisa el motivo y vuelve a subir solo lo que se te pide.'
                       : 'Te avisaremos por correo cuando el equipo termine la revisión.',
                 ),
                 if (_needsCorrection) ...[
                   const SizedBox(height: 12),
                   FilledButton.icon(
-                    onPressed: _openDriverSetup,
+                    onPressed: _openDocumentReview,
                     icon: const Icon(Icons.edit_document),
-                    label: const Text('Corregir y reenviar'),
+                    label: const Text('Corregir'),
                   ),
                 ],
                 const SizedBox(height: 12),
@@ -468,7 +471,7 @@ class _ExpressDriverRegistrationWebPortalState
                     color: Color(0xFFB3261E), size: 38),
                 const SizedBox(height: 10),
                 Text(
-                  'Falta corregir un documento',
+                  'Falta corregir un documento o una foto',
                   style: Theme.of(context)
                       .textTheme
                       .titleLarge
@@ -476,11 +479,13 @@ class _ExpressDriverRegistrationWebPortalState
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Revisa el motivo y reemplaza el documento solicitado. Después podrás reenviar tu registro desde aquí.',
+                  'Revisa el motivo y vuelve a subir solo lo que se te pide.',
                 ),
                 const SizedBox(height: 16),
                 FilledButton.icon(
-                  onPressed: _openDriverSetup,
+                  // Con algo concreto rechazado se corrige solo eso; si no, se envía el registro otra vez.
+                  onPressed:
+                      _needsCorrection ? _openDocumentReview : _openDriverSetup,
                   icon: const Icon(Icons.edit_document),
                   label: const Text('Corregir y reenviar'),
                 ),
