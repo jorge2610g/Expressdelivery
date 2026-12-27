@@ -1,4 +1,4 @@
-"""Formas de pedir (propuesta): «Que el conductor ponga el precio» y aviso bajo lo sugerido.
+"""Formas de pedir (propuesta): «Tarifa propuesta por el conductor» y aviso bajo lo sugerido.
 
 proto.py inserta stepper(), WARN, fila_conductor(), STEPS_* y JS. Aquí las llaves van normales, sin doblar.
 """
@@ -24,12 +24,11 @@ WARN = IF('lowRow', '<div style="margin:0 0 6px;flex:none">' + AVISO + '</div>')
 
 def fila_conductor(veh):
     tile = IF('svcIs_0', f'<span style="display:block;width:44px;line-height:0">{veh[0]}</span>', 'true') + ''.join(IF(f'svcIs_{n}', f'<span style="display:block;width:44px;line-height:0">{veh[n]}</span>') for n in (1, 2))
-    return IF('showDriverRow', '<div role="button" tabindex="0" aria-label="Que el conductor ponga el precio" onClick="{{pickDriver}}" style="{{rowDriver}};cursor:pointer;min-height:66px"><span style="{{tileDriver}}">' + tile + '</span>'
-        + '<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="display:flex;align-items:center;gap:6px;font-size:15.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{svcName}}<span style="display:flex;align-items:center;font-size:11px;font-weight:700;color:#4B5563"><span class="mi" style="font-size:12px">person</span>1</span></span><span style="font-size:12.5px;font-weight:500;color:#4B5563;line-height:1.4">Que el conductor ponga el precio</span></span>'
-        + f'<span style="flex:none;white-space:nowrap;font-size:14px;font-weight:900;color:{B}">Ver ofertas</span></div>', 'true')
+    return IF('showDriverRow', '<div role="button" tabindex="0" aria-label="Tarifa propuesta por el conductor" onClick="{{pickDriver}}" style="{{rowDriver}};cursor:pointer"><span style="{{tileDriver}}">' + tile + '</span>'
+        + '<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="display:flex;align-items:center;gap:6px;font-size:15.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{svcName}}<span style="display:flex;align-items:center;font-size:11px;font-weight:700;color:#4B5563"><span class="mi" style="font-size:12px">person</span>1</span></span><span style="font-size:12.5px;font-weight:500;color:#4B5563;line-height:1.4">Tarifa propuesta por el conductor</span></span></div>', 'true')
 
-STEPS_PRECIO = [('routebelow', '4f. Tu precio por debajo de lo sugerido'), ('routedrv', '4g. Que el conductor ponga el precio')]
-STEPS_OFERTAS = [('offersdrv', '7b. Ofertas: el conductor pone el precio')]
+STEPS_PRECIO = [('routebelow', '4f. Tu precio por debajo de lo sugerido'), ('routedrv', '4g. Tarifa propuesta por el conductor')]
+STEPS_OFERTAS = [('offersdrv', '7b. Ofertas: tarifa propuesta por el conductor')]
 
 JS = r"""
     // ---- Formas de pedir (propuesta): quién pone el precio ----
@@ -56,7 +55,7 @@ JS = r"""
       fareDone: () => set({ fareTyping: false }),
       lowPrice, lowRow: lowPrice, suggestText: SV.name + ' · sugerido ' + money(SV.base), useSuggested: () => set({ fare: null, fareTyping: false }),
       showCouponBar: !delivery && !offerOnly && !driverMode, mixShow: v.mixShow && !driverMode,
-      requestLabel: driverMode ? 'Pedir ofertas' : v.requestLabel,
+      requestLabel: driverMode ? 'Pedir viaje' : v.requestLabel,
       // sin tarifa propia no hay «Ofreciendo tu tarifa» ni aceptar solo al más cercano
       showDemand: !driverMode, srchTitle: driverMode ? 'Buscando conductor' : 'Ofreciendo tu tarifa', showAuto: !driverMode,
       doneFree: fixedMode && DISC > 0 && !delivery, doneCutName: FIXED - DISC <= 0 ? 'Viaje gratis' : 'Cupón', doneCut: '− ' + money(DISC),
