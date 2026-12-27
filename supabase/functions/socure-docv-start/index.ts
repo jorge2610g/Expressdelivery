@@ -2,10 +2,11 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { extractCaptureUrl, socureConfig } from '../_shared/socure.mjs';
 
 // Inicia la verificación (carnet + selfie) de un conductor de Chile con Socure RiskOS DocV.
-// Se despliega CON verificación de JWT. El entorno (sandbox o producción) lo decide la cuenta.
+// Se despliega CON verificación de JWT. El entorno (sandbox o producción) lo decide la cuenta
+// (`socure_docv_env_v1`: las de `socure_docv_production_testers` prueban con Producción).
 // Secretos: SOCURE_API_KEY[_PROD], SOCURE_WORKFLOW_NAME[_PROD]. El resultado llega por `socure-docv-webhook`.
 // La base decide quién puede (`socure_docv_reserve_v1`: interruptor `socure_docv_enabled`, Chile, solo
-// conductores en registro, límite diario y tope mensual). No se guarda ninguna foto ni dato del documento.
+// conductores en registro, límite diario y tope del crédito). Aquí no se guarda ninguna foto ni dato del documento.
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
@@ -46,7 +47,7 @@ Deno.serve(async (request) => {
   const admin = createClient(url, service);
   const { data: denied, error: accessError } = await admin.rpc('socure_docv_access_v1', { p_user: userId, p_zone: zone });
   if (accessError || denied) return json({ ok: false, error: denied ?? 'feature_off' }, 403);
-  const { data: environment } = await admin.rpc('feature_switch_env_v1', { p_user: userId });
+  const { data: environment } = await admin.rpc('socure_docv_env_v1', { p_user: userId });
   const config = socureConfig(String(environment), (name: string) => Deno.env.get(name));
   if (!config) return json({ ok: false, error: 'not_configured' }, 503);
 

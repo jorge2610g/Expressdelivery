@@ -160,3 +160,19 @@ select t.carnet('21', '21212121-2');
 update public.driver_documents set updated_at = now() where driver_id = t.uid('21');
 select t.ok(not public.my_socure_docv_state_v1() ? 'photos', 'ya enviado: no se ofrecen otra vez');
 select t.ok(not has_column_privilege('authenticated', 'public.socure_docv_checks', 'photo_front_path', 'select'), 'rutas privadas');
+
+-- 11. Probar con Socure de Producción: solo la cuenta elegida; el resto de la Prueba sigue en el sandbox.
+update public.feature_switch_scopes set enabled = false where switch_key = 'socure_docv_enabled' and environment = 'production';
+select t.alta('22'); select t.alta('23'); select t.alta('24', 'production');
+insert into public.socure_docv_production_testers(user_id) values (t.uid('22'));
+select t.ok(public.socure_docv_reserve_v1(t.uid('22'))->>'environment' = 'production', 'la elegida llama a Producción');
+select t.ok(public.socure_docv_reserve_v1(t.uid('23'))->>'environment' = 'preview', 'las demás siguen en el sandbox');
+select t.ok(public.socure_docv_reserve_v1(t.uid('24'))->>'error' = 'feature_off', 'Producción sigue apagada');
+select t.socure('22', 'accepted', 'preview');
+select t.ok((public.socure_docv_current_v1(t.uid('22'))).id is null, 'un resultado del sandbox no le sirve');
+select t.socure('22', 'accepted', 'production', 'hmacp');
+select t.ok((public.socure_docv_current_v1(t.uid('22'))).environment = 'production', 'su resultado de Producción sí');
+select set_config('test.uid', t.uid('22')::text, false);
+select t.ok(public.my_socure_docv_state_v1()->>'status' = 'accepted', 'la app ve ese resultado');
+select t.ok(not has_table_privilege('authenticated', 'public.socure_docv_production_testers', 'select')
+  and not has_function_privilege('authenticated', 'public.socure_docv_env_v1(uuid)', 'execute'), 'lista privada');
