@@ -2030,11 +2030,6 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
           );
         }(),
     ];
-    final code = _text(requirement['code']).toLowerCase();
-    final policy = code.contains('soat') ||
-        code.contains('soa') ||
-        code.contains('insurance') ||
-        code.contains('seguro');
     return DriverDocumentForm(
       key: ValueKey('document-form-$id'),
       title: _text(requirement['label'], 'Documento'),
@@ -2050,7 +2045,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       slots: slots,
       numberController:
           requirement['require_number'] == true ? draft.number : null,
-      numberLabel: policy ? 'Número de póliza' : 'Número del documento',
+      numberLabel: driverDocNumberLabel(_text(requirement['code']), countryCode),
       numberReadOnly: locked,
       onNumberChanged: (_) {
         setState(() => draft.dirty = true);

@@ -87,6 +87,14 @@ void main() {
     expect(find.textContaining('adicionales'), findsNothing);
   });
 
+  test('en Chile el número de la licencia se pide como RUT; lo demás no cambia', () {
+    expect(driverDocNumberLabel('driver_license', 'CL'), 'Número de la licencia (RUT)');
+    expect(driverDocNumberLabel('driver_license', 'BO'), 'Número del documento');
+    expect(driverDocNumberLabel('identity_card', 'CL'), 'Número del documento');
+    expect(driverDocNumberLabel('soap_insurance', 'CL'), 'Número de póliza');
+    expect(driverDocNumberLabel('driver_license', null), 'Número del documento');
+  });
+
   testWidgets('el documento de identidad tiene exactamente tres filas', (tester) async {
     await tester.pumpWidget(_wrap(_identityForm([
       _slot('front', 'Frente'),
