@@ -9,7 +9,8 @@ import 'friendly_app_error.dart';
 import 'money_format.dart';
 import 'restaurant_ui.dart';
 
-/// Balance en Bolivia: Express recibe los pagos por QR y le paga al local cada lunes.
+/// Balance en Bolivia: Express recibe los pagos por QR y le paga al local en cada corte; el
+/// día del corte lo elige Express.
 /// Aquí el local sube el QR donde quiere cobrar y ve cada pago con su comprobante.
 class MarketplaceMerchantPayouts extends StatefulWidget {
   const MarketplaceMerchantPayouts({
@@ -39,6 +40,16 @@ class _MarketplaceMerchantPayoutsState
       : const [];
 
   double _n(Object? value) => expressMoneyDouble(value) ?? 0;
+
+  /// Día del corte según los datos (1 = lunes); lunes si no viene.
+  String get _cutDay {
+    final schedule = widget.data['schedule'];
+    final day = schedule is Map ? schedule['weekday'] : null;
+    const names = [
+      'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'
+    ];
+    return day is int && day >= 1 && day <= 7 ? names[day - 1] : names.first;
+  }
 
   String _day(Object? value) {
     final d = DateTime.tryParse('$value');
@@ -301,7 +312,7 @@ class _MarketplaceMerchantPayoutsState
                   ? (qr == null
                       ? 'Sube tu QR para que podamos pagarte.'
                       : 'Te pagamos a tu QR y verás aquí el comprobante.')
-                  : 'El corte se cierra cada lunes.',
+                  : 'El corte se cierra cada $_cutDay.',
               style: const TextStyle(fontSize: 15, color: Color(0xE6FFFFFF))),
         ]),
       ),
@@ -309,7 +320,7 @@ class _MarketplaceMerchantPayoutsState
       _qrCard(qr, data['can_edit'] == true),
       if (open.isNotEmpty) ...[
         const SizedBox(height: 22),
-        const RSectionTitle('Semana en curso', sub: 'Se cierra el lunes.'),
+        RSectionTitle('Semana en curso', sub: 'Se cierra el $_cutDay.'),
         RCard(
             child: Column(
                 children: _breakdown(open.first, currency, total: 'Vas ganando'))),
@@ -317,10 +328,10 @@ class _MarketplaceMerchantPayoutsState
       const SizedBox(height: 22),
       const RSectionTitle('Tus cortes'),
       if (payouts.isEmpty)
-        const REmpty(
+        REmpty(
             icon: Icons.account_balance_wallet_outlined,
             title: 'Todavía no hay cortes cerrados',
-            sub: 'Aparecen el lunes, con las entregas de la semana anterior.'),
+            sub: 'Aparecen el $_cutDay, con las entregas de la semana anterior.'),
       for (final payout in payouts)
         Padding(
             padding: const EdgeInsets.only(bottom: 12),

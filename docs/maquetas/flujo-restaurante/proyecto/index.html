@@ -389,13 +389,15 @@ PAN.horarios=()=>{const e=edita(),H=S.est==='vacio'?Object.fromEntries(DIA.map(d
 // BALANCE — lib/marketplace_merchant_settlements.dart
 // Cuenta donde el local paga (Chile): la escribe Express en Liquidaciones del panel.
 const CTAEX=()=>[['Banco','BancoEstado'],['Tipo de cuenta','Cuenta corriente'],['Número de cuenta','000123456'],['Titular','Express'],['RUT / CI / NIT','11.111.111-1']].map(([a,b])=>`<div class="fila" style="padding:3px 0"><div class="x"><div class="mu f12">${a}</div><b>${b}</b></div>${ib('copy_rounded','ok:'+a+' copiado.','Copiar '+a)}</div>`).join('');
-// Bolivia — lib/marketplace_merchant_payouts.dart: Express recibe por QR y le paga al local cada lunes.
+// Bolivia — lib/marketplace_merchant_payouts.dart: Express recibe por QR y le paga al local en cada corte.
+// El día del corte lo elige Express en su panel, por ciudad; si no lo cambió es el lunes.
+const DIACORTE='lunes';
 const balBo=()=>{const bs=n=>'Bs '+n,l=(a,b,f)=>`<div class="fila" style="padding:3px 0"><span class="x ${f?'b9':'mu'} f13">${a}</span><b class="f13">${b}</b></div>`,q=S.qrBo,
  des=(c,k,a,t)=>l('Tus ventas cobradas por QR',bs(c))+l('Comisión de pedidos en efectivo','- '+bs(k))+(a?l('Saldo de la semana anterior','- '+bs(a)):'')+'<div style="border-top:1px solid #edf0f7;margin:6px 0"></div>'+l(t,bs(Math.abs(c-k-(a||0))),1),
  co=(s,n,e,k,x)=>card(`<div class="fila"><b class="x b9">${s}</b>${chip(e,k)}</div><div class="mu f12" style="margin-bottom:8px">${n} pedidos entregados</div>${x}`);
  return pag(tit(LOCAL,'Balance y cortes semanales')+`<div class="hero"><div style="font-size:12px;letter-spacing:.6px;font-weight:700;opacity:.8">EXPRESS TE DEBE</div><div class="b9" style="font-size:36px;line-height:1.25">Bs 540</div><div>${q?'Te pagamos a tu QR y verás aquí el comprobante.':'Sube tu QR para que podamos pagarte.'}</div></div><div style="height:14px"></div>`
  +card(`<b class="b9">Tu QR para cobrar</b><p class="mu f13" style="margin:4px 0 10px">${q?'Express te paga aquí. Cámbialo antes de que venza.':'Sube el QR de tu banco para que Express te pague. Créalo sin monto y con la vigencia más larga.'}</p>${q?`<div style="text-align:center;margin-bottom:10px">${ic('qr_code_2',150)}<div class="mu f12">Actualizado el 21/12</div></div>`:''}${btn(q?'Cambiar QR':'Subir mi QR','dg:qrBo',{k:q?'o':'f',i:'qr_code_2',c:'w'})}`)
- +tit('Semana en curso','Se cierra el lunes.')+card(des(180,25,0,'Vas ganando'))
+ +tit('Semana en curso',`Se cierra el ${DIACORTE}.`)+card(des(180,25,0,'Vas ganando'))
  +tit('Tus cortes')+co('14/12 al 20/12',23,'Por pagarte',AM,des(690,120,30,'Recibes'))+co('07/12 al 13/12',18,'Pagado',VE,des(520,60,0,'Recibes')+`<div style="margin-top:6px">${btn('Ver comprobante','dg:compBo',{k:'t',i:'receipt_long_outlined',z:18})}</div>`)+co('30/11 al 06/12',6,'Pasa a la siguiente',AZ,des(0,30,0,'Queda para descontar')),1000)};
 PAN.balance=()=>{if(S.bo)return balBo();const L=S.est==='vacio'?[]:S.cortes,sm=x=>x.reduce((a,c)=>a+c.m,0),de=L.filter(c=>['pending','rejected'].includes(c.e)),re=L.filter(c=>c.e==='under_review'),pa=L.filter(c=>c.e==='paid'),ok=!de.length,cn=n=>`${n} ${n===1?'corte':'cortes'}`;
  const E={paid:[VE,'check_circle','Pagado','Pago verificado correctamente.'],under_review:[AZ,'hourglass_top','En revisión','Comprobante enviado. Express está verificando el pago.'],rejected:[RO,'error_outline','Rechazado','Aviso rechazado. Revisa y vuelve a informar el pago.'],pending:[AM,'schedule','Pendiente','']};

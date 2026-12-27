@@ -70,10 +70,10 @@ Todo el panel de comercios tal como está en el código al 24 de diciembre de 20
 
 ## Balance por país (F1 a F3)
 
-Pedido por el propietario el 23 de diciembre. El país del local decide cómo se liquida:
+Pedido por el propietario el 23 de diciembre. El país del local decide cómo se liquida. **El día del corte lo elige Express** (en su panel, por ciudad; lunes si no lo cambió) y también puede cerrar un corte a mano; los ejemplos usan el lunes:
 
 - **Chile (F1, F2 y F3):** el local le paga a Express. Ve la cuenta que el administrador escribe en Liquidaciones, copia los datos, transfiere y sube su comprobante. Sin comprobante o sin número de operación no se envía.
-- **Bolivia (F2b y F2c):** Express recibe los pagos por QR y le paga al local. El local sube su QR. El corte se cierra cada lunes: lo cobrado por QR, menos la comisión de los pedidos en efectivo. Si queda en contra, se descuenta del corte siguiente. Cuando Express paga, el local ve «Pagado» y el comprobante.
+- **Bolivia (F2b y F2c):** Express recibe los pagos por QR y le paga al local. El local sube su QR. El corte se cierra el día que elige Express: lo cobrado por QR, menos la comisión de los pedidos en efectivo. Si queda en contra, se descuenta del corte siguiente. Cuando Express paga, el local ve «Pagado» y el comprobante.
 
 ## Menú propio del local (grupo H y «Compartir mi menú» en Perfil, G1)
 
