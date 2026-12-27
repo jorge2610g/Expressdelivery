@@ -22,4 +22,26 @@ void main() {
     expect(sql, contains('function public.session_alive_v1()'));
     expect(sql, contains('session_alive_v1() to authenticated'));
   });
+
+  group('una cuenta, un teléfono', () {
+    final one = File(
+      'supabase/migrations/20270123000000_una_cuenta_un_telefono.sql',
+    ).readAsStringSync();
+
+    test('solo Producción, sin administradores, comercios ni asesores', () {
+      expect(one, contains("is distinct from 'production'"));
+      for (final table in [
+        'admin_users',
+        'marketplace_merchant_users',
+        'sales_advisors',
+      ]) {
+        expect(one, contains('public.$table'));
+      }
+    });
+
+    test('un fallo nunca impide entrar y el control sigue dejando pasar', () {
+      expect(one, contains("raise warning 'one_device_per_account_v1"));
+      expect(one, contains('exception when others then\n    v_closed := false;'));
+    });
+  });
 }

@@ -1,5 +1,5 @@
 {
- "huella": "524041dd68503701ca288264fb9ad7ea5a9c2f6379f8efc1d21b3eca8dd9368b",
+ "huella": "2c0cc2137c72588ac6b22f60bfd2558cbab2fd8e7c72fe5487f084b4150f88a0",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -4583,6 +4583,12 @@
    "notifications",
    "trips"
   ],
+  "one_device_per_account_v1": [
+   "admin_users",
+   "marketplace_merchant_users",
+   "sales_advisors",
+   "session_replacements"
+  ],
   "parcel_arrival_guard_v1": [
    "ride_requests"
   ],
@@ -5049,6 +5055,9 @@
   ],
   "register_push_subscription": [
    "push_subscriptions"
+  ],
+  "reject_closed_session_v1": [
+   "session_replacements"
   ],
   "release_benefit_coupon_for_cancelled_trip": [
    "benefit_coupon_reservations",

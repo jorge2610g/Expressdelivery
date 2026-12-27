@@ -8,11 +8,26 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// Sesión cerrada desde el servidor: aunque el JWT siga vigente, REST y las
 /// funciones responden 401 `session_closed`. La app sale sola a la entrada.
 const String kSessionClosedNotice = 'Tu sesión se cerró. Vuelve a entrar.';
+const String kSessionReplacedNotice =
+    'Tu cuenta se abrió en otro teléfono. Aquí se cerró la sesión.';
 const String kSessionClosedCallNotice =
     'Tu sesión se cerró. Vuelve a entrar para llamar.';
 
 bool isSessionClosedError(Object? error) =>
     error.toString().contains('session_closed');
+
+/// `session_id` que lleva el permiso (JWT), o null si no se puede leer.
+String? sessionIdOfToken(String? token) {
+  try {
+    final body = token!.split('.')[1];
+    final claims =
+        jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(body))));
+    final id = claims['session_id'];
+    return id is String && id.isNotEmpty ? id : null;
+  } catch (_) {
+    return null;
+  }
+}
 
 typedef SessionClosedStep = Future<void> Function();
 
@@ -49,13 +64,19 @@ class SessionClosedHttpClient extends http.BaseClient {
       }
     }
 
-    if (complete && _saysSessionClosed(chunks)) {
+    final closed = complete ? _sessionClosedBody(chunks) : null;
+    if (closed != null) {
       final authorization = request.headers['Authorization'] ?? '';
       if (authorization.startsWith('Bearer ')) {
         // El error no llega a quien pidió hasta que la pantalla ya salió:
         // así no alcanza a enseñar su aviso o diálogo de error.
         await (_guard ?? SessionClosedGuard.instance)
-            .report(authorization.substring(7));
+            .report(
+          authorization.substring(7),
+          notice: closed['hint'] == 'other_device'
+              ? kSessionReplacedNotice
+              : kSessionClosedNotice,
+        );
       }
     }
 
@@ -79,16 +100,18 @@ class SessionClosedHttpClient extends http.BaseClient {
     );
   }
 
-  static bool _saysSessionClosed(List<List<int>> chunks) {
+  static Map? _sessionClosedBody(List<List<int>> chunks) {
     try {
       final body = jsonDecode(
         utf8.decode(chunks.expand((chunk) => chunk).toList()),
       );
       return body is Map &&
-          (body['message'] == 'session_closed' ||
-              body['code'] == 'session_closed');
+              (body['message'] == 'session_closed' ||
+                  body['code'] == 'session_closed')
+          ? body
+          : null;
     } catch (_) {
-      return false;
+      return null;
     }
   }
 
@@ -99,19 +122,22 @@ class SessionClosedHttpClient extends http.BaseClient {
 /// Cierra la sesión local y vuelve a la primera pantalla, una sola vez.
 ///
 /// Además pregunta `session_alive_v1` al arrancar, al volver a primer plano y
-/// cada [heartbeat], para que una app quieta también se entere.
+/// cada [heartbeat], para que una app quieta también se entere. Si la cuenta
+/// entra en otro teléfono, el servidor avisa al instante por [replaced].
 class SessionClosedGuard with WidgetsBindingObserver {
   SessionClosedGuard({
     String? Function()? currentToken,
     Future<void> Function()? localSignOut,
     Future<void> Function()? ping,
     Stream<void> Function()? expired,
+    Stream<void> Function()? replaced,
     this.stepTimeout = const Duration(seconds: 2),
     this.heartbeat = const Duration(seconds: 30),
   })  : _currentToken = currentToken ?? _supabaseToken,
         _localSignOut = localSignOut ?? _supabaseSignOut,
         _ping = ping ?? _supabasePing,
-        _expired = expired ?? _supabaseExpired;
+        _expired = expired ?? _supabaseExpired,
+        _replaced = replaced ?? _supabaseReplaced;
 
   static final SessionClosedGuard instance = SessionClosedGuard();
 
@@ -119,6 +145,7 @@ class SessionClosedGuard with WidgetsBindingObserver {
   final Future<void> Function() _localSignOut;
   final Future<void> Function() _ping;
   final Stream<void> Function() _expired;
+  final Stream<void> Function() _replaced;
   final Duration stepTimeout;
   final Duration heartbeat;
 
@@ -127,6 +154,7 @@ class SessionClosedGuard with WidgetsBindingObserver {
   List<SessionClosedStep> _beforeSignOut = const [];
   List<SessionClosedStep> _afterSignOut = const [];
   StreamSubscription<void>? _expiredSubscription;
+  StreamSubscription<void>? _replacedSubscription;
   Timer? _timer;
   Timer? _popupSweep;
   Timer? _noticeSweep;
@@ -154,6 +182,50 @@ class SessionClosedGuard with WidgetsBindingObserver {
             state.signOutReason == SignOutReason.sessionExpired,
       );
 
+  /// Canal privado de la sesión abierta; cambia solo al entrar o salir.
+  static Stream<void> _supabaseReplaced() {
+    final client = Supabase.instance.client;
+    final closed = StreamController<void>();
+    StreamSubscription<AuthState>? auth;
+    RealtimeChannel? channel;
+    String? current;
+
+    void follow(String? token) {
+      final id = sessionIdOfToken(token);
+      if (id == current) return;
+      current = id;
+      final previous = channel;
+      channel = null;
+      if (previous != null) unawaited(client.removeChannel(previous));
+      if (id == null) return;
+      channel = client
+          .channel(
+            'session:$id',
+            opts: const RealtimeChannelConfig(private: true),
+          )
+          .onBroadcast(
+            event: 'closed',
+            callback: (_) {
+              if (!closed.isClosed && current == id) closed.add(null);
+            },
+          )
+          .subscribe();
+    }
+
+    closed.onListen = () {
+      follow(client.auth.currentSession?.accessToken);
+      auth = client.auth.onAuthStateChange.listen(
+        (state) => follow(state.session?.accessToken),
+        onError: (Object _) {},
+      );
+    };
+    closed.onCancel = () async {
+      await auth?.cancel();
+      follow(null);
+    };
+    return closed.stream;
+  }
+
   /// Cada entrypoint registra sus claves y sus pasos de cierre.
   void attach({
     required GlobalKey<NavigatorState> navigatorKey,
@@ -174,6 +246,11 @@ class SessionClosedGuard with WidgetsBindingObserver {
       },
       onError: (Object _) {},
     );
+    _replacedSubscription = _replaced().listen(
+      // También con la app minimizada: al volver ya está en el inicio.
+      (_) => unawaited(_checkAlive(always: true)),
+      onError: (Object _) {},
+    );
     _timer = Timer.periodic(heartbeat, (_) => unawaited(_checkAlive()));
     // Al arrancar con sesión guardada se pregunta enseguida, sin esperar.
     unawaited(_checkAlive());
@@ -185,6 +262,8 @@ class SessionClosedGuard with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _expiredSubscription?.cancel();
     _expiredSubscription = null;
+    _replacedSubscription?.cancel();
+    _replacedSubscription = null;
     _timer?.cancel();
     _timer = null;
     _popupSweep?.cancel();
@@ -203,8 +282,8 @@ class SessionClosedGuard with WidgetsBindingObserver {
     if (resumed) unawaited(_checkAlive());
   }
 
-  Future<void> _checkAlive() async {
-    if (!_foreground || _screenOut != null) return;
+  Future<void> _checkAlive({bool always = false}) async {
+    if ((!_foreground && !always) || _screenOut != null) return;
     try {
       if (_currentToken() == null) return;
       await _ping();
@@ -215,7 +294,7 @@ class SessionClosedGuard with WidgetsBindingObserver {
 
   /// Aviso de `session_closed` para la petición que llevaba [token]. Termina
   /// cuando la pantalla ya salió; la limpieza sigue por detrás.
-  Future<void> report(String token) {
+  Future<void> report(String token, {String notice = kSessionClosedNotice}) {
     final leaving = _screenOut;
     if (leaving != null) {
       return token == _closingToken ? leaving : Future<void>.value();
@@ -232,7 +311,7 @@ class SessionClosedGuard with WidgetsBindingObserver {
     final cleanup = [for (final step in _beforeSignOut) _safely(step)];
     final signOut = _safely(_localSignOut);
     cleanup.addAll([for (final step in _afterSignOut) _safely(step)]);
-    _leave();
+    _leave(notice);
     unawaited(_finish(screenOut, signOut, cleanup));
     return screenOut.future;
   }
@@ -265,15 +344,15 @@ class SessionClosedGuard with WidgetsBindingObserver {
     }
   }
 
-  void _leave() {
+  void _leave([String notice = kSessionClosedNotice]) {
     _navigatorKey?.currentState?.popUntil((route) => route.isFirst);
     try {
       _messengerKey?.currentState
         ?..clearSnackBars()
         ..removeCurrentSnackBar()
-        ..showSnackBar(const SnackBar(
-          content: Text(kSessionClosedNotice),
-          duration: Duration(seconds: 4),
+        ..showSnackBar(SnackBar(
+          content: Text(notice),
+          duration: const Duration(seconds: 4),
         ));
     } catch (error) {
       debugPrint('Express session closed notice failed: $error');

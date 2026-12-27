@@ -27,6 +27,7 @@ void main() {
   SessionClosedGuard guard({
     Future<void> Function()? ping,
     Future<void> Function()? onSignOut,
+    Stream<void>? replaced,
   }) =>
       SessionClosedGuard(
         currentToken: () => token,
@@ -40,6 +41,7 @@ void main() {
           await ping?.call();
         },
         expired: () => const Stream<void>.empty(),
+        replaced: () => replaced ?? const Stream<void>.empty(),
       );
 
   http.Client client(SessionClosedGuard guard, int status, String body) =>
@@ -302,6 +304,7 @@ void main() {
       localSignOut: () async {},
       ping: () async {},
       expired: () => expired.stream,
+      replaced: () => const Stream<void>.empty(),
     );
     await tester.pumpWidget(MaterialApp(
       scaffoldMessengerKey: messengerKey,
@@ -315,6 +318,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(kSessionClosedNotice), findsOneWidget);
     subject.detach();
+  });
+
+  testWidgets('la cuenta entra en otro teléfono: sale al instante y lo dice',
+      (tester) async {
+    final replaced = StreamController<void>();
+    final navigatorKey = GlobalKey<NavigatorState>();
+    final messengerKey = GlobalKey<ScaffoldMessengerState>();
+    late SessionClosedGuard subject;
+    var open = true;
+    subject = guard(
+      replaced: replaced.stream,
+      ping: () async {
+        if (open) return;
+        await get(client(subject, 401,
+            '{"code":"PT401","message":"session_closed","hint":"other_device"}'));
+      },
+    );
+    await tester.pumpWidget(MaterialApp(
+      navigatorKey: navigatorKey,
+      scaffoldMessengerKey: messengerKey,
+      home: const Scaffold(body: Text('inicio')),
+    ));
+    subject.attach(navigatorKey: navigatorKey, messengerKey: messengerKey);
+    navigatorKey.currentState!.push(MaterialPageRoute<void>(
+      builder: (_) => const Scaffold(body: Text('dentro')),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('dentro'), findsOneWidget);
+    expect(signOuts, 0);
+
+    open = false;
+    replaced.add(null); // sin esperar los 30 s
+    await tester.pumpAndSettle();
+    expect(signOuts, 1);
+    expect(find.text('dentro'), findsNothing);
+    expect(find.text('inicio'), findsOneWidget);
+    expect(find.text(kSessionReplacedNotice), findsOneWidget);
+    subject.detach();
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  test('lee la sesión del permiso y tolera uno dañado', () {
+    final body = base64Url.encode(utf8.encode('{"session_id":"abc"}'));
+    expect(sessionIdOfToken('x.${body.replaceAll('=', '')}.y'), 'abc');
+    expect(sessionIdOfToken('dañado'), isNull);
+    expect(sessionIdOfToken(null), isNull);
   });
 
   test('el error de llamada por sesión cerrada tiene su texto', () {
