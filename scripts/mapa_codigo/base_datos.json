@@ -1,0 +1,5727 @@
+{
+ "huella": "0a9a2c1120a71edf83562602e23e5aaab75b344ef7cd9840efc527de4c5ac246",
+ "funciones_sql": {
+  "accept_delivery_driver_offer": [
+   "delivery_driver_offers",
+   "delivery_requests",
+   "delivery_status_history",
+   "driver_profiles",
+   "marketplace_orders",
+   "notifications"
+  ],
+  "acknowledge_driver_waiting": [
+   "notifications",
+   "trips",
+   "users"
+  ],
+  "activate_scheduled_reservations_v1": [
+   "driver_offers",
+   "driver_profiles",
+   "notifications",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "admin_access_context": [
+   "admin_users",
+   "service_zones",
+   "users"
+  ],
+  "admin_admob_settings_get": [
+   "app_settings"
+  ],
+  "admin_admob_settings_update": [
+   "app_settings"
+  ],
+  "admin_advanced_settings_update": [
+   "app_settings"
+  ],
+  "admin_app_latest_v1": [
+   "admin_app_releases"
+  ],
+  "admin_app_social_links_list_v1": [
+   "app_social_links"
+  ],
+  "admin_app_social_links_save_v1": [
+   "app_social_links"
+  ],
+  "admin_approve_preview_build": [
+   "app_release_gate",
+   "build_jobs"
+  ],
+  "admin_approve_single_app_candidate": [
+   "android_single_app_candidates",
+   "app_release_gate",
+   "build_jobs"
+  ],
+  "admin_assign_delivery": [
+   "delivery_requests",
+   "delivery_status_history",
+   "driver_profiles",
+   "notifications",
+   "trips",
+   "users"
+  ],
+  "admin_assign_delivery_v2": [
+   "delivery_requests",
+   "native_push_tokens"
+  ],
+  "admin_assign_partner_member_by_email": [
+   "partner_organizations"
+  ],
+  "admin_assign_ride": [
+   "delivery_requests",
+   "driver_offers",
+   "driver_profiles",
+   "notifications",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "admin_assign_ride_v2": [
+   "native_push_tokens",
+   "ride_requests"
+  ],
+  "admin_audit_list_v2": [
+   "admin_audit_log",
+   "users"
+  ],
+  "admin_audit_load_snapshot": [
+   "audit_load_test_entities",
+   "audit_load_test_runs",
+   "driver_profiles",
+   "ride_requests",
+   "users"
+  ],
+  "admin_audit_load_snapshot_v2": [
+   "audit_load_test_entities",
+   "audit_load_test_runs",
+   "driver_profiles",
+   "driver_vehicles",
+   "ride_requests",
+   "users"
+  ],
+  "admin_audit_load_state": [
+   "audit_load_test_entities",
+   "audit_load_test_runs",
+   "audit_test_group_members",
+   "audit_test_groups",
+   "driver_profiles",
+   "driver_vehicles",
+   "ride_requests",
+   "service_catalog"
+  ],
+  "admin_audit_sandbox_state": [
+   "audit_test_group_members",
+   "audit_test_groups",
+   "users"
+  ],
+  "admin_auto_approval_overview_v1": [
+   "account_runtime_bindings",
+   "app_settings",
+   "driver_auto_approval_decisions",
+   "driver_auto_approval_face_checks",
+   "driver_profiles"
+  ],
+  "admin_available_drivers_v2": [
+   "delivery_requests",
+   "driver_profiles",
+   "native_push_tokens",
+   "trips",
+   "users"
+  ],
+  "admin_benefit_program_list": [
+   "benefit_driver_challenge_awards",
+   "benefit_driver_challenge_enrollments",
+   "benefit_driver_trip_credits",
+   "benefit_programs",
+   "benefit_redemptions",
+   "benefit_referral_links",
+   "benefit_user_coupons",
+   "marketplace_coupon_redemptions",
+   "marketplace_coupons",
+   "ride_requests",
+   "trips",
+   "wallet_transactions"
+  ],
+  "admin_benefit_program_people_v1": [
+   "benefit_driver_challenge_awards",
+   "benefit_driver_challenge_enrollments",
+   "benefit_driver_trip_credits",
+   "benefit_programs",
+   "benefit_redemptions",
+   "benefit_referral_links",
+   "benefit_user_coupons",
+   "marketplace_coupon_redemptions",
+   "marketplace_coupons",
+   "users"
+  ],
+  "admin_benefit_program_save": [
+   "benefit_programs",
+   "service_zones"
+  ],
+  "admin_can": [
+   "admin_users",
+   "users"
+  ],
+  "admin_certify_single_app_candidate": [
+   "android_single_app_candidates",
+   "build_jobs"
+  ],
+  "admin_country_list": [
+   "identity_verification_country_settings",
+   "service_countries",
+   "service_zones"
+  ],
+  "admin_coupon_in_offer_mode_set_v1": [
+   "app_settings"
+  ],
+  "admin_coupon_sequential_dispatch_set_v1": [
+   "app_settings"
+  ],
+  "admin_coupon_usage_list_v1": [
+   "benefit_coupon_reservations",
+   "benefit_programs",
+   "ride_requests",
+   "users"
+  ],
+  "admin_coupons_window_set_v1": [
+   "app_settings"
+  ],
+  "admin_create_build_job": [
+   "app_release_gate",
+   "build_jobs"
+  ],
+  "admin_create_partner_settlement": [
+   "driver_subscription_payments",
+   "partner_organizations",
+   "partner_settlements",
+   "service_zones"
+  ],
+  "admin_customer_dashboard_v1": [
+   "account_runtime_bindings",
+   "audit_test_group_members",
+   "audit_test_groups",
+   "driver_profiles",
+   "native_push_tokens",
+   "ride_requests",
+   "service_zones",
+   "trips",
+   "users"
+  ],
+  "admin_customer_list_v1": [
+   "account_runtime_bindings",
+   "audit_test_group_members",
+   "audit_test_groups",
+   "driver_profiles",
+   "native_push_tokens",
+   "ratings",
+   "ride_requests",
+   "service_zones",
+   "trips",
+   "users",
+   "wallet_country_accounts"
+  ],
+  "admin_customer_summary_v1": [
+   "benefit_user_coupons",
+   "driver_profiles",
+   "marketplace_orders",
+   "native_push_tokens",
+   "service_zones",
+   "users",
+   "wallet_country_accounts",
+   "wallet_transactions"
+  ],
+  "admin_customers_board_v1": [
+   "account_runtime_bindings",
+   "delivery_requests",
+   "driver_profiles",
+   "marketplace_orders",
+   "native_push_tokens",
+   "ratings",
+   "ride_requests",
+   "service_zones",
+   "trips",
+   "users",
+   "wallet_country_accounts"
+  ],
+  "admin_delete_driver_document_requirement": [
+   "driver_document_requirements"
+  ],
+  "admin_delete_driver_tutorial_v1": [
+   "driver_tutorials"
+  ],
+  "admin_delete_zone_payment_method": [
+   "service_zones",
+   "zone_payment_methods"
+  ],
+  "admin_delivery_dashboard": [
+   "delivery_requests",
+   "marketplace_merchants",
+   "marketplace_orders",
+   "marketplace_weekly_cuts",
+   "ride_requests",
+   "service_zones"
+  ],
+  "admin_delivery_list_v2": [
+   "delivery_requests",
+   "users"
+  ],
+  "admin_delivery_list_v3": [
+   "delivery_requests",
+   "users"
+  ],
+  "admin_demand_summary_v1": [
+   "ride_requests"
+  ],
+  "admin_distance_fare_steps_get": [
+   "service_zones",
+   "zone_distance_fare_steps"
+  ],
+  "admin_distance_fare_steps_replace": [
+   "service_zones",
+   "zone_distance_fare_steps",
+   "zone_service_catalog"
+  ],
+  "admin_document_read_candidates_v1": [
+   "account_runtime_bindings",
+   "driver_documents",
+   "driver_profiles",
+   "users"
+  ],
+  "admin_document_read_results_v1": [
+   "app_settings",
+   "document_read_pilot_results",
+   "users"
+  ],
+  "admin_document_review_backfill_v1": [
+   "account_runtime_bindings",
+   "admin_audit_log",
+   "app_settings",
+   "driver_documents"
+  ],
+  "admin_document_review_overview_v1": [
+   "account_runtime_bindings",
+   "app_settings",
+   "document_review_cases",
+   "document_review_jobs",
+   "driver_documents",
+   "driver_profiles"
+  ],
+  "admin_document_review_resolve_v1": [
+   "account_runtime_bindings",
+   "admin_audit_log",
+   "document_review_cases"
+  ],
+  "admin_document_review_scan_typed_v1": [
+   "account_runtime_bindings",
+   "admin_audit_log",
+   "app_settings",
+   "document_review_cases",
+   "driver_documents",
+   "driver_profiles"
+  ],
+  "admin_driver_auto_approval_badge_v1": [
+   "account_runtime_bindings",
+   "driver_auto_approval_decisions"
+  ],
+  "admin_driver_challenge_history_v1": [
+   "benefit_driver_challenge_awards",
+   "benefit_driver_challenge_enrollments",
+   "benefit_programs",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "admin_driver_challenge_progress_v1": [
+   "account_runtime_bindings",
+   "benefit_driver_challenge_awards",
+   "benefit_driver_challenge_enrollments",
+   "benefit_programs",
+   "driver_profiles",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "admin_driver_championship_driver_trips": [
+   "driver_championships",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "admin_driver_championship_finalize": [
+   "driver_championships",
+   "notifications"
+  ],
+  "admin_driver_championship_finalize_preview": [
+   "driver_championships"
+  ],
+  "admin_driver_championship_list": [
+   "driver_championships",
+   "service_zones",
+   "zone_service_catalog"
+  ],
+  "admin_driver_championship_ranking": [
+   "account_runtime_bindings",
+   "audit_test_group_members",
+   "audit_test_groups",
+   "driver_championships",
+   "driver_profiles",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "admin_driver_championship_save": [
+   "driver_championships",
+   "driver_profiles",
+   "notifications",
+   "ride_request_views",
+   "ride_requests",
+   "service_zones",
+   "zone_service_catalog"
+  ],
+  "admin_driver_detail": [
+   "audit_test_group_members",
+   "audit_test_groups",
+   "driver_documents",
+   "driver_partner_memberships",
+   "driver_profiles",
+   "driver_subscription_plans",
+   "driver_vehicles",
+   "identity_verifications",
+   "partner_organizations",
+   "ratings",
+   "ride_requests",
+   "service_zones",
+   "trips",
+   "users"
+  ],
+  "admin_driver_document_reads_v1": [
+   "driver_document_reads"
+  ],
+  "admin_driver_document_requirement_list": [
+   "driver_document_requirements",
+   "service_zones"
+  ],
+  "admin_driver_document_review_part_v2": [
+   "driver_document_requirements",
+   "driver_documents",
+   "notifications"
+  ],
+  "admin_driver_email_change_check": [
+   "account_runtime_bindings",
+   "driver_profiles"
+  ],
+  "admin_driver_email_change_finalize": [
+   "admin_audit_log",
+   "driver_profiles"
+  ],
+  "admin_driver_floating_offer_update": [
+   "app_settings"
+  ],
+  "admin_driver_integrity_action": [
+   "driver_integrity_state",
+   "driver_profiles",
+   "trips"
+  ],
+  "admin_driver_integrity_list": [
+   "account_runtime_bindings",
+   "driver_integrity_state",
+   "driver_profiles",
+   "trip_integrity_flags",
+   "users"
+  ],
+  "admin_driver_kyc_bolivia_manual_decide": [
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_profiles",
+   "identity_verifications",
+   "notifications"
+  ],
+  "admin_driver_kyc_bolivia_manual_list": [
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_profiles",
+   "users"
+  ],
+  "admin_driver_kyc_bolivia_manual_review_part": [
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_manual_identity_review_history",
+   "driver_profiles",
+   "identity_verifications",
+   "notifications"
+  ],
+  "admin_driver_kyc_bolivia_set_method": [
+   "driver_kyc_method_settings"
+  ],
+  "admin_driver_kyc_bolivia_settings": [
+   "driver_kyc_didit_monthly_usage",
+   "driver_kyc_method_settings",
+   "identity_verifications"
+  ],
+  "admin_driver_license_review_part": [
+   "driver_documents",
+   "notifications"
+  ],
+  "admin_driver_list_v2": [
+   "audit_test_group_members",
+   "audit_test_groups",
+   "driver_partner_memberships",
+   "driver_profiles",
+   "partner_organizations",
+   "service_zones",
+   "users"
+  ],
+  "admin_driver_phone_test_set_v1": [
+   "app_settings"
+  ],
+  "admin_driver_phone_tests_v1": [
+   "app_settings",
+   "driver_phone_tests",
+   "native_push_tokens",
+   "notification_delivery_events",
+   "users"
+  ],
+  "admin_driver_priority_state": [
+   "driver_priority_settings",
+   "driver_profiles",
+   "users"
+  ],
+  "admin_driver_quick_offer_get": [
+   "driver_quick_offer_rules",
+   "service_zones",
+   "zone_service_catalog"
+  ],
+  "admin_driver_quick_offer_set": [
+   "driver_quick_offer_rules",
+   "service_zones",
+   "zone_service_catalog"
+  ],
+  "admin_driver_referral_dashboard": [
+   "benefit_driver_referral_rewards",
+   "benefit_programs",
+   "benefit_referral_links",
+   "benefit_subscription_commissions",
+   "benefit_trip_referral_commissions",
+   "driver_profiles",
+   "driver_referral_codes",
+   "service_zones",
+   "users"
+  ],
+  "admin_driver_request_profile_photo_v1": [
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_profiles",
+   "driver_vehicle_photo_reviews",
+   "notifications"
+  ],
+  "admin_driver_requests_v1": [
+   "driver_profiles",
+   "driver_work_permissions",
+   "service_zones",
+   "users"
+  ],
+  "admin_driver_review_people_v1": [
+   "account_runtime_bindings",
+   "document_review_cases",
+   "driver_auto_approval_decisions",
+   "driver_profiles",
+   "users"
+  ],
+  "admin_driver_subscription_remove_v1": [
+   "driver_profiles",
+   "driver_subscription_history"
+  ],
+  "admin_driver_subscriptions": [
+   "driver_profiles",
+   "driver_subscription_plans",
+   "service_zones",
+   "users"
+  ],
+  "admin_driver_subscriptions_channel_v1": [
+   "driver_profiles",
+   "driver_subscription_plans",
+   "service_zones",
+   "users"
+  ],
+  "admin_driver_summary_v1": [
+   "admin_audit_log",
+   "driver_documents",
+   "driver_profiles",
+   "service_zones",
+   "users",
+   "wallet_transactions"
+  ],
+  "admin_driver_trial_days_get_v1": [
+   "driver_subscription_history",
+   "driver_subscription_plans",
+   "driver_subscription_zone_settings",
+   "service_zones"
+  ],
+  "admin_driver_trial_days_set_v1": [
+   "driver_subscription_zone_settings",
+   "service_zones"
+  ],
+  "admin_driver_tutorials_v1": [
+   "driver_tutorial_views",
+   "driver_tutorials",
+   "service_zones"
+  ],
+  "admin_driver_vehicle_photos_replace_v1": [
+   "driver_vehicle_photo_reviews",
+   "driver_vehicles"
+  ],
+  "admin_driver_vehicle_photos_request_v1": [
+   "driver_vehicle_photo_reviews"
+  ],
+  "admin_driver_vehicle_photos_review_v1": [
+   "driver_vehicle_photo_reviews",
+   "driver_vehicles"
+  ],
+  "admin_driver_vehicle_photos_v1": [
+   "driver_vehicle_photo_reviews",
+   "driver_vehicles"
+  ],
+  "admin_driver_welcome_gift_grant_v1": [
+   "driver_profiles",
+   "driver_subscription_history",
+   "driver_subscription_plans",
+   "driver_subscription_zone_settings",
+   "service_zones"
+  ],
+  "admin_driver_welcome_gifts_v1": [
+   "driver_profiles",
+   "driver_subscription_history",
+   "service_zones"
+  ],
+  "admin_driver_work_card_v1": [
+   "driver_profiles",
+   "driver_subscription_plans",
+   "driver_trip_commissions",
+   "driver_zone_subscriptions"
+  ],
+  "admin_driver_work_people_v1": [
+   "driver_subscription_plans",
+   "driver_zone_subscriptions"
+  ],
+  "admin_driver_work_permission_list": [
+   "driver_profiles",
+   "driver_work_permissions"
+  ],
+  "admin_driver_work_save_v1": [
+   "driver_work_settings"
+  ],
+  "admin_driver_zone_policy_get": [
+   "app_settings"
+  ],
+  "admin_driver_zone_policy_set": [
+   "app_settings",
+   "marketplace_settings",
+   "marketplace_zone_settings"
+  ],
+  "admin_drivers_board_v1": [
+   "account_runtime_bindings",
+   "delivery_requests",
+   "document_review_cases",
+   "driver_documents",
+   "driver_integrity_state",
+   "driver_profiles",
+   "driver_subscription_plans",
+   "driver_vehicles",
+   "driver_work_permissions",
+   "driver_zone_subscriptions",
+   "marketplace_merchants",
+   "marketplace_orders",
+   "native_push_tokens",
+   "ride_requests",
+   "service_zones",
+   "trips",
+   "users",
+   "wallet_country_accounts"
+  ],
+  "admin_dynamic_pricing_qa_state": [
+   "dynamic_pricing_qa_overrides",
+   "dynamic_pricing_settings"
+  ],
+  "admin_dynamic_pricing_qa_state_scoped": [
+   "dynamic_pricing_channel_settings",
+   "dynamic_pricing_qa_overrides",
+   "service_zones"
+  ],
+  "admin_email_holder_status": [
+   "account_runtime_bindings",
+   "admin_users",
+   "users"
+  ],
+  "admin_emergency_detail_v1": [
+   "admin_users",
+   "delivery_requests",
+   "driver_profiles",
+   "driver_vehicles",
+   "ride_requests",
+   "service_zones",
+   "trips",
+   "users"
+  ],
+  "admin_environment_allowed": [
+   "admin_users",
+   "users"
+  ],
+  "admin_express_payout_paid_v1": [
+   "marketplace_express_payout_items",
+   "marketplace_express_payouts",
+   "marketplace_order_financials"
+  ],
+  "admin_express_payouts_v1": [
+   "service_zones"
+  ],
+  "admin_extra_moto_trips_set_v1": [
+   "app_feature_switch_log",
+   "app_settings"
+  ],
+  "admin_extra_moto_trips_v1": [
+   "app_settings",
+   "extra_trip_holds",
+   "ride_requests",
+   "users"
+  ],
+  "admin_face_pilot_results_v1": [
+   "app_settings",
+   "face_pilot_results",
+   "users"
+  ],
+  "admin_face_pilot_stored_candidates_v1": [
+   "account_runtime_bindings",
+   "driver_documents",
+   "driver_profiles",
+   "users"
+  ],
+  "admin_fare_rounding_get": [
+   "fare_rounding_currency_policies",
+   "service_zones"
+  ],
+  "admin_fare_rounding_set": [
+   "fare_rounding_currency_policies"
+  ],
+  "admin_feature_switch_scope_set_v1": [
+   "app_feature_switch_log",
+   "feature_switch_scopes"
+  ],
+  "admin_feature_switch_scopes_v1": [
+   "app_feature_switch_log",
+   "feature_switch_scopes",
+   "service_countries",
+   "service_zones",
+   "users"
+  ],
+  "admin_feature_switch_set_v1": [
+   "app_feature_switch_log"
+  ],
+  "admin_feature_switches_v1": [
+   "app_feature_switch_log",
+   "app_settings",
+   "users"
+  ],
+  "admin_fixed_dispatch_seconds_set_v1": [
+   "app_settings"
+  ],
+  "admin_free_trip_background_get_v1": [
+   "passenger_free_trip_backgrounds",
+   "service_zones"
+  ],
+  "admin_free_trip_background_save_v1": [
+   "passenger_free_trip_backgrounds",
+   "service_zones"
+  ],
+  "admin_gift_coupons_generate_v1": [
+   "benefit_programs",
+   "benefit_user_coupons",
+   "gift_coupon_codes",
+   "service_zones"
+  ],
+  "admin_gift_coupons_list_v1": [
+   "benefit_user_coupons",
+   "gift_coupon_claim_attempts",
+   "gift_coupon_codes",
+   "trips",
+   "users"
+  ],
+  "admin_home_section_delete": [
+   "passenger_home_sections"
+  ],
+  "admin_home_section_save": [
+   "marketplace_merchants",
+   "passenger_home_sections"
+  ],
+  "admin_home_sections_list": [
+   "passenger_home_sections"
+  ],
+  "admin_home_sections_order": [
+   "passenger_home_sections"
+  ],
+  "admin_identity_resolve": [
+   "identity_verifications"
+  ],
+  "admin_identity_settings_get": [
+   "identity_verification_settings"
+  ],
+  "admin_identity_settings_update": [
+   "identity_verification_settings"
+  ],
+  "admin_identity_verification_list": [
+   "identity_verifications",
+   "users"
+  ],
+  "admin_landing_banner_delete_v1": [
+   "passenger_landing_banners",
+   "service_zones"
+  ],
+  "admin_landing_banner_save_v1": [
+   "passenger_landing_banners",
+   "service_zones"
+  ],
+  "admin_landing_banner_save_v2": [
+   "passenger_landing_banners",
+   "service_zones"
+  ],
+  "admin_landing_banner_save_v3": [
+   "passenger_landing_banners",
+   "service_zones"
+  ],
+  "admin_landing_banner_save_v4": [
+   "passenger_landing_banners"
+  ],
+  "admin_landing_banners_list_v1": [
+   "passenger_landing_banners",
+   "service_zones"
+  ],
+  "admin_landing_banners_list_v2": [
+   "express_ad_events",
+   "passenger_landing_banners",
+   "service_zones"
+  ],
+  "admin_log_action": [
+   "admin_audit_log",
+   "admin_users",
+   "users"
+  ],
+  "admin_map_follow_cards_set_v1": [
+   "app_settings"
+  ],
+  "admin_mark_partner_settlement_paid": [
+   "partner_settlements"
+  ],
+  "admin_marketplace_approve_merchant_application": [
+   "account_runtime_bindings",
+   "marketplace_merchant_applications",
+   "marketplace_merchant_users",
+   "marketplace_merchants",
+   "service_zones"
+  ],
+  "admin_marketplace_assign_demo_user": [
+   "account_runtime_bindings",
+   "marketplace_demo_restaurants",
+   "marketplace_merchant_users"
+  ],
+  "admin_marketplace_assign_merchant_user": [
+   "marketplace_merchant_users",
+   "marketplace_merchants",
+   "users"
+  ],
+  "admin_marketplace_create_demo_restaurant": [
+   "marketplace_categories",
+   "marketplace_demo_restaurants",
+   "marketplace_menu_sections",
+   "marketplace_merchant_users",
+   "marketplace_merchants",
+   "marketplace_plus_merchant_benefits",
+   "marketplace_product_modifier_groups",
+   "marketplace_product_modifiers",
+   "marketplace_products",
+   "service_zones"
+  ],
+  "admin_marketplace_cut_charges_v1": [
+   "marketplace_express_payout_items",
+   "marketplace_express_payouts",
+   "marketplace_orders",
+   "marketplace_weekly_cut_items",
+   "marketplace_weekly_cuts"
+  ],
+  "admin_marketplace_cut_schedule_set_v1": [
+   "marketplace_cut_schedules",
+   "marketplace_express_payouts"
+  ],
+  "admin_marketplace_delete_home_section": [
+   "marketplace_home_sections"
+  ],
+  "admin_marketplace_delete_restaurant_requirement": [
+   "marketplace_merchant_requirement_submissions",
+   "marketplace_merchant_requirements"
+  ],
+  "admin_marketplace_delete_service_category": [
+   "marketplace_service_categories"
+  ],
+  "admin_marketplace_delivery_rate_components": [
+   "marketplace_zone_settings",
+   "service_zones"
+  ],
+  "admin_marketplace_list_demo_restaurants": [
+   "marketplace_demo_restaurants",
+   "marketplace_merchant_users",
+   "marketplace_merchants",
+   "marketplace_products"
+  ],
+  "admin_marketplace_list_home_sections": [
+   "marketplace_home_sections",
+   "service_zones"
+  ],
+  "admin_marketplace_list_service_categories": [
+   "marketplace_service_categories",
+   "service_zones"
+  ],
+  "admin_marketplace_make_cut_v1": [
+   "marketplace_express_payout_items",
+   "marketplace_express_payouts",
+   "marketplace_orders",
+   "marketplace_weekly_cut_items",
+   "marketplace_weekly_cuts",
+   "service_zones"
+  ],
+  "admin_marketplace_merchant_applications": [
+   "marketplace_merchant_applications",
+   "marketplace_merchant_requirement_submissions",
+   "marketplace_merchant_requirements",
+   "service_zones"
+  ],
+  "admin_marketplace_merchant_commission_get": [
+   "marketplace_merchant_commission_settings",
+   "marketplace_merchants"
+  ],
+  "admin_marketplace_merchant_commission_set": [
+   "marketplace_merchant_commission_settings",
+   "marketplace_merchants"
+  ],
+  "admin_marketplace_merchant_detail": [
+   "marketplace_merchants",
+   "marketplace_products"
+  ],
+  "admin_marketplace_merchant_users": [
+   "marketplace_merchant_users",
+   "users"
+  ],
+  "admin_marketplace_open_orders_v1": [
+   "marketplace_express_payouts",
+   "marketplace_merchants",
+   "service_zones"
+  ],
+  "admin_marketplace_phase2_state": [
+   "marketplace_merchants",
+   "marketplace_orders",
+   "marketplace_plus_merchant_benefits",
+   "marketplace_plus_plans",
+   "marketplace_zone_settings",
+   "service_zones"
+  ],
+  "admin_marketplace_product_cross_sells": [
+   "marketplace_product_cross_sells",
+   "marketplace_products"
+  ],
+  "admin_marketplace_reject_merchant_application": [
+   "marketplace_merchant_applications"
+  ],
+  "admin_marketplace_restaurant_requirements": [
+   "marketplace_merchant_requirements"
+  ],
+  "admin_marketplace_review_weekly_cut": [
+   "marketplace_order_financials",
+   "marketplace_weekly_cut_items",
+   "marketplace_weekly_cuts"
+  ],
+  "admin_marketplace_set_courier_settings": [
+   "marketplace_merchants"
+  ],
+  "admin_marketplace_set_cross_sells": [
+   "marketplace_product_cross_sells",
+   "marketplace_products"
+  ],
+  "admin_marketplace_set_merchant_media": [
+   "marketplace_merchants"
+  ],
+  "admin_marketplace_set_merchant_tags": [
+   "marketplace_banners",
+   "marketplace_categories",
+   "marketplace_merchants",
+   "marketplace_service_categories"
+  ],
+  "admin_marketplace_set_merchant_user_active": [
+   "marketplace_merchant_users"
+  ],
+  "admin_marketplace_set_plus_merchant_benefit": [
+   "marketplace_plus_merchant_benefits"
+  ],
+  "admin_marketplace_set_service_settings": [
+   "marketplace_merchants"
+  ],
+  "admin_marketplace_settlements_v1": [
+   "marketplace_merchant_bank_accounts",
+   "marketplace_merchants",
+   "marketplace_order_financials",
+   "marketplace_orders",
+   "marketplace_weekly_cut_items",
+   "marketplace_weekly_cuts",
+   "service_zones"
+  ],
+  "admin_marketplace_state": [
+   "marketplace_banners",
+   "marketplace_categories",
+   "marketplace_merchants",
+   "marketplace_settings"
+  ],
+  "admin_marketplace_support_close": [
+   "admin_marketplace_support_sessions"
+  ],
+  "admin_marketplace_support_open": [
+   "admin_marketplace_support_sessions",
+   "marketplace_merchants"
+  ],
+  "admin_marketplace_support_state": [
+   "admin_marketplace_support_sessions",
+   "marketplace_merchant_product_categories",
+   "marketplace_merchants",
+   "marketplace_orders",
+   "marketplace_products"
+  ],
+  "admin_marketplace_update_merchant_logistics": [
+   "marketplace_merchants"
+  ],
+  "admin_marketplace_update_merchant_v2": [
+   "marketplace_merchants"
+  ],
+  "admin_marketplace_update_product_v2": [
+   "marketplace_menu_sections",
+   "marketplace_products"
+  ],
+  "admin_marketplace_update_settings": [
+   "marketplace_settings"
+  ],
+  "admin_marketplace_update_zone_phase2": [
+   "marketplace_zone_settings"
+  ],
+  "admin_marketplace_upsert_banner": [
+   "marketplace_banners"
+  ],
+  "admin_marketplace_upsert_banner_v2": [
+   "marketplace_banners",
+   "marketplace_categories"
+  ],
+  "admin_marketplace_upsert_banner_v3": [
+   "marketplace_banners",
+   "marketplace_merchants"
+  ],
+  "admin_marketplace_upsert_category": [
+   "driver_priority_settings",
+   "driver_profiles",
+   "marketplace_categories",
+   "ratings",
+   "trips"
+  ],
+  "admin_marketplace_upsert_coupon": [
+   "marketplace_coupons",
+   "service_zones"
+  ],
+  "admin_marketplace_upsert_home_section": [
+   "marketplace_home_sections",
+   "service_zones"
+  ],
+  "admin_marketplace_upsert_home_section_v2": [
+   "marketplace_categories",
+   "marketplace_home_sections",
+   "service_zones"
+  ],
+  "admin_marketplace_upsert_menu_section": [
+   "marketplace_menu_sections"
+  ],
+  "admin_marketplace_upsert_merchant": [
+   "marketplace_merchants",
+   "marketplace_products"
+  ],
+  "admin_marketplace_upsert_modifier": [
+   "marketplace_product_modifiers"
+  ],
+  "admin_marketplace_upsert_modifier_group": [
+   "marketplace_product_modifier_groups"
+  ],
+  "admin_marketplace_upsert_plus_plan": [
+   "marketplace_plus_plans",
+   "service_zones"
+  ],
+  "admin_marketplace_upsert_product": [
+   "marketplace_merchants",
+   "marketplace_products",
+   "service_zones"
+  ],
+  "admin_marketplace_upsert_restaurant_requirement": [
+   "marketplace_merchant_requirements",
+   "service_zones"
+  ],
+  "admin_marketplace_upsert_service_category": [
+   "marketplace_categories",
+   "marketplace_service_categories",
+   "service_zones"
+  ],
+  "admin_marketplace_v2_state": [
+   "marketplace_coupons",
+   "marketplace_home_sections",
+   "marketplace_menu_sections",
+   "marketplace_merchants",
+   "marketplace_product_modifier_groups",
+   "marketplace_product_modifiers",
+   "marketplace_products",
+   "marketplace_zone_settings",
+   "service_zones"
+  ],
+  "admin_marketplace_weekly_cuts": [
+   "account_runtime_bindings",
+   "marketplace_merchant_users",
+   "marketplace_merchants",
+   "marketplace_orders",
+   "marketplace_weekly_cut_items",
+   "marketplace_weekly_cuts"
+  ],
+  "admin_moto_offer_unified_set_v1": [
+   "app_settings"
+  ],
+  "admin_moto_umbrella_dismiss_v1": [
+   "driver_profiles"
+  ],
+  "admin_notification_campaign_list": [
+   "notification_campaigns",
+   "notification_delivery_events",
+   "notifications",
+   "partner_organizations",
+   "service_zones"
+  ],
+  "admin_notification_schedule_delete_v1": [
+   "notification_schedules"
+  ],
+  "admin_notification_schedule_list_v1": [
+   "notification_schedules"
+  ],
+  "admin_notification_schedule_save_v1": [
+   "notification_schedules",
+   "partner_organizations"
+  ],
+  "admin_notification_schedule_set_active_v1": [
+   "notification_schedule_runs",
+   "notification_schedules"
+  ],
+  "admin_open_service_requests_v2": [
+   "delivery_requests",
+   "ride_requests",
+   "users"
+  ],
+  "admin_open_zone_market_v1": [
+   "marketplace_settings",
+   "marketplace_zone_settings"
+  ],
+  "admin_operator_driver_detail": [
+   "driver_profiles",
+   "users"
+  ],
+  "admin_operator_subscription_overview": [
+   "driver_subscription_payments",
+   "driver_subscription_plans",
+   "driver_subscription_zone_settings",
+   "service_zones"
+  ],
+  "admin_operator_upsert_subscription_plan": [
+   "admin_audit_log",
+   "driver_subscription_plans",
+   "service_zones"
+  ],
+  "admin_order_chat_v1": [
+   "marketplace_order_messages",
+   "marketplace_orders"
+  ],
+  "admin_order_dispatch_v1": [
+   "delivery_requests",
+   "marketplace_merchants",
+   "marketplace_orders"
+  ],
+  "admin_order_file_access_v1": [
+   "marketplace_orders"
+  ],
+  "admin_order_photos_v1": [
+   "delivery_requests",
+   "marketplace_order_photos",
+   "marketplace_orders",
+   "users"
+  ],
+  "admin_order_receipt_v1": [
+   "marketplace_order_messages",
+   "marketplace_orders"
+  ],
+  "admin_order_refund_v1": [
+   "account_runtime_bindings",
+   "delivery_requests",
+   "marketplace_order_refunds",
+   "marketplace_orders"
+  ],
+  "admin_panel_access_list": [
+   "account_runtime_bindings",
+   "admin_users",
+   "service_zones",
+   "users"
+  ],
+  "admin_partner_dashboard": [
+   "driver_partner_memberships",
+   "driver_profiles",
+   "driver_subscription_payments",
+   "partner_organizations",
+   "partner_settlements",
+   "service_zones"
+  ],
+  "admin_partner_list": [
+   "driver_partner_memberships",
+   "driver_subscription_payments",
+   "partner_organizations",
+   "partner_settlements"
+  ],
+  "admin_partner_member_list": [
+   "partner_organizations",
+   "users"
+  ],
+  "admin_partner_payment_list": [
+   "driver_subscription_payments",
+   "users"
+  ],
+  "admin_partner_settlement_list": [
+   "partner_settlements"
+  ],
+  "admin_passenger_available_coupons_set_v1": [
+   "app_settings"
+  ],
+  "admin_passenger_demand_meter_set_v1": [
+   "app_settings"
+  ],
+  "admin_passenger_home_loyalty_bar_set_v1": [
+   "app_settings"
+  ],
+  "admin_passenger_home_sheet_collapsible_set_v1": [
+   "app_settings"
+  ],
+  "admin_passenger_home_top_banner_set_v1": [
+   "app_settings"
+  ],
+  "admin_passenger_identity_get_v1": [
+   "passenger_identity"
+  ],
+  "admin_passenger_identity_set_v1": [
+   "passenger_identity",
+   "users"
+  ],
+  "admin_passenger_offer_card_v2_set_v1": [
+   "app_settings"
+  ],
+  "admin_passenger_photo_pending_v1": [
+   "passenger_identity",
+   "users"
+  ],
+  "admin_passenger_photo_review_v1": [
+   "passenger_identity",
+   "users"
+  ],
+  "admin_passenger_service_carousel_set_v1": [
+   "app_settings"
+  ],
+  "admin_passenger_sliding_card_set_v1": [
+   "app_settings"
+  ],
+  "admin_passenger_verification_documents_list": [
+   "passenger_verification_documents"
+  ],
+  "admin_passenger_verification_settings_get": [
+   "passenger_verification_settings"
+  ],
+  "admin_passenger_verification_settings_update": [
+   "passenger_verification_settings"
+  ],
+  "admin_payment_method_catalog_list": [
+   "payment_method_catalog"
+  ],
+  "admin_payment_overview_v2": [
+   "payment_transactions",
+   "ride_requests",
+   "service_zones",
+   "trips",
+   "users"
+  ],
+  "admin_people_channel_v1": [
+   "audit_test_group_members",
+   "audit_test_groups"
+  ],
+  "admin_permission_catalog_v1": [
+   "admin_permission_catalog"
+  ],
+  "admin_person_services_v1": [
+   "delivery_requests",
+   "marketplace_merchants",
+   "marketplace_orders",
+   "ride_requests",
+   "trips"
+  ],
+  "admin_phone_verification_settings_update": [
+   "app_settings"
+  ],
+  "admin_promote_production_candidate": [
+   "app_release_gate",
+   "build_jobs"
+  ],
+  "admin_promote_single_app_candidate": [
+   "android_single_app_candidates",
+   "app_release_gate",
+   "build_jobs"
+  ],
+  "admin_publish_build": [
+   "app_releases",
+   "build_jobs"
+  ],
+  "admin_push_audience_estimate": [
+   "driver_partner_memberships",
+   "driver_profiles",
+   "native_push_tokens",
+   "push_subscriptions",
+   "users"
+  ],
+  "admin_push_event_v1": [
+   "admin_push_tokens",
+   "delivery_requests",
+   "marketplace_merchants",
+   "marketplace_orders",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "admin_push_register_v1": [
+   "admin_push_tokens"
+  ],
+  "admin_push_send_v1": [
+   "admin_push_sent",
+   "admin_push_tokens",
+   "admin_users",
+   "push_server_config",
+   "service_zones",
+   "users"
+  ],
+  "admin_push_tick_v1": [
+   "admin_push_sent",
+   "admin_push_tokens",
+   "delivery_driver_offers",
+   "delivery_requests",
+   "document_review_cases",
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_profiles",
+   "driver_vehicle_photo_reviews",
+   "marketplace_merchants",
+   "marketplace_orders",
+   "users"
+  ],
+  "admin_push_unregister_v1": [
+   "admin_push_tokens"
+  ],
+  "admin_push_user_zone_v1": [
+   "driver_profiles",
+   "users"
+  ],
+  "admin_queue_single_app_candidate": [
+   "android_single_app_candidates",
+   "app_release_gate",
+   "build_jobs"
+  ],
+  "admin_rain_status_v1": [
+   "app_settings",
+   "feature_switch_scopes",
+   "service_zones",
+   "weather_status"
+  ],
+  "admin_reject_driver_work_permission": [
+   "driver_profiles",
+   "driver_work_permissions"
+  ],
+  "admin_release_empty_account": [
+   "admin_audit_log",
+   "driver_profiles",
+   "users"
+  ],
+  "admin_release_gate_status": [
+   "app_release_gate"
+  ],
+  "admin_remove_audit_group_member": [
+   "audit_test_group_members"
+  ],
+  "admin_report_detail_v1": [
+   "admin_permission_catalog",
+   "admin_users",
+   "delivery_requests",
+   "driver_profiles",
+   "marketplace_merchants",
+   "marketplace_orders",
+   "ride_requests",
+   "service_zones",
+   "trips",
+   "users"
+  ],
+  "admin_require_permission": [
+   "admin_users",
+   "users"
+  ],
+  "admin_resolve_emergency_v3": [
+   "delivery_requests",
+   "notifications",
+   "trips"
+  ],
+  "admin_resolve_wallet_topup": [
+   "driver_profiles",
+   "driver_subscription_plans",
+   "notifications",
+   "service_zones",
+   "wallet_country_accounts",
+   "wallet_topup_requests",
+   "wallet_transactions"
+  ],
+  "admin_resolve_wallet_withdrawal_v1": [
+   "driver_profiles",
+   "notifications",
+   "users",
+   "wallet_country_accounts",
+   "wallet_transactions",
+   "wallet_withdrawal_requests"
+  ],
+  "admin_sales_advisor_save": [
+   "sales_advisors"
+  ],
+  "admin_sales_clear_flag": [
+   "sales_attributions"
+  ],
+  "admin_sales_mark_paid": [
+   "sales_advisors",
+   "sales_attributions",
+   "sales_evidence",
+   "sales_payouts",
+   "users"
+  ],
+  "admin_sales_overview": [
+   "sales_advisors",
+   "sales_attributions",
+   "sales_evidence",
+   "sales_payouts",
+   "users"
+  ],
+  "admin_sales_review_evidence": [
+   "sales_attributions",
+   "sales_evidence",
+   "sales_payouts",
+   "sales_verification_codes"
+  ],
+  "admin_save_driver_tutorial_v1": [
+   "driver_tutorial_views",
+   "driver_tutorials",
+   "service_zones"
+  ],
+  "admin_security_zone_list": [
+   "security_zones"
+  ],
+  "admin_send_announcement_v2": [
+   "driver_partner_memberships",
+   "driver_profiles",
+   "fare_special_zones",
+   "notifications",
+   "partner_organizations",
+   "service_zones",
+   "users"
+  ],
+  "admin_send_announcement_v3": [
+   "driver_partner_memberships",
+   "driver_profiles",
+   "native_push_tokens",
+   "notification_campaigns",
+   "notifications",
+   "push_subscriptions",
+   "users"
+  ],
+  "admin_service_action_v1": [
+   "delivery_dispatch_attempts",
+   "delivery_requests",
+   "delivery_status_history",
+   "driver_offers",
+   "driver_profiles",
+   "marketplace_merchants",
+   "marketplace_order_driver_checks",
+   "marketplace_order_financials",
+   "marketplace_order_messages",
+   "marketplace_order_refunds",
+   "marketplace_orders",
+   "notifications",
+   "payment_transactions",
+   "ride_dispatch_attempts",
+   "ride_requests",
+   "service_driver_exclusions",
+   "trips",
+   "users"
+  ],
+  "admin_service_detail_v1": [
+   "admin_audit_log",
+   "delivery_requests",
+   "delivery_status_history",
+   "driver_profiles",
+   "marketplace_merchant_users",
+   "marketplace_merchants",
+   "marketplace_order_items",
+   "marketplace_order_refunds",
+   "marketplace_orders",
+   "ride_requests",
+   "users"
+  ],
+  "admin_service_drivers_v1": [
+   "delivery_requests",
+   "driver_profiles",
+   "marketplace_merchants",
+   "marketplace_orders",
+   "ride_requests",
+   "users"
+  ],
+  "admin_service_list": [
+   "service_catalog"
+  ],
+  "admin_service_locate_v1": [
+   "delivery_requests",
+   "marketplace_orders",
+   "ride_requests",
+   "trips"
+  ],
+  "admin_service_pin_v1": [
+   "delivery_requests",
+   "marketplace_order_delivery_codes",
+   "marketplace_orders",
+   "ride_requests",
+   "trips"
+  ],
+  "admin_service_rows_v1": [
+   "delivery_requests",
+   "marketplace_merchants",
+   "marketplace_order_refunds",
+   "marketplace_orders",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "admin_services_list_v1": [
+   "delivery_requests",
+   "ride_requests"
+  ],
+  "admin_set_audit_group_active": [
+   "audit_test_group_members",
+   "audit_test_groups"
+  ],
+  "admin_set_audit_group_member": [
+   "audit_test_group_members",
+   "audit_test_groups",
+   "users"
+  ],
+  "admin_set_driver_approval": [
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_profiles",
+   "identity_verifications",
+   "notifications"
+  ],
+  "admin_set_driver_parcel_vehicle_grant": [
+   "driver_parcel_vehicle_grants",
+   "driver_profiles",
+   "driver_vehicles",
+   "service_zones",
+   "zone_service_catalog"
+  ],
+  "admin_set_driver_subscription": [
+   "driver_profiles",
+   "driver_subscription_history",
+   "driver_subscription_plans",
+   "driver_subscription_zone_settings",
+   "service_zones"
+  ],
+  "admin_set_driver_subscription_zone_settings": [
+   "driver_profiles",
+   "driver_subscription_zone_settings",
+   "service_catalog",
+   "service_zones",
+   "zone_service_catalog"
+  ],
+  "admin_set_driver_work_permission": [
+   "driver_profiles",
+   "driver_work_permissions",
+   "service_zones",
+   "users"
+  ],
+  "admin_set_dynamic_pricing_qa_override": [
+   "dynamic_pricing_qa_overrides"
+  ],
+  "admin_set_mapbox_quota_control": [
+   "map_provider_quota_control"
+  ],
+  "admin_set_operator_permissions_v1": [
+   "admin_permission_catalog",
+   "admin_users"
+  ],
+  "admin_set_wallet_withdrawal_settings_v1": [
+   "wallet_withdrawal_settings"
+  ],
+  "admin_set_zone_market_module_v1": [
+   "marketplace_menu_sections",
+   "marketplace_merchants",
+   "marketplace_plus_merchant_benefits",
+   "marketplace_products",
+   "service_zones",
+   "zone_market_module_env"
+  ],
+  "admin_set_zone_payment_provider": [
+   "service_zones"
+  ],
+  "admin_set_zone_service": [
+   "service_catalog",
+   "service_zones",
+   "zone_service_catalog"
+  ],
+  "admin_set_zone_service_bar_order_v1": [
+   "service_zones",
+   "zone_service_bar_order"
+  ],
+  "admin_set_zone_service_coming_soon_env_v1": [
+   "zone_service_catalog_base"
+  ],
+  "admin_set_zone_service_coming_soon_v1": [
+   "zone_service_catalog"
+  ],
+  "admin_set_zone_service_env_v1": [
+   "service_catalog",
+   "service_zones",
+   "zone_service_catalog_base"
+  ],
+  "admin_set_zone_service_price_mode_env_v1": [
+   "zone_service_catalog_base"
+  ],
+  "admin_set_zone_service_price_mode_v1": [
+   "fare_rules",
+   "zone_service_catalog"
+  ],
+  "admin_settlement_account_get_v1": [
+   "express_settlement_accounts",
+   "service_zones"
+  ],
+  "admin_settlement_account_set_v1": [
+   "express_settlement_accounts",
+   "service_zones"
+  ],
+  "admin_shipment_photos_v1": [
+   "ride_requests",
+   "shipment_photos",
+   "trips",
+   "users"
+  ],
+  "admin_single_app_release_status": [
+   "android_play_production_sync",
+   "android_single_app_candidates",
+   "app_release_gate",
+   "build_jobs"
+  ],
+  "admin_special_fare_list": [
+   "fare_special_zones"
+  ],
+  "admin_subscription_groups_v1": [
+   "driver_subscription_partner_settings",
+   "driver_subscription_plans",
+   "driver_subscription_zone_settings",
+   "partner_organizations",
+   "service_zones"
+  ],
+  "admin_subscription_partner_plan_delete_v1": [
+   "driver_subscription_plans"
+  ],
+  "admin_subscription_partner_plan_upsert_v1": [
+   "driver_subscription_plans",
+   "partner_organizations",
+   "service_zones"
+  ],
+  "admin_subscription_partner_settings_set_v1": [
+   "driver_profiles",
+   "driver_subscription_partner_settings",
+   "partner_organizations"
+  ],
+  "admin_subscription_payment_list_channel_v1": [
+   "driver_subscription_payments"
+  ],
+  "admin_subscription_payment_list_v2": [
+   "driver_subscription_payments"
+  ],
+  "admin_trip_detail": [
+   "payment_transactions",
+   "ratings",
+   "ride_requests",
+   "service_zones",
+   "trips",
+   "users",
+   "wallet_transactions"
+  ],
+  "admin_trip_detail_v2": [
+   "trips"
+  ],
+  "admin_trip_integrity_list": [
+   "ride_requests",
+   "trip_integrity_flags",
+   "trips",
+   "users"
+  ],
+  "admin_trip_integrity_review": [
+   "driver_integrity_state",
+   "trip_integrity_flags"
+  ],
+  "admin_trip_integrity_trail": [
+   "ride_requests",
+   "trip_integrity_flags",
+   "trip_location_points",
+   "trips"
+  ],
+  "admin_trip_list_v2": [
+   "ride_requests",
+   "service_zones",
+   "trips",
+   "users"
+  ],
+  "admin_trip_list_v3": [
+   "delivery_requests",
+   "ride_requests",
+   "service_zones",
+   "trips",
+   "users"
+  ],
+  "admin_trip_passenger_photos_v1": [
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "admin_update_driver_priority_settings": [
+   "driver_priority_settings"
+  ],
+  "admin_update_driver_priority_settings_v2": [
+   "driver_priority_settings"
+  ],
+  "admin_update_driver_profile": [
+   "driver_profiles",
+   "driver_vehicles",
+   "service_zones",
+   "users"
+  ],
+  "admin_update_driver_profile_v2": [
+   "admin_users",
+   "driver_profiles",
+   "users"
+  ],
+  "admin_update_dynamic_pricing_settings": [
+   "dynamic_pricing_channel_settings",
+   "dynamic_pricing_settings"
+  ],
+  "admin_update_user_profile": [
+   "driver_profiles",
+   "service_zones",
+   "users"
+  ],
+  "admin_update_zone_landing": [
+   "audit_test_group_members",
+   "audit_test_groups",
+   "marketplace_merchants",
+   "marketplace_settings",
+   "service_zones",
+   "zone_service_catalog"
+  ],
+  "admin_update_zone_landing_order_env_v1": [
+   "account_runtime_bindings",
+   "service_zones"
+  ],
+  "admin_upsert_audit_group": [
+   "audit_test_groups"
+  ],
+  "admin_upsert_country_coverage": [
+   "identity_verification_country_settings",
+   "payment_method_catalog",
+   "service_countries",
+   "service_zones",
+   "zone_payment_methods"
+  ],
+  "admin_upsert_country_coverage_v2": [
+   "app_settings",
+   "driver_priority_settings",
+   "driver_profiles",
+   "identity_verification_country_settings",
+   "ratings",
+   "service_countries"
+  ],
+  "admin_upsert_driver_document": [
+   "driver_documents",
+   "driver_profiles"
+  ],
+  "admin_upsert_driver_document_requirement": [
+   "driver_document_requirements"
+  ],
+  "admin_upsert_driver_subscription_plan": [
+   "driver_subscription_plans",
+   "service_zones"
+  ],
+  "admin_upsert_fare_rule": [
+   "fare_rules"
+  ],
+  "admin_upsert_security_zone": [
+   "identity_verification_settings",
+   "security_zones"
+  ],
+  "admin_upsert_service": [
+   "service_catalog",
+   "service_zone_polygons",
+   "service_zones"
+  ],
+  "admin_upsert_special_fare_zone": [
+   "fare_special_zones"
+  ],
+  "admin_upsert_zone": [
+   "service_zones"
+  ],
+  "admin_upsert_zone_payment_method": [
+   "payment_method_catalog",
+   "service_zones",
+   "zone_payment_methods"
+  ],
+  "admin_upsert_zone_polygon": [
+   "security_zones",
+   "service_zone_polygons"
+  ],
+  "admin_upsert_zone_v2": [
+   "service_zones"
+  ],
+  "admin_upsert_zone_v3": [
+   "service_countries",
+   "service_zones"
+  ],
+  "admin_user_detail": [
+   "audit_test_group_members",
+   "audit_test_groups",
+   "driver_profiles",
+   "ratings",
+   "ride_requests",
+   "service_zones",
+   "trips",
+   "users",
+   "wallet_accounts"
+  ],
+  "admin_user_list_v2": [
+   "audit_test_group_members",
+   "audit_test_groups",
+   "driver_profiles",
+   "service_zones",
+   "users"
+  ],
+  "admin_user_list_v3": [
+   "audit_test_group_members",
+   "audit_test_groups",
+   "driver_profiles",
+   "payment_transactions",
+   "ride_requests",
+   "service_zones",
+   "trips",
+   "users"
+  ],
+  "admin_user_runtime_environment": [
+   "account_runtime_bindings",
+   "audit_test_group_members",
+   "audit_test_groups"
+  ],
+  "admin_wallet_detail_v1": [
+   "driver_profiles",
+   "users",
+   "wallet_country_accounts",
+   "wallet_transactions",
+   "wallet_withdrawal_requests"
+  ],
+  "admin_wallet_earnings_v1": [
+   "delivery_requests",
+   "trips"
+  ],
+  "admin_wallet_scope_v1": [
+   "admin_users",
+   "service_zones",
+   "users"
+  ],
+  "admin_wallet_withdrawal_settings_v1": [
+   "wallet_withdrawal_settings"
+  ],
+  "admin_wallet_withdrawals_v1": [
+   "driver_profiles",
+   "users",
+   "wallet_country_accounts",
+   "wallet_withdrawal_requests"
+  ],
+  "admin_wallets_list_v1": [
+   "driver_profiles",
+   "users",
+   "wallet_country_accounts",
+   "wallet_transactions",
+   "wallet_withdrawal_requests"
+  ],
+  "admin_wallets_overview_v1": [
+   "driver_profiles",
+   "users",
+   "wallet_country_accounts",
+   "wallet_topup_requests",
+   "wallet_withdrawal_requests"
+  ],
+  "admin_zone_cancellation_fee_get": [
+   "cancellation_fee_debts",
+   "service_zones",
+   "zone_cancellation_fee_rules"
+  ],
+  "admin_zone_cancellation_fee_set": [
+   "service_zones",
+   "zone_cancellation_fee_rules"
+  ],
+  "admin_zone_coverage_get": [
+   "admin_users",
+   "service_zone_polygons",
+   "service_zones",
+   "users"
+  ],
+  "admin_zone_coverage_save": [
+   "service_zone_polygons",
+   "service_zones"
+  ],
+  "admin_zone_extras_demand_stop_v1": [
+   "driver_zone_extra_demand_events"
+  ],
+  "admin_zone_extras_demand_v1": [
+   "driver_zone_extra_awards",
+   "driver_zone_extra_demand_events",
+   "driver_zone_extra_places",
+   "driver_zone_extra_settings",
+   "service_zones"
+  ],
+  "admin_zone_extras_get_v1": [
+   "driver_zone_extra_areas",
+   "driver_zone_extra_awards",
+   "driver_zone_extra_places",
+   "driver_zone_extra_settings",
+   "driver_zone_extra_slots",
+   "service_zones"
+  ],
+  "admin_zone_extras_place_set_v1": [
+   "driver_zone_extra_demand_events",
+   "driver_zone_extra_places"
+  ],
+  "admin_zone_extras_save_v1": [
+   "driver_zone_extra_areas",
+   "driver_zone_extra_demand_events",
+   "driver_zone_extra_places",
+   "driver_zone_extra_settings",
+   "driver_zone_extra_slots",
+   "service_zones"
+  ],
+  "admin_zone_list_for_country": [
+   "admin_users",
+   "service_countries",
+   "service_zones",
+   "users"
+  ],
+  "admin_zone_list_v2": [
+   "identity_verification_country_settings",
+   "payment_method_catalog",
+   "service_countries",
+   "service_zones",
+   "zone_payment_methods"
+  ],
+  "admin_zone_market_open_v1": [
+   "marketplace_merchants",
+   "marketplace_settings",
+   "marketplace_zone_settings"
+  ],
+  "admin_zone_of_trip": [
+   "ride_requests",
+   "trips"
+  ],
+  "admin_zone_of_user": [
+   "driver_profiles",
+   "users"
+  ],
+  "admin_zone_payment_methods": [
+   "payment_method_catalog",
+   "zone_payment_methods"
+  ],
+  "admin_zone_polygon_list": [
+   "service_zone_polygons",
+   "service_zones"
+  ],
+  "admin_zone_service_list": [
+   "service_catalog",
+   "zone_service_catalog"
+  ],
+  "admin_zone_service_list_env_v1": [
+   "service_catalog",
+   "zone_service_catalog_base"
+  ],
+  "admin_zone_services_v1": [
+   "marketplace_categories",
+   "service_zones"
+  ],
+  "admin_zone_subscription_settings": [
+   "driver_subscription_zone_settings",
+   "payment_method_catalog",
+   "service_zones",
+   "zone_payment_methods"
+  ],
+  "advance_android_store_build_after_promotion": [
+   "app_release_gate"
+  ],
+  "advance_delivery": [
+   "delivery_requests",
+   "delivery_status_history",
+   "driver_profiles",
+   "marketplace_orders",
+   "notifications",
+   "payment_transactions"
+  ],
+  "advance_delivery_v2": [
+   "delivery_requests"
+  ],
+  "advance_ride_dispatch_rings": [
+   "app_settings",
+   "driver_offers",
+   "ride_requests"
+  ],
+  "advance_trip": [
+   "driver_profiles",
+   "notifications",
+   "payment_transactions",
+   "ride_requests",
+   "trips"
+  ],
+  "advance_trip_v2": [
+   "driver_priority_settings",
+   "ratings",
+   "trips"
+  ],
+  "app_geo_policy": [
+   "security_zones",
+   "service_zones"
+  ],
+  "app_private.audit_group_id_for_user": [
+   "audit_test_group_members",
+   "audit_test_groups"
+  ],
+  "app_private.record_order_status_change": [
+   "order_status_history"
+  ],
+  "app_runtime_config": [
+   "app_settings",
+   "security_zones",
+   "service_catalog"
+  ],
+  "app_service_catalog": [
+   "service_catalog"
+  ],
+  "app_social_links_public_v1": [
+   "app_social_links"
+  ],
+  "app_zone_context": [
+   "account_runtime_bindings",
+   "driver_subscription_zone_settings",
+   "marketplace_merchants",
+   "service_catalog",
+   "service_zones",
+   "zone_service_catalog"
+  ],
+  "app_zone_context_v2": [
+   "account_runtime_bindings",
+   "marketplace_merchants",
+   "marketplace_settings",
+   "service_zones",
+   "zone_service_catalog"
+  ],
+  "app_zone_context_v3": [
+   "account_runtime_bindings",
+   "zone_service_catalog"
+  ],
+  "apply_benefit_coupon_fixed_price": [
+   "app_settings",
+   "benefit_programs",
+   "benefit_user_coupons",
+   "service_zones"
+  ],
+  "apply_country_wallet_transaction": [
+   "service_zones",
+   "wallet_country_accounts"
+  ],
+  "apply_driver_referral_code": [
+   "benefit_programs",
+   "benefit_referral_links",
+   "driver_profiles",
+   "driver_referral_codes",
+   "service_zones"
+  ],
+  "apply_scheduled_fixed_price": [
+   "service_zones"
+  ],
+  "apply_service_fixed_price": [
+   "fare_rules",
+   "zone_service_catalog"
+  ],
+  "apply_special_fixed_fare": [
+   "driver_partner_memberships",
+   "driver_profiles",
+   "partner_organizations",
+   "service_zones",
+   "users"
+  ],
+  "apply_wallet_fixed_price": [
+   "service_zones"
+  ],
+  "auth_login_guard_clear_current": [
+   "auth_login_guard"
+  ],
+  "auth_login_guard_record_failure": [
+   "auth_login_guard"
+  ],
+  "auth_login_guard_state": [
+   "auth_login_guard"
+  ],
+  "auto_first_trip_coupon_v1": [
+   "benefit_programs",
+   "benefit_user_coupons"
+  ],
+  "available_coupons_v1": [
+   "benefit_programs",
+   "benefit_user_coupons"
+  ],
+  "available_deliveries_for_driver": [
+   "delivery_dispatch_attempts",
+   "delivery_requests",
+   "driver_profiles",
+   "trips"
+  ],
+  "available_deliveries_for_driver_v2": [
+   "delivery_dispatch_attempts",
+   "delivery_requests",
+   "driver_profiles",
+   "service_countries",
+   "service_zones"
+  ],
+  "available_ride_requests_for_driver": [
+   "app_settings",
+   "audit_test_group_members",
+   "audit_test_groups",
+   "driver_distance_exemptions",
+   "driver_profiles",
+   "ride_dispatch_attempts",
+   "ride_requests",
+   "zone_service_catalog"
+  ],
+  "available_ride_requests_for_driver_v2": [
+   "driver_profiles",
+   "ratings"
+  ],
+  "available_ride_requests_for_driver_v3": [
+   "driver_profiles",
+   "driver_zone_lock_exemptions",
+   "ride_requests",
+   "service_countries",
+   "service_zones"
+  ],
+  "available_ride_requests_for_driver_v4": [
+   "passenger_identity",
+   "ratings",
+   "ride_requests",
+   "users"
+  ],
+  "benefit_challenge_cycle_start": [
+   "benefit_programs"
+  ],
+  "benefit_service_type_matches_v1": [
+   "service_catalog"
+  ],
+  "block_bidding_on_fixed_dispatch": [
+   "ride_requests"
+  ],
+  "block_suspended_driver_online": [
+   "driver_integrity_state"
+  ],
+  "broadcast_driver_live_location": [
+   "account_runtime_bindings",
+   "trips"
+  ],
+  "call_route_for_counterpart": [
+   "delivery_requests",
+   "native_push_tokens",
+   "trips",
+   "voice_call_sessions"
+  ],
+  "can_read_driver_profile": [
+   "delivery_requests",
+   "trips"
+  ],
+  "can_read_trip_live_location": [
+   "account_runtime_bindings",
+   "trips"
+  ],
+  "can_view_driver_profile_photo": [
+   "account_runtime_bindings",
+   "driver_offers",
+   "driver_profiles",
+   "ride_dispatch_attempts",
+   "ride_request_views",
+   "ride_requests",
+   "trips"
+  ],
+  "cancel_delivery": [
+   "delivery_requests",
+   "delivery_status_history",
+   "driver_profiles",
+   "marketplace_orders",
+   "notifications"
+  ],
+  "cancel_delivery_v2": [
+   "delivery_requests"
+  ],
+  "cancel_pending_offers_when_driver_offline": [
+   "driver_offers"
+  ],
+  "cancel_ride_request": [
+   "driver_offers",
+   "driver_profiles",
+   "notifications",
+   "ride_requests",
+   "trips"
+  ],
+  "cancel_ride_request_v2": [
+   "cancellation_fee_debts",
+   "ride_requests",
+   "service_zones",
+   "trips"
+  ],
+  "cancel_trip": [
+   "driver_profiles",
+   "notifications",
+   "ride_requests",
+   "trips"
+  ],
+  "cancel_trip_v2": [
+   "cancellation_fee_debts",
+   "ride_requests",
+   "service_zones",
+   "trips"
+  ],
+  "cancellation_fee_quote_for_ride_request_v1": [
+   "ride_requests",
+   "trips"
+  ],
+  "cancellation_fee_quote_v1": [
+   "ride_requests",
+   "service_zones",
+   "trips",
+   "zone_cancellation_fee_rules"
+  ],
+  "capture_trip_cancellation_fee_debt": [
+   "cancellation_fee_debts",
+   "ride_requests",
+   "service_zones",
+   "zone_cancellation_fee_rules"
+  ],
+  "championship_standings_v1": [
+   "account_runtime_bindings",
+   "audit_test_group_members",
+   "audit_test_groups",
+   "driver_championships",
+   "driver_profiles",
+   "ride_requests",
+   "trip_integrity_flags",
+   "trips",
+   "users"
+  ],
+  "championship_winners_v1": [
+   "driver_championships"
+  ],
+  "claim_delivery": [
+   "delivery_dispatch_attempts",
+   "delivery_requests",
+   "delivery_status_history",
+   "driver_profiles",
+   "marketplace_orders",
+   "notifications",
+   "trips"
+  ],
+  "claim_delivery_v2": [
+   "delivery_requests",
+   "ride_requests",
+   "service_zones",
+   "trips"
+  ],
+  "claim_gift_coupon_v1": [
+   "benefit_user_coupons",
+   "gift_coupon_claim_attempts",
+   "gift_coupon_codes"
+  ],
+  "cleanup_expired_ride_offers": [
+   "driver_offers"
+  ],
+  "cleanup_expired_ride_offers_cron": [
+   "driver_offers"
+  ],
+  "confirm_parcel_pickup_v2": [
+   "audit_test_group_members",
+   "audit_test_groups",
+   "notifications",
+   "ride_requests",
+   "trips",
+   "zone_service_catalog"
+  ],
+  "consume_benefit_driver_trip_credit": [
+   "benefit_driver_trip_credits",
+   "ride_requests",
+   "trips"
+  ],
+  "coupon_window_open_for_v1": [
+   "service_zones"
+  ],
+  "coupon_window_settings_v1": [
+   "benefit_programs",
+   "benefit_user_coupons"
+  ],
+  "coupons_window_open_v1": [
+   "service_zones"
+  ],
+  "create_delivery_driver_offer": [
+   "delivery_driver_offers",
+   "delivery_requests",
+   "driver_profiles",
+   "trips"
+  ],
+  "create_trip_share_link": [
+   "app_settings",
+   "trip_share_links",
+   "trips"
+  ],
+  "credit_driver_plan_referral": [
+   "benefit_programs",
+   "benefit_referral_links",
+   "benefit_subscription_commissions",
+   "driver_subscription_plans",
+   "service_zones",
+   "wallet_transactions"
+  ],
+  "current_operating_context": [
+   "driver_profiles",
+   "service_zones",
+   "users"
+  ],
+  "current_operational_scope": [
+   "audit_test_group_members",
+   "audit_test_groups"
+  ],
+  "decline_ride_offer": [
+   "driver_offers",
+   "notifications",
+   "ride_requests"
+  ],
+  "delete_my_account": [
+   "admin_users",
+   "app_error_logs",
+   "app_flow_events",
+   "build_jobs",
+   "delivery_requests",
+   "delivery_status_history",
+   "driver_offers",
+   "native_push_tokens",
+   "payment_transactions",
+   "ride_requests",
+   "trips",
+   "users",
+   "wallet_topup_requests"
+  ],
+  "delivery_arrival_guard_v1": [
+   "marketplace_orders"
+  ],
+  "delivery_counterpart_phone": [
+   "delivery_requests",
+   "users"
+  ],
+  "delivery_fixed_dispatch_advance_v1": [
+   "app_settings",
+   "delivery_dispatch_attempts",
+   "delivery_requests",
+   "notifications",
+   "ride_dispatch_attempts"
+  ],
+  "delivery_fixed_dispatch_candidates_v1": [
+   "driver_profiles",
+   "driver_work_permissions",
+   "service_catalog",
+   "service_countries",
+   "service_zones",
+   "users",
+   "zone_service_catalog"
+  ],
+  "delivery_fixed_dispatch_mark_v1": [
+   "driver_work_permissions",
+   "marketplace_orders",
+   "service_catalog",
+   "zone_service_catalog"
+  ],
+  "delivery_fixed_dispatch_tick_all_v1": [
+   "delivery_dispatch_attempts",
+   "delivery_requests"
+  ],
+  "delivery_my_coupons": [
+   "delivery_saved_coupons",
+   "marketplace_coupon_redemptions",
+   "marketplace_coupons",
+   "service_zones",
+   "users"
+  ],
+  "delivery_request_matches_driver_zone": [
+   "driver_profiles",
+   "marketplace_orders",
+   "users"
+  ],
+  "delivery_save_coupon": [
+   "delivery_saved_coupons",
+   "marketplace_coupon_redemptions",
+   "marketplace_coupons",
+   "service_zones",
+   "users"
+  ],
+  "derive_rating_role": [
+   "delivery_requests",
+   "trips"
+  ],
+  "didit_month_usage_v1": [
+   "app_settings",
+   "document_review_jobs"
+  ],
+  "dispatch_push_notification": [
+   "push_server_config"
+  ],
+  "doc_review_access_v1": [
+   "account_runtime_bindings",
+   "app_settings"
+  ],
+  "doc_review_enforced_v1": [
+   "app_settings"
+  ],
+  "document_read_finish_v1": [
+   "document_read_pilot_results",
+   "driver_documents"
+  ],
+  "document_read_reserve_v1": [
+   "app_settings",
+   "document_read_pilot_results",
+   "driver_documents",
+   "users"
+  ],
+  "document_review_claim_v1": [
+   "app_settings",
+   "document_review_card_types",
+   "document_review_jobs",
+   "driver_documents",
+   "users"
+  ],
+  "document_review_cron_tick_v1": [
+   "account_runtime_bindings",
+   "app_settings",
+   "document_review_cron_state",
+   "document_review_jobs",
+   "driver_auto_approval_decisions",
+   "driver_profiles",
+   "driver_renewals"
+  ],
+  "document_review_enqueue_v1": [
+   "document_review_jobs",
+   "driver_documents"
+  ],
+  "document_review_fail_v1": [
+   "app_settings",
+   "document_review_jobs"
+  ],
+  "document_review_finish_v1": [
+   "document_review_cases",
+   "document_review_jobs",
+   "driver_documents",
+   "driver_profiles"
+  ],
+  "document_review_save_read_v1": [
+   "document_review_jobs",
+   "driver_document_reads",
+   "driver_documents",
+   "driver_profiles"
+  ],
+  "document_review_set_names_v1": [
+   "document_review_jobs"
+  ],
+  "document_review_set_read_name_v1": [
+   "document_review_jobs"
+  ],
+  "document_review_upsert_case_v1": [
+   "document_review_cases",
+   "document_review_jobs"
+  ],
+  "driver_accept_fixed_dispatch_v1": [
+   "driver_offers",
+   "driver_profiles",
+   "notifications",
+   "ride_dispatch_attempts",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "driver_accept_fixed_price_ride_v1": [
+   "driver_offers",
+   "driver_profiles",
+   "notifications",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "driver_accept_queued_dispatch_v1": [
+   "app_settings",
+   "notifications",
+   "ride_dispatch_attempts",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "driver_accepts_ride_payment_v1": [
+   "driver_profiles"
+  ],
+  "driver_ads_v1": [
+   "driver_profiles",
+   "passenger_landing_banners"
+  ],
+  "driver_ads_v2": [
+   "passenger_landing_banners"
+  ],
+  "driver_auto_approval_access_v1": [
+   "account_runtime_bindings",
+   "app_settings"
+  ],
+  "driver_auto_approval_apply_v1": [
+   "admin_audit_log",
+   "document_review_jobs",
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_manual_identity_review_history",
+   "driver_profiles",
+   "identity_verifications",
+   "notifications",
+   "users"
+  ],
+  "driver_auto_approval_candidates_v1": [
+   "account_runtime_bindings",
+   "driver_auto_approval_decisions",
+   "driver_documents",
+   "driver_profiles",
+   "driver_renewals"
+  ],
+  "driver_auto_approval_evaluate_v1": [
+   "driver_profiles",
+   "driver_renewals"
+  ],
+  "driver_auto_approval_face_reserve_v1": [
+   "app_settings",
+   "document_review_cases",
+   "document_review_jobs",
+   "driver_auto_approval_face_checks",
+   "driver_documents"
+  ],
+  "driver_auto_approval_mode_v1": [
+   "app_settings"
+  ],
+  "driver_auto_approval_photos_v1": [
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_profiles",
+   "driver_renewals"
+  ],
+  "driver_auto_approval_read_check_v1": [
+   "app_settings",
+   "document_review_cases",
+   "document_review_jobs",
+   "driver_documents",
+   "driver_profiles"
+  ],
+  "driver_auto_approve_if_complete": [
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_profiles"
+  ],
+  "driver_can_take_delivery_v1": [
+   "driver_profiles"
+  ],
+  "driver_can_view_passenger_profile_photo": [
+   "driver_offers",
+   "ride_request_views",
+   "ride_requests"
+  ],
+  "driver_championships_for_driver": [
+   "driver_championships",
+   "driver_profiles",
+   "notifications",
+   "ride_request_views",
+   "ride_requests",
+   "service_zones"
+  ],
+  "driver_commission_held_v1": [
+   "driver_trip_commissions"
+  ],
+  "driver_commission_on_request_v1": [
+   "driver_trip_commissions"
+  ],
+  "driver_commission_on_trip_v1": [
+   "driver_trip_commissions",
+   "ride_requests"
+  ],
+  "driver_commission_reserve_v1": [
+   "driver_profiles",
+   "driver_trip_commissions",
+   "wallet_country_accounts"
+  ],
+  "driver_decline_delivery_fixed_dispatch_v1": [
+   "delivery_dispatch_attempts",
+   "delivery_requests"
+  ],
+  "driver_decline_fixed_dispatch_v1": [
+   "ride_dispatch_attempts"
+  ],
+  "driver_delivery_arrival_v1": [
+   "delivery_requests",
+   "marketplace_orders",
+   "notifications"
+  ],
+  "driver_delivery_merchant_categories_v1": [
+   "delivery_requests",
+   "marketplace_merchants",
+   "marketplace_orders"
+  ],
+  "driver_delivery_merchants_v1": [
+   "delivery_requests",
+   "driver_profiles",
+   "marketplace_merchant_users",
+   "marketplace_merchants",
+   "marketplace_order_financials",
+   "marketplace_order_items",
+   "marketplace_orders",
+   "users"
+  ],
+  "driver_delivery_zone_enabled": [
+   "driver_profiles",
+   "service_catalog",
+   "zone_service_catalog"
+  ],
+  "driver_document_expiry_sweep": [
+   "account_runtime_bindings",
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_expiration_channel_settings",
+   "driver_profiles",
+   "notifications"
+  ],
+  "driver_fixed_on_v1": [
+   "driver_work_modes"
+  ],
+  "driver_floating_offer_config": [
+   "app_settings"
+  ],
+  "driver_generic_document_part_states": [
+   "driver_document_requirements"
+  ],
+  "driver_has_active_service_v1": [
+   "delivery_requests",
+   "trips"
+  ],
+  "driver_has_active_trip": [
+   "ride_requests",
+   "trips"
+  ],
+  "driver_has_expired_required_document": [
+   "account_runtime_bindings",
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_expiration_channel_settings",
+   "driver_profiles"
+  ],
+  "driver_integrity_apply": [
+   "admin_users",
+   "driver_integrity_state",
+   "driver_profiles",
+   "trip_integrity_flags",
+   "trips",
+   "users"
+  ],
+  "driver_integrity_notify": [
+   "notifications"
+  ],
+  "driver_integrity_status_v1": [
+   "driver_integrity_state"
+  ],
+  "driver_join_benefit_challenge": [
+   "benefit_driver_challenge_enrollments",
+   "benefit_programs",
+   "driver_profiles",
+   "service_zones"
+  ],
+  "driver_kyc_bolivia_face_profile_mirror": [
+   "driver_document_requirements",
+   "driver_profiles"
+  ],
+  "driver_kyc_bolivia_part_states": [
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_profiles"
+  ],
+  "driver_kyc_bolivia_profile_part_sync": [
+   "driver_document_requirements",
+   "driver_documents"
+  ],
+  "driver_kyc_bolivia_replace_part": [
+   "driver_documents",
+   "driver_profiles",
+   "identity_verifications"
+  ],
+  "driver_kyc_bolivia_reserve_didit": [
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_kyc_didit_claims",
+   "driver_kyc_didit_monthly_usage",
+   "driver_kyc_method_settings",
+   "identity_verification_country_settings",
+   "identity_verifications"
+  ],
+  "driver_kyc_bolivia_review_state": [
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_profiles"
+  ],
+  "driver_kyc_bolivia_set_claim": [
+   "driver_kyc_didit_claims",
+   "driver_kyc_didit_monthly_usage"
+  ],
+  "driver_kyc_bolivia_state": [
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_kyc_didit_monthly_usage",
+   "driver_kyc_method_settings",
+   "identity_verification_country_settings",
+   "identity_verifications"
+  ],
+  "driver_license_part_states": [
+   "driver_document_requirements"
+  ],
+  "driver_location_tracking_push_trigger": [
+   "trip_tracking_push_state",
+   "trips"
+  ],
+  "driver_name_change_auto_v1": [
+   "account_runtime_bindings",
+   "admin_audit_log",
+   "app_settings",
+   "document_review_jobs",
+   "driver_document_requirements",
+   "driver_documents",
+   "users"
+  ],
+  "driver_name_change_candidate_v1": [
+   "driver_profiles"
+  ],
+  "driver_offer_expires_at": [
+   "app_settings",
+   "ride_requests"
+  ],
+  "driver_onboarding_catalog": [
+   "driver_document_requirements",
+   "identity_verification_country_settings",
+   "service_catalog",
+   "service_countries",
+   "service_zones",
+   "zone_service_catalog"
+  ],
+  "driver_order_photo_v1": [
+   "delivery_requests",
+   "marketplace_order_photos",
+   "marketplace_orders",
+   "users"
+  ],
+  "driver_partner_public_identity": [
+   "driver_partner_memberships",
+   "partner_organizations",
+   "trips"
+  ],
+  "driver_pending_photo_requests_v1": [
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_profiles",
+   "driver_vehicle_photo_reviews"
+  ],
+  "driver_phone_test_answer_v1": [
+   "driver_phone_tests"
+  ],
+  "driver_phone_test_start_v1": [
+   "account_runtime_bindings",
+   "app_settings",
+   "driver_phone_tests",
+   "driver_profiles",
+   "notifications"
+  ],
+  "driver_photo_disconnect_v1": [
+   "driver_profiles"
+  ],
+  "driver_plan_turns_offered_on_v1": [
+   "driver_work_modes"
+  ],
+  "driver_portrait_object_viewable": [
+   "driver_profiles"
+  ],
+  "driver_priority_settings_for": [
+   "driver_priority_settings"
+  ],
+  "driver_priority_summary_for": [
+   "driver_priority_settings",
+   "ratings",
+   "trips"
+  ],
+  "driver_priority_summary_for_v2": [
+   "driver_profiles",
+   "ratings",
+   "trips"
+  ],
+  "driver_profile_country_from_zone": [
+   "service_zones"
+  ],
+  "driver_profile_for_viewer": [
+   "account_runtime_bindings",
+   "delivery_requests",
+   "driver_offers",
+   "driver_profiles",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "driver_queued_offer_v1": [
+   "driver_trip_view_presence",
+   "ratings",
+   "ride_dispatch_attempts",
+   "ride_requests",
+   "users"
+  ],
+  "driver_quick_offer_steps": [
+   "driver_quick_offer_rules"
+  ],
+  "driver_release_scheduled_ride_v1": [
+   "driver_profiles",
+   "ride_requests",
+   "trips"
+  ],
+  "driver_renewal_apply_v1": [
+   "account_runtime_bindings",
+   "admin_audit_log",
+   "document_review_jobs",
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_manual_identity_review_history",
+   "driver_profiles",
+   "driver_renewals",
+   "identity_verifications"
+  ],
+  "driver_renewal_enqueue_v1": [
+   "driver_documents"
+  ],
+  "driver_renewal_expire_v1": [
+   "driver_auto_approval_decisions",
+   "driver_renewals"
+  ],
+  "driver_renewal_keeps_online_v1": [
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_profiles"
+  ],
+  "driver_renewal_manual_v1": [
+   "driver_profiles",
+   "driver_renewals"
+  ],
+  "driver_renewal_notify_v1": [
+   "account_runtime_bindings",
+   "notifications"
+  ],
+  "driver_renewal_open_photo_v1": [
+   "driver_renewals"
+  ],
+  "driver_renewal_retry_v1": [
+   "driver_document_reads",
+   "driver_documents",
+   "driver_profiles",
+   "driver_renewals"
+  ],
+  "driver_renewal_started_v1": [
+   "driver_documents",
+   "driver_profiles"
+  ],
+  "driver_request_partner": [
+   "driver_partner_join_requests",
+   "driver_partner_memberships",
+   "driver_profiles",
+   "partner_organizations",
+   "users"
+  ],
+  "driver_ride_block_v1": [
+   "driver_trip_commissions"
+  ],
+  "driver_ride_money_v1": [
+   "benefit_coupon_reservations",
+   "benefit_programs",
+   "benefit_user_coupons"
+  ],
+  "driver_scheduled_reservation_v1": [
+   "ride_requests",
+   "users"
+  ],
+  "driver_shipment_photo_v1": [
+   "ride_requests",
+   "shipment_photos",
+   "trips",
+   "users"
+  ],
+  "driver_subscription_allows_dispatch": [
+   "driver_profiles",
+   "driver_subscription_plans",
+   "driver_zone_subscriptions",
+   "service_zones"
+  ],
+  "driver_subscription_catalog_for_me": [
+   "driver_profiles",
+   "driver_subscription_plans",
+   "partner_organizations",
+   "payment_method_catalog",
+   "service_zones",
+   "zone_payment_methods"
+  ],
+  "driver_tutorial_gate_v1": [
+   "delivery_requests",
+   "driver_profiles",
+   "driver_tutorial_views",
+   "driver_tutorials",
+   "marketplace_orders",
+   "trips"
+  ],
+  "driver_tutorial_is_super_admin_v1": [
+   "admin_users",
+   "users"
+  ],
+  "driver_tutorial_progress_v1": [
+   "driver_profiles",
+   "driver_tutorial_views",
+   "driver_tutorials"
+  ],
+  "driver_tutorials_v1": [
+   "driver_profiles",
+   "driver_tutorial_views",
+   "driver_tutorials"
+  ],
+  "driver_vehicle_photo_admin_check_v1": [
+   "driver_vehicles"
+  ],
+  "driver_vehicle_photo_lock_v1": [
+   "driver_vehicles"
+  ],
+  "driver_vehicle_photo_notify_v1": [
+   "notifications"
+  ],
+  "driver_vehicle_photos_guard_v1": [
+   "driver_vehicle_photo_reviews"
+  ],
+  "driver_verified_requirement_overrides_v1": [
+   "driver_documents"
+  ],
+  "driver_withdrawable_v1": [
+   "wallet_country_accounts",
+   "wallet_transactions",
+   "wallet_withdrawal_requests"
+  ],
+  "driver_withdrawal_status_v1": [
+   "driver_profiles",
+   "service_zones",
+   "wallet_withdrawal_requests",
+   "wallet_withdrawal_settings"
+  ],
+  "driver_work_balance_v1": [
+   "wallet_withdrawal_requests"
+  ],
+  "driver_work_block_v1": [
+   "driver_profiles"
+  ],
+  "driver_work_choice_v1": [
+   "driver_work_modes"
+  ],
+  "driver_work_people_v1": [
+   "account_runtime_bindings",
+   "driver_profiles",
+   "users"
+  ],
+  "driver_work_permission_allowed": [
+   "driver_profiles",
+   "driver_work_permissions"
+  ],
+  "driver_work_settings_v1": [
+   "driver_work_settings",
+   "fare_rules",
+   "service_zones"
+  ],
+  "driver_zone_extra_channel_v1": [
+   "account_runtime_bindings"
+  ],
+  "driver_zone_extra_demand_tick_v1": [
+   "account_runtime_bindings",
+   "driver_profiles",
+   "driver_zone_extra_awards",
+   "driver_zone_extra_demand_events",
+   "driver_zone_extra_places",
+   "driver_zone_extra_settings",
+   "ride_requests",
+   "service_zones",
+   "trips"
+  ],
+  "driver_zone_extra_heat_v1": [
+   "driver_zone_extra_places",
+   "ride_requests"
+  ],
+  "driver_zone_extra_on_trip_v1": [
+   "driver_zone_extra_awards",
+   "driver_zone_extra_settings",
+   "service_zones",
+   "wallet_transactions"
+  ],
+  "driver_zone_extra_place_at_v1": [
+   "driver_zone_extra_places"
+  ],
+  "driver_zone_extra_quote_v1": [
+   "driver_zone_extra_areas",
+   "driver_zone_extra_awards",
+   "driver_zone_extra_demand_events",
+   "driver_zone_extra_places",
+   "driver_zone_extra_settings",
+   "driver_zone_extra_slots",
+   "ride_requests",
+   "service_zones"
+  ],
+  "driver_zone_extra_slots_json_v1": [
+   "driver_zone_extra_areas",
+   "driver_zone_extra_places",
+   "driver_zone_extra_slots"
+  ],
+  "driver_zone_extra_unspent_v1": [
+   "wallet_transactions",
+   "wallet_withdrawal_requests"
+  ],
+  "driver_zone_policy_enabled": [
+   "app_settings"
+  ],
+  "dynamic_pricing_quote_internal": [
+   "audit_load_test_entities",
+   "audit_load_test_runs",
+   "driver_profiles",
+   "driver_vehicles",
+   "dynamic_pricing_channel_settings",
+   "dynamic_pricing_qa_overrides",
+   "ride_requests"
+  ],
+  "effective_fare_rule_at": [
+   "fare_rules",
+   "fare_time_rules",
+   "service_zones"
+  ],
+  "enforce_android_production_build_identity": [
+   "android_single_app_candidates",
+   "app_release_gate",
+   "build_jobs"
+  ],
+  "enforce_android_store_build_sequence": [
+   "android_single_app_candidates",
+   "app_release_gate",
+   "build_jobs"
+  ],
+  "enforce_driver_active_coverage_on_online": [
+   "driver_zone_lock_exemptions"
+  ],
+  "enforce_driver_offer_deadline": [
+   "ride_requests"
+  ],
+  "enforce_driver_phone_verification_offer": [
+   "users"
+  ],
+  "enforce_driver_phone_verification_online": [
+   "users"
+  ],
+  "enforce_driver_subscription_offer": [
+   "ride_requests"
+  ],
+  "enforce_driver_subscription_online": [
+   "delivery_requests",
+   "driver_profiles",
+   "driver_zone_subscriptions",
+   "notifications",
+   "trips"
+  ],
+  "enforce_enabled_ride_service": [
+   "service_catalog"
+  ],
+  "enforce_passenger_phone_verification": [
+   "users"
+  ],
+  "enforce_ride_recommended_fare_floor": [
+   "service_zones"
+  ],
+  "enqueue_driver_approval_email": [
+   "driver_approval_email_outbox",
+   "users"
+  ],
+  "ensure_country_wallet": [
+   "wallet_country_accounts"
+  ],
+  "ensure_country_wallet_v2": [
+   "wallet_country_accounts"
+  ],
+  "ensure_current_runtime_access": [
+   "account_runtime_bindings",
+   "audit_test_group_members",
+   "audit_test_groups",
+   "ride_requests",
+   "wallet_country_accounts",
+   "wallet_transactions"
+  ],
+  "ensure_wallet": [
+   "driver_profiles",
+   "service_zones",
+   "users",
+   "wallet_accounts"
+  ],
+  "expire_driver_subscriptions_offline_v1": [
+   "delivery_requests",
+   "driver_profiles",
+   "driver_zone_subscriptions",
+   "notifications",
+   "trips"
+  ],
+  "expire_online_drivers": [
+   "driver_profiles"
+  ],
+  "expire_stale_online_drivers": [
+   "delivery_requests",
+   "driver_profiles",
+   "trips"
+  ],
+  "expire_stale_ride_requests_v1": [
+   "driver_offers",
+   "ride_dispatch_attempts",
+   "ride_requests"
+  ],
+  "express_parcel_zone_available": [
+   "service_catalog",
+   "zone_service_catalog"
+  ],
+  "express_settlement_account_json_v1": [
+   "express_settlement_accounts"
+  ],
+  "extra_trip_active_count_v1": [
+   "ride_requests",
+   "trips"
+  ],
+  "extra_trip_available_balance_v1": [
+   "extra_trip_holds",
+   "wallet_country_accounts"
+  ],
+  "face_pilot_access_v1": [
+   "account_runtime_bindings",
+   "app_settings"
+  ],
+  "face_pilot_reserve_stored_v1": [
+   "app_settings",
+   "driver_documents",
+   "driver_profiles",
+   "face_pilot_results"
+  ],
+  "face_pilot_reserve_v1": [
+   "app_settings",
+   "face_pilot_results"
+  ],
+  "fare_rounding_increment": [
+   "fare_rounding_currency_policies"
+  ],
+  "fare_special_zones_check_service": [
+   "service_catalog"
+  ],
+  "feature_switch_enabled_v1": [
+   "feature_switch_scopes",
+   "service_zones"
+  ],
+  "feature_switch_env_v1": [
+   "account_runtime_bindings"
+  ],
+  "feature_switch_scoped_keys_v1": [
+   "feature_switch_scopes"
+  ],
+  "feature_switch_zone_v1": [
+   "driver_profiles",
+   "users"
+  ],
+  "fixed_dispatch_advance_v1": [
+   "app_settings",
+   "notifications",
+   "ride_dispatch_attempts",
+   "ride_requests",
+   "trips"
+  ],
+  "fixed_dispatch_tick_all_v1": [
+   "notifications",
+   "ride_dispatch_attempts",
+   "ride_requests"
+  ],
+  "fixed_dispatch_vehicle_ok": [
+   "driver_vehicles"
+  ],
+  "force_driver_offline_for_admin_debt": [
+   "delivery_requests",
+   "driver_profiles",
+   "trips"
+  ],
+  "force_driver_offline_for_wallet_debt": [
+   "delivery_requests",
+   "driver_profiles",
+   "trips"
+  ],
+  "force_driver_offline_outside_active_coverage": [
+   "driver_zone_lock_exemptions"
+  ],
+  "force_drivers_offline_when_coverage_disabled": [
+   "driver_profiles"
+  ],
+  "get_shared_trip": [
+   "driver_profiles",
+   "driver_vehicles",
+   "ride_requests",
+   "trip_share_links",
+   "trips",
+   "users"
+  ],
+  "grant_driver_welcome_trial": [
+   "driver_subscription_history",
+   "driver_subscription_plans",
+   "driver_subscription_zone_settings",
+   "service_zones"
+  ],
+  "guard_benefit_coupon_fixed_offer": [
+   "ride_requests"
+  ],
+  "guard_delivery_admin_adjustment_debt": [
+   "delivery_requests",
+   "driver_profiles",
+   "service_zones"
+  ],
+  "guard_demo_merchant_membership": [
+   "account_runtime_bindings",
+   "marketplace_demo_restaurants"
+  ],
+  "guard_driver_cancellation_debt": [
+   "driver_profiles",
+   "ride_requests"
+  ],
+  "guard_driver_delivery_claim_permissions": [
+   "delivery_driver_offers",
+   "delivery_requests",
+   "driver_profiles",
+   "trips"
+  ],
+  "guard_driver_document_review_online": [
+   "document_review_cases"
+  ],
+  "guard_driver_offer_payment_method": [
+   "ride_requests"
+  ],
+  "guard_driver_offer_runtime_channel": [
+   "ride_requests"
+  ],
+  "guard_driver_offer_within_ring": [
+   "driver_distance_exemptions",
+   "driver_profiles",
+   "ride_requests"
+  ],
+  "guard_driver_online_requires_driver_mode": [
+   "delivery_requests",
+   "trips",
+   "users"
+  ],
+  "guard_extra_moto_trip": [
+   "app_settings",
+   "service_zones"
+  ],
+  "guard_marketplace_demo_visibility": [
+   "marketplace_demo_restaurants"
+  ],
+  "guard_parcel_ride_offer_permission": [
+   "ride_requests"
+  ],
+  "guard_parcel_trip_assignment": [
+   "driver_profiles",
+   "driver_work_permissions",
+   "ride_requests"
+  ],
+  "guard_ride_passenger_identity": [
+   "passenger_identity"
+  ],
+  "guard_ride_request_parcel_mode": [
+   "ride_requests"
+  ],
+  "guard_user_driver_mode_transition": [
+   "delivery_requests",
+   "driver_profiles",
+   "trips"
+  ],
+  "hold_extra_moto_trip": [
+   "extra_trip_holds"
+  ],
+  "is_active_audit_user": [
+   "audit_test_group_members",
+   "audit_test_groups"
+  ],
+  "is_merchant_courier_ride": [
+   "ride_requests"
+  ],
+  "is_merchant_courier_trip": [
+   "ride_requests",
+   "trips"
+  ],
+  "is_production_runtime_user": [
+   "account_runtime_bindings"
+  ],
+  "is_ride_request_passenger": [
+   "ride_requests"
+  ],
+  "issue_benefit_user_coupon": [
+   "benefit_programs",
+   "benefit_user_coupons"
+  ],
+  "latest_app_release": [
+   "app_releases"
+  ],
+  "mapbox_quota_reset_if_needed": [
+   "map_provider_quota_control"
+  ],
+  "mapbox_quota_state": [
+   "map_provider_quota_control"
+  ],
+  "mark_mode_chosen_v1": [
+   "users"
+  ],
+  "mark_ride_requests_viewed": [
+   "ride_request_views",
+   "ride_requests"
+  ],
+  "mark_scheduled_ride_published": [
+   "app_settings"
+  ],
+  "marketplace_activate_plus": [
+   "marketplace_plus_plans",
+   "marketplace_plus_subscriptions"
+  ],
+  "marketplace_add_saved_address_v2": [
+   "saved_addresses",
+   "service_zones",
+   "users"
+  ],
+  "marketplace_apply_settlement_financials": [
+   "marketplace_orders"
+  ],
+  "marketplace_apply_settlement_split": [
+   "marketplace_merchant_commission_settings",
+   "marketplace_orders"
+  ],
+  "marketplace_auto_dispatch_prepared": [
+   "delivery_requests",
+   "marketplace_merchants",
+   "marketplace_orders"
+  ],
+  "marketplace_available_zones": [
+   "marketplace_zone_settings",
+   "service_zones"
+  ],
+  "marketplace_category_feed_v2": [
+   "marketplace_merchants",
+   "marketplace_plus_merchant_benefits",
+   "marketplace_products",
+   "service_zones",
+   "users"
+  ],
+  "marketplace_chat_can_access": [
+   "account_runtime_bindings",
+   "marketplace_merchant_users",
+   "marketplace_orders"
+  ],
+  "marketplace_close_cuts_v1": [
+   "marketplace_cut_schedules",
+   "marketplace_express_payout_items",
+   "marketplace_express_payouts",
+   "marketplace_order_financials",
+   "marketplace_weekly_cut_items",
+   "marketplace_weekly_cuts",
+   "service_zones"
+  ],
+  "marketplace_compute_quote": [
+   "marketplace_demo_restaurants",
+   "marketplace_merchants",
+   "marketplace_plus_merchant_benefits",
+   "marketplace_plus_plans",
+   "marketplace_plus_subscriptions",
+   "marketplace_products",
+   "marketplace_zone_settings",
+   "service_zones"
+  ],
+  "marketplace_courier_fee_internal": [
+   "fare_rules",
+   "marketplace_categories",
+   "marketplace_merchants",
+   "service_zones"
+  ],
+  "marketplace_courier_live_enabled_v1": [
+   "marketplace_merchants"
+  ],
+  "marketplace_courier_live_v1": [
+   "driver_profiles",
+   "driver_vehicles",
+   "marketplace_courier_requests",
+   "marketplace_merchants",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "marketplace_create_order": [
+   "marketplace_merchants",
+   "marketplace_order_financials",
+   "marketplace_order_items",
+   "marketplace_order_messages",
+   "marketplace_orders",
+   "marketplace_plus_plans",
+   "marketplace_plus_subscriptions",
+   "marketplace_products"
+  ],
+  "marketplace_create_order_v2": [
+   "marketplace_billing_profiles",
+   "marketplace_coupon_redemptions",
+   "marketplace_merchant_users",
+   "marketplace_order_financials",
+   "marketplace_order_items",
+   "marketplace_order_messages",
+   "marketplace_orders",
+   "marketplace_plus_plans",
+   "marketplace_plus_subscriptions",
+   "marketplace_product_modifier_groups",
+   "marketplace_product_modifiers",
+   "marketplace_products",
+   "notifications",
+   "saved_addresses",
+   "service_zones"
+  ],
+  "marketplace_customer_cancel_order_v1": [
+   "account_runtime_bindings",
+   "delivery_requests",
+   "delivery_status_history",
+   "marketplace_coupon_redemptions",
+   "marketplace_merchant_users",
+   "marketplace_order_messages",
+   "marketplace_orders",
+   "notifications"
+  ],
+  "marketplace_cut_admin_check_v1": [
+   "marketplace_order_items",
+   "marketplace_orders",
+   "service_zones"
+  ],
+  "marketplace_cut_limit_v1": [
+   "marketplace_cut_schedules",
+   "service_zones"
+  ],
+  "marketplace_cut_order_json_v1": [
+   "marketplace_order_items",
+   "marketplace_orders"
+  ],
+  "marketplace_cut_schedule_json_v1": [
+   "marketplace_cut_schedules",
+   "service_zones"
+  ],
+  "marketplace_delivery_extras_v2": [
+   "marketplace_coupon_redemptions",
+   "marketplace_coupons",
+   "marketplace_merchants",
+   "marketplace_order_items",
+   "marketplace_orders",
+   "marketplace_products",
+   "marketplace_zone_settings",
+   "service_zones",
+   "users"
+  ],
+  "marketplace_delivery_notifications": [
+   "notifications"
+  ],
+  "marketplace_delivery_notifications_v2": [
+   "marketplace_orders",
+   "notifications",
+   "service_zones",
+   "users"
+  ],
+  "marketplace_delivery_settlement_details": [
+   "marketplace_orders"
+  ],
+  "marketplace_driver_deliver_with_code_v1": [
+   "delivery_requests",
+   "marketplace_order_delivery_codes",
+   "marketplace_orders"
+  ],
+  "marketplace_driver_settlement_check": [
+   "account_runtime_bindings",
+   "marketplace_merchant_users",
+   "marketplace_order_driver_checks",
+   "marketplace_order_messages",
+   "marketplace_orders"
+  ],
+  "marketplace_express_open_orders_v1": [
+   "marketplace_express_payout_items",
+   "marketplace_order_financials",
+   "marketplace_orders",
+   "marketplace_weekly_cut_items",
+   "service_zones"
+  ],
+  "marketplace_express_payouts_json_v1": [
+   "marketplace_express_payout_items",
+   "marketplace_express_payouts",
+   "marketplace_merchant_payout_qr",
+   "marketplace_merchants",
+   "marketplace_orders"
+  ],
+  "marketplace_generate_closed_weekly_cuts": [
+   "marketplace_order_financials",
+   "marketplace_orders",
+   "marketplace_weekly_cut_items",
+   "marketplace_weekly_cuts",
+   "service_zones"
+  ],
+  "marketplace_generate_due_cuts_v1": [
+   "marketplace_cut_schedules",
+   "service_zones"
+  ],
+  "marketplace_generate_express_payouts_v1": [
+   "marketplace_express_payout_items",
+   "marketplace_express_payouts"
+  ],
+  "marketplace_has_plus": [
+   "marketplace_plus_plans",
+   "marketplace_plus_subscriptions"
+  ],
+  "marketplace_home": [
+   "marketplace_banners",
+   "marketplace_categories",
+   "marketplace_merchants",
+   "marketplace_plus_merchant_benefits",
+   "marketplace_products",
+   "marketplace_settings",
+   "service_zones",
+   "users"
+  ],
+  "marketplace_home_v2": [
+   "marketplace_banners",
+   "marketplace_categories",
+   "marketplace_home_sections",
+   "marketplace_merchants",
+   "marketplace_plus_merchant_benefits",
+   "marketplace_products",
+   "marketplace_settings",
+   "marketplace_zone_settings",
+   "notifications",
+   "saved_addresses",
+   "service_zones",
+   "users"
+  ],
+  "marketplace_is_merchant_member": [
+   "marketplace_merchant_users"
+  ],
+  "marketplace_is_order_driver": [
+   "delivery_requests",
+   "marketplace_orders"
+  ],
+  "marketplace_issue_order_code": [
+   "marketplace_merchant_users",
+   "marketplace_order_delivery_codes",
+   "marketplace_orders"
+  ],
+  "marketplace_late_payment_flag_v1": [
+   "marketplace_order_messages",
+   "marketplace_order_refunds",
+   "notifications"
+  ],
+  "marketplace_mark_driver_paid": [
+   "account_runtime_bindings",
+   "marketplace_merchant_users",
+   "marketplace_order_financials",
+   "marketplace_order_messages",
+   "marketplace_orders"
+  ],
+  "marketplace_mark_notification_read": [
+   "notifications"
+  ],
+  "marketplace_merchant_accept_order_v1": [
+   "account_runtime_bindings",
+   "marketplace_orders"
+  ],
+  "marketplace_merchant_accept_transfer": [
+   "account_runtime_bindings",
+   "marketplace_merchant_users",
+   "marketplace_order_messages",
+   "marketplace_orders"
+  ],
+  "marketplace_merchant_application_state": [
+   "account_runtime_bindings",
+   "marketplace_merchant_applications",
+   "marketplace_merchant_requirement_submissions",
+   "marketplace_merchant_requirements"
+  ],
+  "marketplace_merchant_bank_account_delete": [
+   "marketplace_merchant_bank_accounts"
+  ],
+  "marketplace_merchant_bank_account_upsert": [
+   "marketplace_merchant_bank_accounts"
+  ],
+  "marketplace_merchant_cancel_courier": [
+   "marketplace_courier_requests",
+   "marketplace_merchants",
+   "ride_requests"
+  ],
+  "marketplace_merchant_cancel_order_v1": [
+   "account_runtime_bindings",
+   "delivery_requests",
+   "delivery_status_history",
+   "driver_profiles",
+   "marketplace_order_messages",
+   "marketplace_order_refunds",
+   "marketplace_orders",
+   "notifications"
+  ],
+  "marketplace_merchant_categories": [
+   "account_runtime_bindings",
+   "marketplace_merchant_product_categories",
+   "marketplace_merchant_users",
+   "marketplace_merchants"
+  ],
+  "marketplace_merchant_categories_all": [
+   "marketplace_merchant_product_categories",
+   "marketplace_products"
+  ],
+  "marketplace_merchant_change_payment_v1": [
+   "account_runtime_bindings",
+   "marketplace_orders"
+  ],
+  "marketplace_merchant_courier_quote": [
+   "marketplace_courier_requests",
+   "marketplace_merchants",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "marketplace_merchant_courier_requests": [
+   "marketplace_courier_requests",
+   "ride_requests",
+   "shipment_photos",
+   "trips",
+   "users"
+  ],
+  "marketplace_merchant_detail": [
+   "marketplace_merchants",
+   "marketplace_plus_merchant_benefits",
+   "marketplace_products",
+   "service_zones"
+  ],
+  "marketplace_merchant_detail_v2": [
+   "marketplace_menu_sections",
+   "marketplace_merchants",
+   "marketplace_plus_merchant_benefits",
+   "marketplace_product_modifier_groups",
+   "marketplace_product_modifiers",
+   "marketplace_products",
+   "marketplace_reviews",
+   "service_zones"
+  ],
+  "marketplace_merchant_express_account_v1": [
+   "account_runtime_bindings",
+   "marketplace_merchant_users",
+   "marketplace_merchants"
+  ],
+  "marketplace_merchant_live_sync": [
+   "marketplace_merchant_live"
+  ],
+  "marketplace_merchant_live_touch_payments": [
+   "marketplace_merchant_live",
+   "service_zones"
+  ],
+  "marketplace_merchant_manage_state": [
+   "account_runtime_bindings",
+   "marketplace_merchant_users",
+   "marketplace_merchants",
+   "marketplace_orders",
+   "marketplace_products",
+   "service_zones"
+  ],
+  "marketplace_merchant_mp_authorize": [
+   "marketplace_merchants",
+   "service_zones"
+  ],
+  "marketplace_merchant_mp_connected": [
+   "marketplace_merchant_mp_credentials"
+  ],
+  "marketplace_merchant_mp_financials": [
+   "marketplace_orders"
+  ],
+  "marketplace_merchant_mp_status": [
+   "marketplace_merchant_mp_credentials",
+   "marketplace_merchants",
+   "service_zones"
+  ],
+  "marketplace_merchant_open_orders_v1": [
+   "marketplace_order_financials",
+   "marketplace_orders",
+   "marketplace_weekly_cut_items",
+   "service_zones"
+  ],
+  "marketplace_merchant_orders": [
+   "account_runtime_bindings",
+   "marketplace_merchant_users",
+   "marketplace_orders",
+   "users"
+  ],
+  "marketplace_merchant_payments_get": [
+   "marketplace_merchant_bank_accounts",
+   "marketplace_merchant_payment_settings",
+   "marketplace_merchant_quick_replies",
+   "marketplace_merchants",
+   "marketplace_zone_settings"
+  ],
+  "marketplace_merchant_payments_require_editor": [
+   "marketplace_merchant_bank_accounts",
+   "marketplace_merchant_payment_settings",
+   "marketplace_merchant_quick_replies",
+   "marketplace_orders"
+  ],
+  "marketplace_merchant_payments_set": [
+   "marketplace_merchant_payment_settings",
+   "marketplace_merchants",
+   "marketplace_zone_settings"
+  ],
+  "marketplace_merchant_payments_switch_on": [
+   "marketplace_merchants"
+  ],
+  "marketplace_merchant_payout_qr_set_v1": [
+   "marketplace_merchant_payout_qr"
+  ],
+  "marketplace_merchant_profile": [
+   "marketplace_merchants",
+   "marketplace_order_reviews",
+   "service_zones"
+  ],
+  "marketplace_merchant_quick_reply_delete": [
+   "marketplace_merchant_quick_replies"
+  ],
+  "marketplace_merchant_quick_reply_upsert": [
+   "marketplace_merchant_quick_replies"
+  ],
+  "marketplace_merchant_release_order_v1": [
+   "account_runtime_bindings",
+   "marketplace_order_financials",
+   "marketplace_order_messages",
+   "marketplace_orders"
+  ],
+  "marketplace_merchant_report": [
+   "marketplace_merchants",
+   "marketplace_order_items",
+   "marketplace_orders",
+   "service_zones"
+  ],
+  "marketplace_merchant_request_courier": [
+   "marketplace_courier_requests",
+   "marketplace_merchants",
+   "ride_requests"
+  ],
+  "marketplace_merchant_reviews": [
+   "marketplace_order_reviews"
+  ],
+  "marketplace_merchant_send_bank_account": [
+   "marketplace_merchant_bank_accounts",
+   "marketplace_order_messages",
+   "marketplace_orders"
+  ],
+  "marketplace_merchant_set_auto_assign_v1": [
+   "marketplace_merchants",
+   "marketplace_orders"
+  ],
+  "marketplace_merchant_set_categories_order": [
+   "marketplace_merchant_product_categories"
+  ],
+  "marketplace_merchant_set_category_active": [
+   "marketplace_merchant_product_categories"
+  ],
+  "marketplace_merchant_set_location": [
+   "marketplace_merchants"
+  ],
+  "marketplace_merchant_set_open": [
+   "account_runtime_bindings",
+   "marketplace_merchant_users",
+   "marketplace_merchants"
+  ],
+  "marketplace_merchant_settlement_v1": [
+   "marketplace_merchants",
+   "service_zones"
+  ],
+  "marketplace_merchant_share_courier": [
+   "app_settings",
+   "driver_vehicles",
+   "marketplace_courier_requests",
+   "trip_share_links",
+   "trips"
+  ],
+  "marketplace_merchant_store_link_v1": [
+   "marketplace_merchants"
+  ],
+  "marketplace_merchant_update_hours": [
+   "marketplace_merchant_product_categories",
+   "marketplace_merchants",
+   "marketplace_products"
+  ],
+  "marketplace_merchant_update_profile": [
+   "marketplace_merchants"
+  ],
+  "marketplace_merchant_upsert_category": [
+   "account_runtime_bindings",
+   "marketplace_merchant_product_categories",
+   "marketplace_merchant_users",
+   "marketplace_merchants"
+  ],
+  "marketplace_merchant_upsert_product": [
+   "marketplace_merchant_product_categories"
+  ],
+  "marketplace_merchant_upsert_product_v2": [
+   "account_runtime_bindings",
+   "marketplace_merchant_product_categories",
+   "marketplace_merchant_users",
+   "marketplace_merchants",
+   "marketplace_products",
+   "service_zones"
+  ],
+  "marketplace_merchant_weekly_cuts": [
+   "account_runtime_bindings",
+   "marketplace_merchant_users",
+   "marketplace_weekly_cut_items",
+   "marketplace_weekly_cuts"
+  ],
+  "marketplace_minimum_order_guard_v1": [
+   "marketplace_merchants"
+  ],
+  "marketplace_my_merchant_access": [
+   "marketplace_merchant_users",
+   "marketplace_merchants"
+  ],
+  "marketplace_my_orders": [
+   "marketplace_merchants",
+   "marketplace_orders"
+  ],
+  "marketplace_my_orders_v2": [
+   "marketplace_coupon_redemptions",
+   "marketplace_coupons",
+   "marketplace_merchants",
+   "marketplace_order_items",
+   "marketplace_orders",
+   "marketplace_products",
+   "notifications",
+   "service_zones",
+   "users"
+  ],
+  "marketplace_order_auto_prepare_v1": [
+   "marketplace_merchants"
+  ],
+  "marketplace_order_courier_v1": [
+   "account_runtime_bindings",
+   "delivery_requests",
+   "delivery_status_history",
+   "driver_profiles",
+   "driver_vehicles",
+   "marketplace_merchant_users",
+   "marketplace_merchants",
+   "marketplace_orders",
+   "users"
+  ],
+  "marketplace_order_delivery_photo_v1": [
+   "account_runtime_bindings",
+   "marketplace_merchant_users",
+   "marketplace_merchants",
+   "marketplace_order_photos",
+   "marketplace_orders"
+  ],
+  "marketplace_order_detail": [
+   "account_runtime_bindings",
+   "marketplace_merchant_users",
+   "marketplace_merchants",
+   "marketplace_order_financials",
+   "marketplace_order_items",
+   "marketplace_order_messages",
+   "marketplace_orders"
+  ],
+  "marketplace_order_driver_checks_json": [
+   "marketplace_order_driver_checks"
+  ],
+  "marketplace_order_live_touch": [
+   "marketplace_order_live",
+   "marketplace_orders"
+  ],
+  "marketplace_order_mark_paid": [
+   "marketplace_orders"
+  ],
+  "marketplace_order_merchant_visible_guard": [
+   "marketplace_merchants"
+  ],
+  "marketplace_order_module_active_guard_v1": [
+   "marketplace_merchants",
+   "service_zones"
+  ],
+  "marketplace_order_refund_view_v1": [
+   "account_runtime_bindings",
+   "delivery_requests",
+   "marketplace_order_refunds",
+   "marketplace_orders"
+  ],
+  "marketplace_order_refunded_v1": [
+   "marketplace_orders",
+   "notifications"
+  ],
+  "marketplace_order_release_state_v1": [
+   "account_runtime_bindings",
+   "marketplace_order_financials",
+   "marketplace_orders"
+  ],
+  "marketplace_order_set_status": [
+   "delivery_requests",
+   "marketplace_merchant_users",
+   "marketplace_merchants",
+   "marketplace_orders"
+  ],
+  "marketplace_order_settlement_view": [
+   "account_runtime_bindings",
+   "marketplace_merchant_users",
+   "marketplace_order_financials",
+   "marketplace_orders"
+  ],
+  "marketplace_order_status_notification": [
+   "notifications"
+  ],
+  "marketplace_payout_file_access_v1": [
+   "account_runtime_bindings",
+   "marketplace_express_payouts",
+   "marketplace_merchant_users",
+   "marketplace_merchants"
+  ],
+  "marketplace_pending_global_qr_order": [
+   "account_runtime_bindings",
+   "marketplace_orders"
+  ],
+  "marketplace_pickup_release_applies": [
+   "marketplace_merchants",
+   "marketplace_orders"
+  ],
+  "marketplace_pickup_release_guard": [
+   "marketplace_orders"
+  ],
+  "marketplace_plus_state": [
+   "marketplace_plus_plans",
+   "marketplace_plus_subscriptions",
+   "service_zones",
+   "users"
+  ],
+  "marketplace_portal_role": [
+   "account_runtime_bindings",
+   "marketplace_merchant_users",
+   "marketplace_merchants"
+  ],
+  "marketplace_prepare_global_qr_order": [
+   "account_runtime_bindings",
+   "marketplace_orders",
+   "service_zones"
+  ],
+  "marketplace_product_detail_v2": [
+   "marketplace_merchants",
+   "marketplace_product_cross_sells",
+   "marketplace_product_modifier_groups",
+   "marketplace_product_modifiers",
+   "marketplace_products",
+   "marketplace_reviews",
+   "service_zones"
+  ],
+  "marketplace_product_editor_check_product": [
+   "marketplace_products"
+  ],
+  "marketplace_product_editor_get": [
+   "marketplace_merchant_product_categories",
+   "marketplace_merchants",
+   "marketplace_product_cross_sells",
+   "marketplace_products",
+   "service_zones"
+  ],
+  "marketplace_product_editor_group_delete": [
+   "marketplace_product_modifier_groups"
+  ],
+  "marketplace_product_editor_group_product": [
+   "marketplace_product_modifier_groups",
+   "marketplace_products"
+  ],
+  "marketplace_product_editor_group_upsert": [
+   "marketplace_merchants",
+   "marketplace_product_modifier_groups",
+   "marketplace_product_modifiers",
+   "service_zones"
+  ],
+  "marketplace_product_editor_groups_json": [
+   "marketplace_product_modifier_groups",
+   "marketplace_product_modifiers"
+  ],
+  "marketplace_product_editor_groups_reorder": [
+   "marketplace_product_modifier_groups"
+  ],
+  "marketplace_product_editor_option_delete": [
+   "marketplace_product_modifiers"
+  ],
+  "marketplace_product_editor_option_upsert": [
+   "marketplace_merchants",
+   "marketplace_product_modifiers",
+   "service_zones"
+  ],
+  "marketplace_product_editor_save": [
+   "marketplace_merchants",
+   "marketplace_product_modifier_groups",
+   "marketplace_product_modifiers",
+   "marketplace_products",
+   "service_zones"
+  ],
+  "marketplace_product_editor_set_recommended": [
+   "marketplace_product_cross_sells",
+   "marketplace_products"
+  ],
+  "marketplace_product_effective_price": [
+   "marketplace_products"
+  ],
+  "marketplace_products_require_options": [
+   "marketplace_product_modifier_groups",
+   "marketplace_product_modifiers"
+  ],
+  "marketplace_quote_order_v2": [
+   "marketplace_product_modifier_groups",
+   "marketplace_product_modifiers",
+   "marketplace_products"
+  ],
+  "marketplace_refund_cancel_text_v1": [
+   "marketplace_order_refunds"
+  ],
+  "marketplace_refund_send_v1": [
+   "push_server_config"
+  ],
+  "marketplace_refund_text_v1": [
+   "marketplace_order_refunds"
+  ],
+  "marketplace_refund_tick_v1": [
+   "marketplace_order_refunds",
+   "marketplace_orders"
+  ],
+  "marketplace_release_apply_payment": [
+   "delivery_requests",
+   "marketplace_order_driver_checks",
+   "marketplace_order_messages",
+   "marketplace_orders"
+  ],
+  "marketplace_release_recalc_financials": [
+   "marketplace_order_financials",
+   "marketplace_orders"
+  ],
+  "marketplace_report_weekly_cut": [
+   "account_runtime_bindings",
+   "marketplace_merchant_users",
+   "marketplace_weekly_cuts"
+  ],
+  "marketplace_restaurant_requirements": [
+   "marketplace_merchant_requirements"
+  ],
+  "marketplace_restaurant_zones": [
+   "account_runtime_bindings",
+   "marketplace_merchant_applications",
+   "marketplace_merchant_requirement_submissions",
+   "marketplace_merchant_requirements",
+   "marketplace_merchant_users",
+   "service_zones"
+  ],
+  "marketplace_review_transfer": [
+   "account_runtime_bindings",
+   "marketplace_merchant_users",
+   "marketplace_order_messages",
+   "marketplace_orders"
+  ],
+  "marketplace_saved_addresses_v2": [
+   "saved_addresses",
+   "service_zones",
+   "users"
+  ],
+  "marketplace_send_order_message": [
+   "account_runtime_bindings",
+   "marketplace_merchant_users",
+   "marketplace_order_messages",
+   "marketplace_orders"
+  ],
+  "marketplace_service_cover_v1": [
+   "marketplace_banners",
+   "marketplace_menu_sections",
+   "marketplace_merchants",
+   "marketplace_order_items",
+   "marketplace_orders",
+   "marketplace_plus_merchant_benefits",
+   "marketplace_product_modifier_groups",
+   "marketplace_product_modifiers",
+   "marketplace_products",
+   "marketplace_service_categories",
+   "service_zones"
+  ],
+  "marketplace_service_home_v1": [
+   "marketplace_banners",
+   "marketplace_categories",
+   "marketplace_home_sections",
+   "marketplace_merchants",
+   "marketplace_plus_merchant_benefits",
+   "marketplace_products",
+   "marketplace_service_categories",
+   "marketplace_settings",
+   "marketplace_zone_settings",
+   "service_zones",
+   "users"
+  ],
+  "marketplace_set_order_country": [
+   "service_zones"
+  ],
+  "marketplace_shipment_address_list_internal": [
+   "marketplace_shipment_addresses"
+  ],
+  "marketplace_shipment_fee_internal": [
+   "fare_rules",
+   "marketplace_merchants",
+   "service_zones"
+  ],
+  "marketplace_shipment_merchant_internal": [
+   "marketplace_merchants",
+   "marketplace_shipment_addresses"
+  ],
+  "marketplace_shipment_origin_internal": [
+   "marketplace_merchants",
+   "marketplace_shipment_addresses"
+  ],
+  "marketplace_shipment_rows_internal": [
+   "marketplace_courier_requests",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "marketplace_store_by_slug_v1": [
+   "account_runtime_bindings",
+   "marketplace_merchants",
+   "service_zones"
+  ],
+  "marketplace_store_open_v1": [
+   "marketplace_merchants",
+   "marketplace_settings",
+   "marketplace_zone_settings",
+   "service_zones"
+  ],
+  "marketplace_store_slug_v1": [
+   "marketplace_merchants"
+  ],
+  "marketplace_submit_merchant_application": [
+   "marketplace_merchant_applications",
+   "marketplace_merchant_users"
+  ],
+  "marketplace_submit_merchant_application_v2": [
+   "marketplace_merchant_applications",
+   "marketplace_merchant_requirement_submissions",
+   "marketplace_merchant_requirements",
+   "marketplace_merchant_users",
+   "service_zones"
+  ],
+  "marketplace_submit_order_review": [
+   "marketplace_order_reviews",
+   "marketplace_orders"
+  ],
+  "marketplace_submit_review": [
+   "marketplace_merchants",
+   "marketplace_order_items",
+   "marketplace_orders",
+   "marketplace_products",
+   "marketplace_reviews"
+  ],
+  "marketplace_transfer_missing_account_v1": [
+   "marketplace_merchant_bank_accounts",
+   "marketplace_merchants",
+   "service_zones"
+  ],
+  "marketplace_upsert_billing_profile": [
+   "marketplace_billing_profiles"
+  ],
+  "marketplace_validate_coupon": [
+   "marketplace_coupon_redemptions",
+   "marketplace_coupons",
+   "marketplace_merchants",
+   "service_zones"
+  ],
+  "marketplace_verify_order_code": [
+   "account_runtime_bindings",
+   "marketplace_order_financials",
+   "marketplace_orders"
+  ],
+  "marketplace_weekly_receipt_access": [
+   "account_runtime_bindings",
+   "marketplace_merchant_users",
+   "marketplace_weekly_cuts"
+  ],
+  "merchant_push_from_message_v1": [
+   "marketplace_orders"
+  ],
+  "merchant_push_from_order_v1": [
+   "marketplace_orders"
+  ],
+  "merchant_push_register_v1": [
+   "marketplace_merchant_users",
+   "merchant_push_tokens"
+  ],
+  "merchant_push_send_v1": [
+   "account_runtime_bindings",
+   "marketplace_merchant_users",
+   "merchant_push_tokens",
+   "push_server_config"
+  ],
+  "merchant_push_unregister_v1": [
+   "merchant_push_tokens"
+  ],
+  "merchant_shipment_address_delete_v1": [
+   "marketplace_shipment_addresses"
+  ],
+  "merchant_shipment_address_save_v1": [
+   "marketplace_shipment_addresses"
+  ],
+  "merchant_shipment_create_v1": [
+   "marketplace_courier_requests",
+   "marketplace_shipment_counters",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "merchant_shipment_detail_v1": [
+   "app_settings",
+   "driver_profiles",
+   "driver_vehicles",
+   "marketplace_courier_requests",
+   "ride_requests",
+   "shipment_photos",
+   "trips",
+   "users"
+  ],
+  "merchant_shipment_report_v1": [
+   "service_zones"
+  ],
+  "merchant_shipments_v1": [
+   "service_zones"
+  ],
+  "mirror_legacy_wallet_delta": [
+   "wallet_accounts"
+  ],
+  "mixed_wallet_guard": [
+   "service_zones"
+  ],
+  "mixed_wallet_held_total_v1": [
+   "mixed_payment_holds",
+   "ride_requests",
+   "service_zones"
+  ],
+  "mixed_wallet_hold_create": [
+   "mixed_payment_holds"
+  ],
+  "mixed_wallet_hold_release_request": [
+   "mixed_payment_holds"
+  ],
+  "mixed_wallet_hold_release_trip": [
+   "mixed_payment_holds"
+  ],
+  "mixed_wallet_trip_quote": [
+   "mixed_payment_holds"
+  ],
+  "moto_comfort_hours_ok_for_v1": [
+   "service_zones"
+  ],
+  "moto_comfort_window_open_for_v1": [
+   "account_runtime_bindings"
+  ],
+  "moto_trip_promised_umbrella_v1": [
+   "driver_offers",
+   "ride_requests",
+   "trips"
+  ],
+  "my_admin_wallet_adjustment_debts_v1": [
+   "cancellation_fee_debts",
+   "driver_profiles",
+   "ride_requests",
+   "service_zones",
+   "wallet_transactions"
+  ],
+  "my_benefits_overview": [
+   "benefit_driver_challenge_enrollments",
+   "benefit_programs",
+   "benefit_redemptions",
+   "benefit_user_coupons",
+   "driver_profiles",
+   "ride_requests",
+   "service_zones",
+   "trips",
+   "users"
+  ],
+  "my_cancellation_fee_debts_v1": [
+   "cancellation_fee_debts"
+  ],
+  "my_country_payments": [
+   "payment_transactions"
+  ],
+  "my_country_payments_v2": [
+   "payment_transactions"
+  ],
+  "my_country_wallet_topups": [
+   "wallet_topup_requests"
+  ],
+  "my_country_wallet_topups_v2": [
+   "wallet_topup_requests"
+  ],
+  "my_country_wallet_transactions": [
+   "wallet_transactions"
+  ],
+  "my_country_wallet_transactions_v2": [
+   "wallet_transactions"
+  ],
+  "my_current_country_deliveries": [
+   "delivery_requests"
+  ],
+  "my_current_country_deliveries_v2": [
+   "delivery_requests"
+  ],
+  "my_current_country_trips": [
+   "ride_requests",
+   "service_zones",
+   "trips"
+  ],
+  "my_current_country_trips_v2": [
+   "ride_requests",
+   "service_zones",
+   "trips"
+  ],
+  "my_delivery_driver_offers": [
+   "delivery_driver_offers",
+   "delivery_requests"
+  ],
+  "my_delivery_fixed_attempts_v1": [
+   "delivery_dispatch_attempts",
+   "delivery_requests"
+  ],
+  "my_document_review_status_v1": [
+   "document_review_cases"
+  ],
+  "my_driver_daily_income": [
+   "account_runtime_bindings",
+   "delivery_requests",
+   "driver_profiles",
+   "ride_requests",
+   "service_zones",
+   "trips"
+  ],
+  "my_driver_expiration_enforced": [
+   "account_runtime_bindings",
+   "driver_expiration_channel_settings"
+  ],
+  "my_driver_expiration_notices": [
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_profiles"
+  ],
+  "my_driver_heat_glow_v1": [
+   "account_runtime_bindings",
+   "driver_profiles",
+   "ride_requests",
+   "service_zones"
+  ],
+  "my_driver_heatmap_context": [
+   "account_runtime_bindings",
+   "driver_profiles",
+   "dynamic_pricing_channel_settings",
+   "ride_requests",
+   "service_zone_polygons",
+   "service_zones"
+  ],
+  "my_driver_onboarding_state": [
+   "driver_documents",
+   "driver_profiles",
+   "driver_service_preferences",
+   "driver_vehicles"
+  ],
+  "my_driver_priority_summary": [
+   "driver_priority_settings",
+   "driver_profiles"
+  ],
+  "my_driver_profile_photo_reupload_required": [
+   "driver_profiles"
+  ],
+  "my_driver_referral_status": [
+   "benefit_driver_referral_rewards",
+   "benefit_programs",
+   "benefit_referral_links",
+   "benefit_subscription_commissions",
+   "benefit_trip_referral_commissions",
+   "driver_profiles",
+   "driver_referral_codes",
+   "service_zones"
+  ],
+  "my_driver_renewal_v1": [
+   "driver_renewals"
+  ],
+  "my_driver_ride_money_v1": [
+   "driver_trip_commissions",
+   "ride_dispatch_attempts",
+   "ride_requests"
+  ],
+  "my_driver_subscription_state": [
+   "driver_subscription_history"
+  ],
+  "my_driver_work_modes_v1": [
+   "driver_profiles",
+   "driver_zone_subscriptions"
+  ],
+  "my_driver_work_permissions": [
+   "driver_profiles",
+   "driver_work_permissions",
+   "service_zones"
+  ],
+  "my_driver_zone_extra_trip_v1": [
+   "account_runtime_bindings",
+   "driver_zone_extra_awards"
+  ],
+  "my_driver_zone_extras_earned_v1": [
+   "driver_profiles",
+   "driver_zone_extra_awards",
+   "service_zones"
+  ],
+  "my_driver_zone_extras_for_requests_v1": [
+   "driver_profiles"
+  ],
+  "my_driver_zone_extras_v1": [
+   "driver_profiles",
+   "driver_zone_extra_areas",
+   "driver_zone_extra_awards",
+   "driver_zone_extra_demand_events",
+   "driver_zone_extra_places",
+   "driver_zone_extra_settings",
+   "driver_zone_extra_slots",
+   "service_zones"
+  ],
+  "my_identity_verification_status": [
+   "identity_verifications"
+  ],
+  "my_rating_summary": [
+   "users"
+  ],
+  "my_rating_summary_for": [
+   "ratings"
+  ],
+  "my_ride_payment_methods": [
+   "driver_profiles",
+   "users"
+  ],
+  "my_shipment_delivery_photo_v1": [
+   "account_runtime_bindings",
+   "marketplace_courier_requests",
+   "marketplace_merchant_users",
+   "marketplace_merchants",
+   "ride_requests",
+   "shipment_photos",
+   "trips"
+  ],
+  "nearby_online_driver_markers": [
+   "audit_test_group_members",
+   "audit_test_groups",
+   "driver_profiles",
+   "driver_vehicles"
+  ],
+  "notification_campaign_dispatch_internal": [
+   "audit_test_group_members",
+   "driver_partner_memberships",
+   "driver_profiles",
+   "native_push_tokens",
+   "notification_campaigns",
+   "notifications",
+   "push_subscriptions",
+   "users"
+  ],
+  "notification_runtime_channel": [
+   "delivery_requests",
+   "ride_requests",
+   "trips"
+  ],
+  "notification_schedule_assert_access": [
+   "service_zones"
+  ],
+  "notification_schedule_assert_capacity": [
+   "notification_schedules"
+  ],
+  "notification_schedule_audit": [
+   "admin_audit_log"
+  ],
+  "notification_schedule_default_timezone": [
+   "service_zones"
+  ],
+  "notification_schedule_row_json": [
+   "notification_schedule_runs",
+   "notification_schedules",
+   "partner_organizations",
+   "service_zones"
+  ],
+  "notification_schedules_run_due": [
+   "admin_users",
+   "notification_schedule_runs",
+   "notification_schedules",
+   "users"
+  ],
+  "notify_available_ride_to_drivers": [
+   "app_settings"
+  ],
+  "notify_driver_welcome_gift": [
+   "notifications"
+  ],
+  "notify_express_ad_revision": [
+   "express_ad_revisions",
+   "service_zones"
+  ],
+  "notify_ride_candidates": [
+   "notifications"
+  ],
+  "notify_ride_offer": [
+   "driver_profiles",
+   "notifications",
+   "ride_requests",
+   "users"
+  ],
+  "notify_service_message": [
+   "delivery_requests",
+   "notifications",
+   "trips"
+  ],
+  "parcel_arrival_guard_v1": [
+   "ride_requests"
+  ],
+  "parcel_driver_can_carry": [
+   "driver_parcel_vehicle_grants",
+   "driver_profiles",
+   "driver_vehicles",
+   "driver_work_permissions",
+   "ride_requests"
+  ],
+  "partner_add_driver": [
+   "driver_partner_memberships",
+   "driver_profiles",
+   "driver_subscription_payments",
+   "partner_organizations",
+   "users"
+  ],
+  "partner_approve_join_request": [
+   "driver_partner_join_requests",
+   "driver_partner_memberships",
+   "driver_profiles",
+   "partner_organizations"
+  ],
+  "partner_completed_plan_summary": [
+   "driver_subscription_payments",
+   "users"
+  ],
+  "partner_driver_list": [
+   "driver_partner_memberships",
+   "driver_profiles",
+   "partner_organizations",
+   "users"
+  ],
+  "partner_join_request_list": [
+   "driver_partner_join_requests",
+   "users"
+  ],
+  "partner_my_dashboard": [
+   "driver_partner_memberships",
+   "driver_subscription_payments",
+   "partner_organizations",
+   "partner_settlements",
+   "trips"
+  ],
+  "partner_save_branding": [
+   "partner_organizations"
+  ],
+  "partner_search_drivers": [
+   "driver_partner_join_requests",
+   "driver_partner_memberships",
+   "driver_profiles",
+   "partner_organizations",
+   "users"
+  ],
+  "partner_send_announcement": [
+   "driver_partner_memberships",
+   "driver_profiles",
+   "notifications",
+   "partner_organizations",
+   "users"
+  ],
+  "partner_set_membership_status": [
+   "driver_partner_memberships"
+  ],
+  "passenger_active_services_v1": [
+   "delivery_requests",
+   "driver_offers",
+   "driver_profiles",
+   "marketplace_merchants",
+   "marketplace_orders",
+   "ride_requests",
+   "trips"
+  ],
+  "passenger_active_trip_live_state": [
+   "driver_profiles",
+   "ride_requests",
+   "trips"
+  ],
+  "passenger_active_trip_live_state_v2": [
+   "driver_profiles",
+   "ride_requests",
+   "trips"
+  ],
+  "passenger_ads_v1": [
+   "passenger_landing_banners",
+   "service_zones"
+  ],
+  "passenger_ads_v2": [
+   "passenger_landing_banners"
+  ],
+  "passenger_benefits_v1": [
+   "benefit_coupon_reservations",
+   "benefit_programs",
+   "benefit_redemptions",
+   "benefit_user_coupons",
+   "marketplace_coupon_redemptions",
+   "marketplace_coupons",
+   "service_zones",
+   "trips",
+   "users"
+  ],
+  "passenger_can_view_payment_qr": [
+   "account_runtime_bindings",
+   "driver_profiles",
+   "ride_requests",
+   "trips"
+  ],
+  "passenger_cancellation_fee_due_v1": [
+   "trips"
+  ],
+  "passenger_extra_trip_status_v1": [
+   "account_runtime_bindings",
+   "app_settings",
+   "service_zones",
+   "users"
+  ],
+  "passenger_extra_trips_v1": [
+   "account_runtime_bindings",
+   "driver_profiles",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "passenger_fixed_dispatch_restart_v1": [
+   "ride_dispatch_attempts",
+   "ride_requests"
+  ],
+  "passenger_fixed_dispatch_state_v1": [
+   "app_settings",
+   "driver_profiles",
+   "ride_dispatch_attempts",
+   "ride_requests",
+   "users"
+  ],
+  "passenger_free_trip_background_v1": [
+   "passenger_free_trip_backgrounds",
+   "users"
+  ],
+  "passenger_home_feed_v1": [
+   "marketplace_merchants",
+   "passenger_home_sections"
+  ],
+  "passenger_home_sections_seed": [
+   "passenger_home_sections"
+  ],
+  "passenger_home_state": [
+   "delivery_requests",
+   "driver_offers",
+   "driver_profiles",
+   "ride_requests",
+   "saved_addresses",
+   "trips",
+   "users"
+  ],
+  "passenger_home_state_v2": [
+   "delivery_requests",
+   "driver_offers",
+   "driver_profiles",
+   "ride_requests",
+   "saved_addresses",
+   "trips",
+   "users"
+  ],
+  "passenger_identity_apply_v1": [
+   "app_settings",
+   "passenger_identity",
+   "passenger_identity_checks",
+   "users"
+  ],
+  "passenger_identity_enabled_for_v1": [
+   "account_runtime_bindings",
+   "app_settings"
+  ],
+  "passenger_identity_enabled_v1": [
+   "app_settings"
+  ],
+  "passenger_identity_job_v1": [
+   "app_settings",
+   "passenger_identity",
+   "passenger_identity_checks"
+  ],
+  "passenger_identity_lock_v1": [
+   "passenger_identity_failures"
+  ],
+  "passenger_identity_note_failure": [
+   "passenger_identity_failures"
+  ],
+  "passenger_identity_selfie_v1": [
+   "app_settings",
+   "passenger_identity",
+   "passenger_identity_checks"
+  ],
+  "passenger_identity_set_photo_v1": [
+   "users"
+  ],
+  "passenger_identity_state_v1": [
+   "passenger_identity",
+   "passenger_identity_checks"
+  ],
+  "passenger_identity_submit_v1": [
+   "passenger_identity",
+   "passenger_identity_checks"
+  ],
+  "passenger_landing_banners_v1": [
+   "passenger_landing_banners",
+   "service_zones"
+  ],
+  "passenger_live_offer_state": [
+   "driver_offers",
+   "driver_profiles",
+   "ride_requests",
+   "users"
+  ],
+  "passenger_live_offer_state_v2": [
+   "driver_offers",
+   "driver_profiles",
+   "ride_requests",
+   "users"
+  ],
+  "passenger_mixed_wallet_status_v1": [
+   "service_zones"
+  ],
+  "passenger_pending_ride_offers": [
+   "driver_offers",
+   "driver_profiles",
+   "ride_requests",
+   "users"
+  ],
+  "passenger_pending_umbrella_trip_v1": [
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "passenger_photo_apply_v1": [
+   "app_settings",
+   "passenger_identity",
+   "passenger_identity_checks"
+  ],
+  "passenger_photo_begin_v1": [
+   "app_settings",
+   "passenger_identity",
+   "passenger_identity_checks",
+   "users"
+  ],
+  "passenger_photo_reference_v1": [
+   "passenger_identity"
+  ],
+  "passenger_photo_skip_v1": [
+   "passenger_identity",
+   "passenger_identity_checks"
+  ],
+  "passenger_photo_state_v1": [
+   "passenger_identity"
+  ],
+  "passenger_set_profile_photo": [
+   "users"
+  ],
+  "passenger_submit_verification_document": [
+   "passenger_verification_documents",
+   "passenger_verification_settings"
+  ],
+  "passenger_trip_driver_payment_qr": [
+   "driver_profiles",
+   "ride_requests",
+   "trips"
+  ],
+  "passenger_verification_capture_enabled": [
+   "passenger_verification_settings"
+  ],
+  "passenger_verification_state": [
+   "passenger_verification_documents",
+   "passenger_verification_settings",
+   "users"
+  ],
+  "passenger_wallet_balance_v1": [
+   "service_zones"
+  ],
+  "pay_driver_subscription_with_country_wallet": [
+   "driver_profiles",
+   "driver_subscription_payments",
+   "driver_subscription_plans",
+   "service_zones",
+   "wallet_country_accounts",
+   "wallet_transactions"
+  ],
+  "pay_driver_subscription_with_wallet": [
+   "driver_profiles",
+   "driver_subscription_history",
+   "driver_subscription_payments",
+   "driver_subscription_plans",
+   "notifications",
+   "service_zones",
+   "wallet_accounts",
+   "wallet_transactions"
+  ],
+  "pending_rating_service_v2": [
+   "delivery_requests",
+   "ratings",
+   "ride_requests",
+   "trips"
+  ],
+  "pg_temp.parche": [
+   "marketplace_merchants",
+   "marketplace_orders"
+  ],
+  "pg_temp.patch_fn": [
+   "feature_switch_scopes"
+  ],
+  "phone_country_catalog": [
+   "service_countries"
+  ],
+  "phone_country_for_point": [
+   "service_countries",
+   "service_zones"
+  ],
+  "phone_signup_verification_v1": [
+   "app_settings",
+   "users"
+  ],
+  "phone_verification_required_for_user": [
+   "app_settings",
+   "users"
+  ],
+  "preview_settle_admin_adjustment_debts_v1": [
+   "wallet_transactions"
+  ],
+  "preview_settle_cancellation_debts_v1": [
+   "cancellation_fee_debts"
+  ],
+  "preview_simulate_driver_topup_v1": [
+   "account_runtime_bindings",
+   "driver_profiles",
+   "service_zones",
+   "wallet_transactions"
+  ],
+  "preview_simulate_extra_trip_prepay_v1": [
+   "account_runtime_bindings",
+   "app_feature_switch_log",
+   "app_settings",
+   "service_zones",
+   "users",
+   "wallet_transactions"
+  ],
+  "promote_queued_trip_v1": [
+   "driver_offers",
+   "driver_profiles",
+   "notifications",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "publish_due_scheduled_rides": [
+   "app_settings",
+   "ride_requests"
+  ],
+  "publish_verified_play_build": [
+   "app_releases",
+   "build_jobs"
+  ],
+  "push_close_signed_out_devices_v1": [
+   "native_push_tokens",
+   "push_subscriptions"
+  ],
+  "push_is_redundant_v1": [
+   "delivery_requests",
+   "marketplace_orders"
+  ],
+  "push_remember_session_v1": [
+   "native_push_tokens",
+   "push_subscriptions"
+  ],
+  "queue_android_internal_candidate_v1": [
+   "admin_users",
+   "android_single_app_candidates",
+   "app_release_gate",
+   "build_jobs",
+   "users"
+  ],
+  "queued_dispatch_candidates_v1": [
+   "app_settings",
+   "driver_profiles",
+   "driver_trip_view_presence",
+   "driver_zone_lock_exemptions",
+   "ride_requests",
+   "service_countries",
+   "service_zones",
+   "trips",
+   "users"
+  ],
+  "queued_dispatch_enabled_v1": [
+   "app_settings"
+  ],
+  "queued_dispatch_release_v1": [
+   "notifications",
+   "ride_requests"
+  ],
+  "quote_service_fare_for_location": [
+   "zone_service_catalog"
+  ],
+  "quote_service_fare_for_location_base": [
+   "app_settings",
+   "service_zones",
+   "zone_distance_fare_steps",
+   "zone_service_catalog"
+  ],
+  "quote_trip_benefit_amounts": [
+   "benefit_coupon_reservations",
+   "benefit_programs",
+   "benefit_user_coupons",
+   "ride_requests"
+  ],
+  "quote_whatsapp_preview_fixed_v1": [
+   "account_runtime_bindings",
+   "service_zones",
+   "zone_service_catalog"
+  ],
+  "rain_simulation_iquique_near_v1": [
+   "app_settings"
+  ],
+  "rain_surcharge_account_ok_v1": [
+   "account_runtime_bindings"
+  ],
+  "rain_surcharge_amount_v1": [
+   "app_settings",
+   "weather_status"
+  ],
+  "raise_emergency": [
+   "admin_users",
+   "delivery_requests",
+   "notifications",
+   "trips"
+  ],
+  "record_driver_trip_point": [
+   "trip_location_points",
+   "trips"
+  ],
+  "record_express_ad_event_v1": [
+   "driver_profiles",
+   "express_ad_events",
+   "passenger_landing_banners",
+   "users"
+  ],
+  "record_mapbox_usage": [
+   "map_provider_quota_control",
+   "map_provider_usage_report_guard"
+  ],
+  "record_notification_event": [
+   "notification_delivery_events",
+   "notifications"
+  ],
+  "refresh_driver_rating": [
+   "driver_profiles",
+   "ratings"
+  ],
+  "refresh_pending_offers_moto_umbrella": [
+   "driver_offers"
+  ],
+  "register_native_push_token": [
+   "native_push_tokens"
+  ],
+  "register_native_push_token_v2": [
+   "native_push_tokens"
+  ],
+  "register_push_subscription": [
+   "push_subscriptions"
+  ],
+  "release_benefit_coupon_for_cancelled_trip": [
+   "benefit_coupon_reservations",
+   "benefit_programs",
+   "benefit_user_coupons",
+   "ride_requests"
+  ],
+  "release_benefit_coupon_reservation": [
+   "benefit_coupon_reservations",
+   "benefit_user_coupons"
+  ],
+  "release_extra_moto_trip_hold": [
+   "extra_trip_holds"
+  ],
+  "release_extra_moto_trip_hold_on_complete": [
+   "extra_trip_holds"
+  ],
+  "release_reserved_driver_on_close": [
+   "driver_profiles",
+   "notifications",
+   "trips"
+  ],
+  "request_country_wallet_topup": [
+   "admin_users",
+   "notifications",
+   "users",
+   "wallet_topup_requests"
+  ],
+  "request_country_wallet_topup_v2": [
+   "admin_users",
+   "notifications",
+   "users",
+   "wallet_topup_requests"
+  ],
+  "request_driver_withdrawal_v2": [
+   "driver_profiles",
+   "users",
+   "wallet_country_accounts",
+   "wallet_withdrawal_requests"
+  ],
+  "request_driver_work_permission": [
+   "driver_profiles",
+   "driver_work_permissions"
+  ],
+  "request_my_driver_zone_change": [
+   "driver_profiles",
+   "driver_service_preferences",
+   "driver_vehicles",
+   "service_catalog",
+   "service_zones",
+   "users",
+   "zone_service_catalog"
+  ],
+  "request_trip_payment": [
+   "account_runtime_bindings",
+   "driver_profiles",
+   "ride_requests",
+   "trips"
+  ],
+  "request_wallet_withdrawal_v1": [
+   "driver_profiles",
+   "service_zones",
+   "wallet_withdrawal_requests",
+   "wallet_withdrawal_settings"
+  ],
+  "reserve_benefit_coupon_for_request": [
+   "benefit_coupon_reservations",
+   "benefit_programs",
+   "benefit_user_coupons",
+   "ride_requests",
+   "trips"
+  ],
+  "reserve_phone_otp_daily_slot": [
+   "phone_otp_provider_reservations"
+  ],
+  "resolve_current_runtime_environment": [
+   "account_runtime_bindings",
+   "audit_test_group_members",
+   "audit_test_groups"
+  ],
+  "ride_dispatch_candidates": [
+   "driver_distance_exemptions",
+   "driver_profiles",
+   "driver_work_permissions",
+   "users",
+   "zone_service_catalog"
+  ],
+  "ride_request_matches_user_scope": [
+   "ride_requests"
+  ],
+  "ride_request_service_active_guard_v1": [
+   "service_zones"
+  ],
+  "ride_request_view_count": [
+   "ride_request_views",
+   "ride_requests"
+  ],
+  "ride_request_viewers": [
+   "driver_profiles",
+   "ride_request_views",
+   "ride_requests",
+   "users"
+  ],
+  "round_driver_offer_fare": [
+   "ride_requests"
+  ],
+  "round_trip_final_fare": [
+   "ride_requests"
+  ],
+  "sales_advisor_me": [
+   "sales_advisors",
+   "sales_attributions",
+   "sales_payouts"
+  ],
+  "sales_advisor_people": [
+   "sales_attributions",
+   "sales_evidence",
+   "sales_payouts",
+   "users"
+  ],
+  "sales_attach_my_code": [
+   "driver_profiles",
+   "sales_advisors",
+   "sales_attributions"
+  ],
+  "sales_attribute_on_signup": [
+   "sales_advisors",
+   "sales_attributions"
+  ],
+  "sales_check_my_registration": [
+   "sales_advisors",
+   "sales_attributions",
+   "sales_evidence",
+   "sales_payouts",
+   "sales_verification_codes",
+   "users"
+  ],
+  "sales_code_preview": [
+   "sales_advisors"
+  ],
+  "sales_current_advisor_id": [
+   "sales_advisors"
+  ],
+  "sales_my_verification_code": [
+   "sales_attributions",
+   "sales_verification_codes"
+  ],
+  "sales_refresh_registration": [
+   "driver_profiles",
+   "sales_attributions",
+   "sales_payout_rules",
+   "sales_payouts",
+   "sales_verification_codes",
+   "users"
+  ],
+  "sales_submit_evidence": [
+   "sales_attributions",
+   "sales_evidence",
+   "sales_verification_codes"
+  ],
+  "same_operational_scope": [
+   "audit_test_group_members",
+   "audit_test_groups"
+  ],
+  "saved_address_set_zone_v1": [
+   "service_zones",
+   "users"
+  ],
+  "scheduled_fixed_price_enabled_v1": [
+   "service_zones"
+  ],
+  "seed_service_zone_rows": [
+   "service_zones",
+   "zone_service_catalog_base"
+  ],
+  "seed_zone_market_module_rows": [
+   "zone_market_module_env"
+  ],
+  "seed_zone_service_rows": [
+   "service_catalog",
+   "zone_service_catalog_base"
+  ],
+  "seed_zone_subscription_plans": [
+   "driver_subscription_plans"
+  ],
+  "seed_zone_subscription_settings": [
+   "driver_subscription_zone_settings"
+  ],
+  "select_ride_offer": [
+   "driver_offers",
+   "driver_profiles",
+   "notifications",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
+  "select_ride_offer_v2": [
+   "driver_offers"
+  ],
+  "send_trip_tracking_push": [
+   "native_push_tokens",
+   "push_server_config",
+   "trip_tracking_push_state",
+   "trips"
+  ],
+  "service_arrival_block_v1": [
+   "app_settings",
+   "delivery_requests",
+   "driver_profiles",
+   "marketplace_orders"
+  ],
+  "service_create_driver_subscription_payment": [
+   "driver_profiles",
+   "driver_subscription_payments",
+   "driver_subscription_plans",
+   "service_zones"
+  ],
+  "service_driver_exclusion_guard_v1": [
+   "service_driver_exclusions"
+  ],
+  "service_driver_free_v1": [
+   "delivery_requests",
+   "trips"
+  ],
+  "service_expire_pending_driver_subscription_payments": [
+   "driver_subscription_payments"
+  ],
+  "service_finalize_driver_subscription_payment": [
+   "driver_subscription_history",
+   "driver_subscription_payments",
+   "driver_subscription_plans",
+   "driver_zone_subscriptions",
+   "service_zones"
+  ],
+  "service_finalize_verified_cancellation_debt_gateway": [
+   "account_runtime_bindings",
+   "cancellation_fee_debts",
+   "notifications",
+   "wallet_gateway_checkouts"
+  ],
+  "service_finalize_verified_extra_trip_prepay": [
+   "notifications",
+   "wallet_gateway_checkouts",
+   "wallet_transactions"
+  ],
+  "service_finalize_verified_wallet_gateway": [
+   "notifications",
+   "wallet_gateway_checkouts",
+   "wallet_topup_requests",
+   "wallet_transactions"
+  ],
+  "service_group_soon_v1": [
+   "service_catalog",
+   "zone_service_catalog"
+  ],
+  "service_marketplace_global_qr_claim": [
+   "marketplace_orders"
+  ],
+  "service_marketplace_global_qr_finish": [
+   "marketplace_orders"
+  ],
+  "service_marketplace_global_qr_save": [
+   "marketplace_orders"
+  ],
+  "service_marketplace_merchant_mp_delete": [
+   "marketplace_merchant_mp_credentials"
+  ],
+  "service_marketplace_merchant_mp_get": [
+   "marketplace_merchant_mp_credentials"
+  ],
+  "service_marketplace_merchant_mp_save": [
+   "marketplace_merchant_mp_credentials",
+   "marketplace_merchants"
+  ],
+  "service_order_refund_claim_v1": [
+   "marketplace_order_refunds",
+   "marketplace_orders"
+  ],
+  "service_order_refund_result_v1": [
+   "marketplace_order_refunds",
+   "marketplace_orders"
+  ],
+  "service_set_zone_payment_provider_settings": [
+   "service_zones"
+  ],
+  "service_zone_id_for_point": [
+   "service_countries",
+   "service_zone_polygons",
+   "service_zones"
+  ],
+  "set_delivery_currency_from_zone": [
+   "driver_profiles",
+   "marketplace_orders",
+   "service_zones",
+   "users"
+  ],
+  "set_driver_offer_moto_umbrella": [
+   "driver_profiles",
+   "ride_requests"
+  ],
+  "set_driver_zone_from_location": [
+   "service_zones"
+  ],
+  "set_my_driver_payment_methods": [
+   "driver_profiles",
+   "users"
+  ],
+  "set_my_driver_work_modes_v1": [
+   "driver_profiles",
+   "driver_work_modes"
+  ],
+  "set_my_identity_card_type_v1": [
+   "document_review_card_types"
+  ],
+  "set_my_payment_qr_path": [
+   "driver_profiles"
+  ],
+  "set_my_preferred_ride_payment_method": [
+   "users"
+  ],
+  "set_my_zone_from_location": [
+   "users"
+  ],
+  "set_payment_country": [
+   "delivery_requests",
+   "ride_requests",
+   "service_zones",
+   "trips"
+  ],
+  "set_ride_dispatch_ring": [
+   "app_settings"
+  ],
+  "set_ride_zone_from_pickup": [
+   "service_zones"
+  ],
+  "set_subscription_record_zone": [
+   "driver_subscription_plans"
+  ],
+  "set_wallet_topup_context": [
+   "driver_profiles",
+   "service_zones",
+   "users"
+  ],
+  "set_wallet_transaction_country": [
+   "admin_users",
+   "delivery_requests",
+   "driver_profiles",
+   "driver_subscription_payments",
+   "driver_subscription_plans",
+   "notifications",
+   "ride_requests",
+   "service_zones",
+   "trips",
+   "users",
+   "wallet_topup_requests"
+  ],
+  "settle_driver_benefit_referrals": [
+   "benefit_driver_referral_rewards",
+   "benefit_programs",
+   "benefit_referral_links",
+   "benefit_trip_referral_commissions",
+   "ride_requests",
+   "service_zones",
+   "trips",
+   "wallet_transactions"
+  ],
+  "settle_mixed_wallet_part_v1": [
+   "mixed_payment_holds",
+   "trips",
+   "wallet_country_accounts",
+   "wallet_transactions"
+  ],
+  "settle_trip_benefits_for_payment": [
+   "benefit_coupon_reservations",
+   "benefit_driver_challenge_awards",
+   "benefit_driver_challenge_enrollments",
+   "benefit_driver_trip_credits",
+   "benefit_programs",
+   "benefit_redemptions",
+   "benefit_user_coupons",
+   "payment_transactions",
+   "ride_requests",
+   "service_zones",
+   "trips",
+   "users",
+   "wallet_transactions"
+  ],
+  "settle_trip_commission_for_payment": [
+   "driver_trip_commissions",
+   "payment_transactions",
+   "trips",
+   "wallet_transactions"
+  ],
+  "settle_wallet_payment": [
+   "app_settings",
+   "delivery_requests",
+   "notifications",
+   "payment_transactions",
+   "ride_requests",
+   "trips",
+   "wallet_country_accounts",
+   "wallet_transactions"
+  ],
+  "settlement_mode_v1": [
+   "service_zones"
+  ],
+  "shared_shipment_proof_path_v1": [
+   "shipment_photos",
+   "trip_share_links",
+   "trips"
+  ],
+  "shipment_photo_admin_ok_internal": [
+   "admin_users",
+   "users"
+  ],
+  "shipment_photo_readable_v1": [
+   "account_runtime_bindings",
+   "marketplace_courier_requests",
+   "marketplace_merchant_users",
+   "marketplace_merchants",
+   "marketplace_order_photos",
+   "marketplace_orders",
+   "ride_requests",
+   "shipment_photos",
+   "trips"
+  ],
+  "sim_move_drivers_v1": [
+   "app_settings",
+   "driver_profiles",
+   "trips"
+  ],
+  "skip_admin_notice_in_express_v1": [
+   "admin_push_tokens",
+   "admin_users"
+  ],
+  "skip_merchant_courier_notification": [
+   "ride_requests",
+   "trips"
+  ],
+  "special_fare_for_my_route": [
+   "account_runtime_bindings",
+   "service_zones"
+  ],
+  "special_fare_for_route": [
+   "fare_special_zones"
+  ],
+  "start_fixed_dispatch": [
+   "ride_requests"
+  ],
+  "start_my_driver_photo_renewal_v1": [
+   "driver_profiles"
+  ],
+  "start_trip_with_pin": [
+   "notifications",
+   "trips"
+  ],
+  "start_trip_with_pin_v2": [
+   "trips"
+  ],
+  "stream_call_mode_v1": [
+   "stream_call_health"
+  ],
+  "stream_call_report_v1": [
+   "stream_call_emergencies",
+   "stream_call_health"
+  ],
+  "submit_ad_inquiry": [
+   "ad_inquiries"
+  ],
+  "submit_driver_onboarding": [
+   "account_runtime_bindings",
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_profiles",
+   "driver_service_preferences",
+   "driver_vehicles",
+   "identity_verifications",
+   "service_catalog",
+   "service_countries",
+   "service_zones",
+   "zone_service_catalog"
+  ],
+  "submit_driver_onboarding_v2": [
+   "service_countries",
+   "service_zones"
+  ],
+  "submit_driver_web_onboarding": [
+   "driver_profiles",
+   "service_countries",
+   "service_zones"
+  ],
+  "submit_my_vehicle_photo_v1": [
+   "driver_vehicle_photo_reviews",
+   "driver_vehicles"
+  ],
+  "subscription_flags_for_driver_v1": [
+   "driver_subscription_zone_settings"
+  ],
+  "subscription_group_flags": [
+   "driver_subscription_partner_settings",
+   "driver_subscription_zone_settings"
+  ],
+  "subscription_group_for_driver": [
+   "driver_partner_memberships",
+   "driver_subscription_partner_settings",
+   "partner_organizations"
+  ],
+  "subscription_group_seed_partner_v1": [
+   "driver_subscription_partner_settings",
+   "driver_subscription_plans",
+   "driver_subscription_zone_settings",
+   "partner_organizations",
+   "service_zones"
+  ],
+  "sync_app_release_gate_from_build": [
+   "app_release_gate",
+   "build_jobs"
+  ],
+  "sync_benefit_program_marketplace_coupon": [
+   "marketplace_coupons",
+   "service_zones"
+  ],
+  "sync_delivery_runtime_channel": [
+   "marketplace_orders"
+  ],
+  "sync_driver_zone_subscription": [
+   "driver_subscription_payments",
+   "driver_subscription_plans",
+   "driver_zone_subscriptions",
+   "service_zones"
+  ],
+  "sync_google_play_production_releases": [
+   "android_play_production_sync",
+   "android_single_app_candidates",
+   "app_release_gate",
+   "build_jobs"
+  ],
+  "sync_marketplace_delivery_priority": [
+   "marketplace_orders"
+  ],
+  "sync_my_verified_phone": [
+   "app_settings",
+   "service_countries",
+   "users"
+  ],
+  "sync_payment_runtime_channel": [
+   "delivery_requests",
+   "trips",
+   "wallet_country_accounts"
+  ],
+  "sync_trip_runtime_channel": [
+   "ride_requests"
+  ],
+  "sync_wallet_transaction_runtime_channel": [
+   "delivery_requests",
+   "trips"
+  ],
+  "trg_document_review_case_card_type": [
+   "document_review_card_types"
+  ],
+  "trg_driver_auto_approval_outcome": [
+   "driver_auto_approval_decisions"
+  ],
+  "trg_driver_document_reads_clear": [
+   "driver_document_reads"
+  ],
+  "trg_driver_renewal_close": [
+   "driver_renewals"
+  ],
+  "trip_auto_chat_message_v1": [
+   "app_settings",
+   "ride_requests",
+   "users"
+  ],
+  "trip_counterpart_phone": [
+   "trips",
+   "users"
+  ],
+  "trip_integrity_evaluate": [
+   "ride_requests",
+   "trip_integrity_flags",
+   "trip_location_points",
+   "trips"
+  ],
+  "trip_share_private.create_trip_share_link_impl": [
+   "app_settings",
+   "trip_share_links",
+   "trips"
+  ],
+  "trip_share_private.get_shared_trip_impl": [
+   "driver_profiles",
+   "driver_vehicles",
+   "marketplace_courier_requests",
+   "marketplace_merchants",
+   "ride_requests",
+   "shipment_photos",
+   "trip_share_links",
+   "trips",
+   "users"
+  ],
+  "trip_tracking_payload": [
+   "driver_profiles",
+   "driver_vehicles",
+   "ride_requests",
+   "trip_tracking_push_state",
+   "trips",
+   "users"
+  ],
+  "trips_tracking_push_status_trigger": [
+   "trip_tracking_push_state"
+  ],
+  "unregister_native_push_token": [
+   "native_push_tokens"
+  ],
+  "unregister_push_subscription": [
+   "push_subscriptions"
+  ],
+  "update_my_driver_documents_for_review": [
+   "driver_auto_approval_decisions",
+   "driver_document_reads",
+   "driver_documents",
+   "driver_profiles",
+   "driver_renewals"
+  ],
+  "update_my_driver_profile_photo_for_review": [
+   "driver_profiles",
+   "driver_renewals"
+  ],
+  "update_my_driver_vehicle_for_review": [
+   "driver_profiles",
+   "driver_vehicles"
+  ],
+  "update_my_driver_vehicle_services_for_review": [
+   "driver_profiles",
+   "driver_service_preferences",
+   "service_catalog",
+   "zone_service_catalog"
+  ],
+  "validate_benefit_coupon": [
+   "benefit_coupon_reservations",
+   "benefit_programs",
+   "benefit_user_coupons",
+   "service_zones",
+   "trips"
+  ],
+  "wallet_balance_guard": [
+   "service_zones"
+  ],
+  "wallet_committed_rides_v1": [
+   "payment_transactions",
+   "ride_requests",
+   "trips"
+  ],
+  "wallet_debt_limit_status_v1": [
+   "cancellation_fee_debts",
+   "service_zones"
+  ],
+  "wallet_demo_topup": [
+   "wallet_country_accounts",
+   "wallet_transactions"
+  ],
+  "weather_metar_classify_v1": [
+   "weather_rain_log",
+   "weather_status"
+  ],
+  "weather_metar_tick_v1": [
+   "weather_rain_log",
+   "weather_status"
+  ],
+  "whatsapp_requirement_v1": [
+   "app_settings",
+   "users",
+   "whatsapp_verification_events"
+  ],
+  "whatsapp_verification_account_v1": [
+   "app_settings",
+   "users"
+  ],
+  "whatsapp_verification_status_v1": [
+   "account_runtime_bindings",
+   "app_settings",
+   "users"
+  ],
+  "work_permission_service_enabled": [
+   "marketplace_merchants",
+   "marketplace_settings",
+   "service_catalog",
+   "service_zones",
+   "zone_service_catalog"
+  ],
+  "zone_market_modules_state_v1": [
+   "zone_market_module_env"
+  ],
+  "zone_payment_methods_for_context": [
+   "payment_method_catalog",
+   "ride_requests",
+   "service_zones",
+   "trips",
+   "users",
+   "zone_payment_methods"
+  ],
+  "zone_period_start_v1": [
+   "service_zones"
+  ],
+  "zone_ride_payment_methods": [
+   "payment_method_catalog",
+   "zone_payment_methods"
+  ],
+  "zone_service_bar_order_v1": [
+   "zone_service_bar_order"
+  ],
+  "zone_service_catalog": [
+   "zone_service_catalog_base"
+  ],
+  "zone_services_live_touch_v1": [
+   "service_zones",
+   "zone_services_live"
+  ]
+ }
+}
