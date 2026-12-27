@@ -47,7 +47,10 @@ const LICENSE_PROMPT = [
 function promptFor(cardType: string | null, images: number): string {
   if (cardType === 'old') return `${PROMPT}\n${CARD_PROMPT_OLD}`;
   if (cardType === 'new') return `${PROMPT}\n${CARD_PROMPT_NEW}`;
-  if (cardType === 'license') return `${PROMPT}\n${LICENSE_PROMPT}`;
+  if (cardType === 'license') {
+    const both = 'Recibes DOS imágenes de la misma licencia, primero el frente y después el reverso: las fechas pueden estar en cualquiera de las dos caras.';
+    return `${PROMPT}\n${LICENSE_PROMPT}${images > 1 ? `\n${both}` : ''}`;
+  }
   return images > 1 ? `${PROMPT}\nRecibes frente y reverso del mismo documento; une los datos de ambas caras.` : PROMPT;
 }
 
@@ -168,18 +171,21 @@ async function processJob(admin: any, job: any, geminiKey: string, pepper: strin
     const mime = sniffImage(bytes);
     if (!mime) return await fail('invalid_image');
     const images = [{ mime, b64: toBase64(bytes) }];
-    let backBytes: Uint8Array | null = null;
-    // Reverso (solo carnet): obligatorio en el antiguo, opcional en el nuevo. Si no se puede leer, sigue con el frente.
-    if (job.kind === 'identity_card' && job.back_path && job.back_path !== job.front_path) {
+    // Reverso; null si no hay o no se puede leer (sigue solo con el frente).
+    const readBack = async (): Promise<Uint8Array | null> => {
+      if (!job.back_path || job.back_path === job.front_path) return null;
       try {
         const bd = await admin.storage.from(BUCKET).download(String(job.back_path));
-        if (!bd.error && bd.data) {
-          const bb = new Uint8Array(await bd.data.arrayBuffer());
-          const bm = bb.length <= MAX_BYTES ? sniffImage(bb) : null;
-          if (bm) { images.push({ mime: bm, b64: toBase64(bb) }); backBytes = bb; }
-        }
-      } catch { /* sigue solo con el frente */ }
-    }
+        if (bd.error || !bd.data) return null;
+        const bb = new Uint8Array(await bd.data.arrayBuffer());
+        const bm = bb.length <= MAX_BYTES ? sniffImage(bb) : null;
+        if (!bm) return null;
+        images.push({ mime: bm, b64: toBase64(bb) });
+        return bb;
+      } catch { return null; }
+    };
+    // Carnet: obligatorio en el antiguo, opcional en el nuevo. Licencia: solo si hace falta (más abajo).
+    const backBytes = job.kind === 'identity_card' ? await readBack() : null;
     const cardType = job.kind === 'driver_license' ? 'license'
       : job.kind === 'identity_card' && (job.card_type === 'old' || job.card_type === 'new') ? job.card_type : null;
 
@@ -189,6 +195,7 @@ async function processJob(admin: any, job: any, geminiKey: string, pepper: strin
     let cost = DIDIT_COST_USD;
     let inTok = 0;
     let outTok = 0;
+    let calls = 1;
     if (!d) {
       readerModel = MODEL;
       let g = await callGemini(geminiKey, images, cardType, true);
@@ -202,6 +209,22 @@ async function processJob(admin: any, job: any, geminiKey: string, pepper: strin
       outTok = (Number(usage.candidatesTokenCount) || 0) + (Number(usage.thoughtsTokenCount) || 0);
       if (!parsed.ok) return await fail(parsed.error, 1);
       d = parsed.data;
+      // Licencia de Chile sin vencimiento en el frente: se lee otra vez con el reverso y solo se toman las fechas.
+      if (cardType === 'license' && d.is_identity_document && d.country === 'CL' && !d.expiry_date && await readBack()) {
+        const g2 = await callGemini(geminiKey, images, cardType, true);
+        if (g2.status === 200 || g2.timedOut) calls = 2;
+        const both = g2.status === 200 ? parseGeminiResponse(g2.body) : null;
+        const used = g2.body?.usageMetadata ?? {};
+        cost += g2.status === 200 ? estimateCostUsd(used, MODEL) : 0;
+        inTok += Number(used.promptTokenCount) || 0;
+        outTok += (Number(used.candidatesTokenCount) || 0) + (Number(used.thoughtsTokenCount) || 0);
+        if (both?.ok && both.data.is_identity_document && both.data.country === 'CL' && both.data.document_type === 'licencia_conducir') {
+          for (const field of ['issue_date', 'expiry_date']) {
+            d[field] = both.data[field];
+            d.confidence[field] = both.data.confidence[field];
+          }
+        }
+      }
     }
     const latency = Date.now() - started;
 
@@ -259,7 +282,7 @@ async function processJob(admin: any, job: any, geminiKey: string, pepper: strin
         latency_ms: latency,
         input_tokens: inTok,
         output_tokens: outTok,
-        calls_spent: 1,
+        calls_spent: calls,
       },
     });
     if (error || !fin || fin.ok !== true) return await fail('finish_failed', 1);
