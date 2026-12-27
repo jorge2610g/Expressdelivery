@@ -20,7 +20,7 @@ bool driverAutoVerification(dynamic rpcResult) =>
 
 /// Mensaje del servidor que hay que mostrar tal cual, también en Producción.
 String? driverRenewalRejection(Object error) => RegExp(
-      r'(Termina tu servicio antes de cambiar tu|Ya estamos verificando tu cambio anterior)[^.]*\.(?: Espera un momento\.)?',
+      r'(Termina tu servicio antes de cambiar tu|Ya estamos verificando tu cambio anterior|Toma una foto nueva)[^.]*\.(?: Espera un momento\.)?',
     ).firstMatch(error.toString())?.group(0);
 
 /// Lo que un conductor aprobado renueva sin salir de línea.
