@@ -784,7 +784,9 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
           onDecrement: _decrementCartProduct,
         ),
       ),
-    ).then((_) => setState(() {}));
+    ).then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   bool _openingCart = false;
@@ -1379,7 +1381,9 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
           cartCount: () => cartCount,
         ),
       ),
-    ).then((_) => setState(() {}));
+    ).then((_) {
+      if (mounted) setState(() {});
+    });
   }
 }
 
@@ -3456,7 +3460,9 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
                                     cartCount: widget.cartCount,
                                   ),
                                 ),
-                              ).then((_) => setState(() {})),
+                              ).then((_) {
+                                if (mounted) setState(() {});
+                              }),
                             ),
                           ),
                         ),

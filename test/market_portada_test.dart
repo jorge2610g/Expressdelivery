@@ -233,6 +233,34 @@ void main() {
     await tester.pump(const Duration(seconds: 60));
   }
 
+  // Si la portada ya no existe al cerrar la pantalla de encima, no falla.
+  for (final (name, target) in [
+    ('el local', find.text('Todos los restaurantes')),
+    ('el producto', find.text('Pizza familiar')),
+  ]) {
+    testWidgets('cerrar $name sin la portada montada no falla', (tester) async {
+      await open(tester, FakeMarket());
+      final page = find.byType(ExpressDeliveryV2Page);
+      final home = ModalRoute.of(tester.element(page))!;
+      final navigator = Navigator.of(tester.element(page));
+      await tester.tap(
+        name == 'el local' ? find.text('Sushi Mar').last : target.first,
+      );
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(home.isCurrent, isFalse);
+      navigator.removeRoute(home);
+      await tester.pump();
+      navigator.pop();
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    });
+  }
+
   testWidgets('portada de Restaurante con todas sus partes', (tester) async {
     await open(tester, FakeMarket());
     expect(tester.takeException(), isNull);

@@ -56,7 +56,7 @@ function ts(value: unknown) {
 }
 
 function transientNetwork(message: string) {
-  return /failed to fetch|software caused connection abort|connection (reset|closed|refused)|socketexception|timeout|timed out|network is unreachable|clientexception: connection/i.test(message);
+  return /failed to fetch|software caused connection abort|connection (reset|closed|refused)|socketexception|timeout|timed out|network is unreachable|clientexception: connection|failed host lookup|handshakeexception/i.test(message);
 }
 
 function keyOf(row: any) {
@@ -190,8 +190,11 @@ Deno.serve(async (req: Request) => {
       (e: any) => e.environment === 'production',
     );
 
-    for (const row of productionUserErrors.filter(
+    const productionFatals = productionUserErrors.filter(
       (e: any) => e.level === 'fatal',
+    );
+    for (const row of productionFatals.filter(
+      (e: any) => !transientNetwork(e.message),
     )) {
       confirmed.push({
         code: 'REAL_USER_PRODUCTION_FATAL',
@@ -202,6 +205,38 @@ Deno.serve(async (req: Request) => {
         build_number: row.build_number,
         evidence: productionKeyOf(row),
       });
+    }
+
+    // Un fatal de red suele ser la conexión del teléfono: no confirma falla.
+    // Solo avisa si les pasa a 3 o más usuarios distintos en la ventana.
+    const networkFatals = productionFatals.filter((e: any) =>
+      transientNetwork(e.message)
+    );
+    const networkFatalUsers = new Set(
+      networkFatals.map((e: any) => e.user_id),
+    ).size;
+    if (networkFatalUsers >= 3) {
+      const first = networkFatals[0];
+      warnings.push({
+        code: 'REAL_USER_PRODUCTION_NETWORK_FATAL',
+        count: networkFatals.length,
+        users: networkFatalUsers,
+        at: first.created_at,
+        source: first.source,
+        event_name: first.event_name,
+        message: first.message,
+        build_number: first.build_number,
+      });
+    } else {
+      for (const row of networkFatals) {
+        transient.push({
+          code: 'TRANSIENT_NETWORK',
+          at: row.created_at,
+          source: row.source,
+          event_name: row.event_name,
+          message: row.message,
+        });
+      }
     }
 
     const productionGrouped = new Map<string, any[]>();
@@ -417,7 +452,9 @@ Deno.serve(async (req: Request) => {
       warning_count: monitorErrors.filter((e: any) => e.level === 'warning').length,
       qa_error_count: monitorErrors.length,
       real_user_error_count: realUserErrors.length,
-      real_user_production_error_count: productionUserErrors.length,
+      real_user_production_error_count: productionUserErrors.filter(
+        (e: any) => e.level === 'error' || e.level === 'fatal',
+      ).length,
       real_user_production_fatal_count: productionUserErrors.filter(
         (e: any) => e.level === 'fatal',
       ).length,
