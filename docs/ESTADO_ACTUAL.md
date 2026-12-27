@@ -25,6 +25,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## En espera del próximo APK
 
+- **Otra foto de perfil: hay que tomarla de verdad (2026-12-27).** `20270118000000_foto_perfil_nueva_obligatoria` aplicada: el servidor ya rechaza la misma foto, también en las APK actuales. La pantalla corregida llega a la web al unir y a Android con el próximo APK.
 - **Registro de conductor nuevo (2026-12-27).** Una pantalla por paso, aprobado por el propietario (`ESPECIFICACION.md` 4.25). La web lo recibe al unir; Android, con el próximo APK. Mismos datos y misma base de datos. Probado con un servidor simulado de principio a fin (Bolivia y Chile, con y sin Socure); falta un registro real en un teléfono.
 - **Socure para conductores de Chile, encendido solo en Prueba (#1266).** Con permiso del propietario, el 2026-12-27 se aplicó `20270105000000_socure_conductores_chile` (en la base, `20261227075202`) y se desplegaron `socure-docv-start` v21 (con JWT), `socure-docv-webhook` v23 (sin JWT) y `driver-auto-approval-run` v86 (con JWT, como antes), idénticas al repositorio. La pantalla en Android llega con el próximo APK.
   - Producción apagada hasta que el propietario escriba «enciéndelo». En Iquique hay que encender `socure_docv_enabled` y también la aprobación automática y la lectura de documentos, hoy apagadas.
