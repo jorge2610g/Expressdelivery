@@ -29,7 +29,7 @@ class MapaTest(unittest.TestCase):
         }.items():
             (self.r / ruta).parent.mkdir(parents=True, exist_ok=True)
             (self.r / ruta).write_text(texto)
-        self.m = mapa.Mapa(self.r, BD)
+        self.m = mapa.Mapa((self.r,), BD)
 
     def test_conexiones(self):
         self.assertEqual(set(self.m.usa['lib/a.dart']), {'lib/b.dart', 'lib/c_stub.dart', 'lib/c_io.dart'})
@@ -47,17 +47,32 @@ class MapaTest(unittest.TestCase):
         self.assertEqual(self.m.pruebas('lib/core/d.dart'), ['test/x_test.dart'])
         self.assertEqual(self.m.pruebas('lib/b.dart'), [])
 
+    def test_varios_repositorios(self):
+        panel = self.r / 'panel'
+        (panel / 'lib').mkdir(parents=True)
+        (panel / 'pubspec.yaml').write_text('name: adminexpress\n')
+        (panel / 'lib/a.dart').write_text("import 'package:adminexpress/b.dart';\nf() { x.functions.invoke('pago'); }\n")
+        (panel / 'lib/b.dart').write_text("g() => x.rpc('pedir');\n")
+        (self.r / 'pubspec.yaml').write_text('name: expressdelivery\n')
+        solo = mapa.Mapa((panel,), {**BD, 'edge_functions': {'pago': ['pagos']}})
+        self.assertEqual(set(solo.usa['lib/a.dart']), {'lib/b.dart', 'edge:pago'})
+        self.assertIn('lib/a.dart', solo.alcance('tabla:pagos'))
+        juntos = mapa.Mapa((panel, self.r), BD)
+        self.assertEqual(set(juntos.usado['tabla:pedidos']),
+                         {'Adminexpress/lib/b.dart', 'Expressdelivery/lib/core/d.dart', 'edge:pago'})
+        self.assertIn('Adminexpress/lib/b.dart', juntos.usa['Adminexpress/lib/a.dart'])
+
     def test_huella_cambia_con_la_migracion(self):
-        antes = mapa.huella_bd(self.r)
+        antes = mapa.huella_bd((self.r,))
         (self.r / 'supabase/migrations/2.sql').write_text('x')
-        self.assertNotEqual(antes, mapa.huella_bd(self.r))
+        self.assertNotEqual(antes, mapa.huella_bd((self.r,)))
 
     def test_sin_graphify_usa_lo_guardado(self):
         g = self.r / 'g.json'
         g.write_text('{"huella": "vieja", "funciones_sql": {"f": ["t"]}}')
         original, mapa.graphify = mapa.graphify, lambda: None
         self.addCleanup(setattr, mapa, 'graphify', original)
-        self.assertEqual(mapa.base_datos(self.r, g, self.r / 'l')['funciones_sql'], {'f': ['t']})
+        self.assertEqual(mapa.base_datos((self.r,), g, self.r / 'l')['funciones_sql'], {'f': ['t']})
 
 
 if __name__ == '__main__':

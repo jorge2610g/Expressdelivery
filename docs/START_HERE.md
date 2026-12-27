@@ -53,7 +53,7 @@ Cuatro maquetas son la guía de las pantallas: pasajero, conductor, restaurante 
 
 ## 7. Mapa del código
 
-Para ir directo a algo concreto, usar el mapa (skill `mapa-codigo`): `python3 scripts/mapa_codigo/mapa.py buscar billetera`, `ver <archivo>` o `impacto <archivo o tabla>`. La app se lee en cada consulta y las tablas se recalculan solas si cambian las migraciones.
+Para ir directo a algo concreto, usar el mapa (skill `mapa-codigo`): `python3 scripts/mapa_codigo/mapa.py buscar billetera`, `ver <archivo>` o `impacto <archivo o tabla>`. La app se lee en cada consulta y las tablas se recalculan solas si cambian las migraciones. Con `--todos` une este repositorio, Adminexpress y Express_Restaurante.
 
 | Ruta | Contenido |
 |---|---|
