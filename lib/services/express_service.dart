@@ -1496,7 +1496,7 @@ class ExpressService {
           fileOptions: FileOptions(contentType: contentType, cacheControl: '0'),
         );
     final verdict = await checkDriverPhoto(path);
-    if (!verdict.usable) throw DriverPhotoRejected(verdict.message);
+    if (!verdict.accepted) throw DriverPhotoRejected(verdict.message);
     final renewal = await supabase.rpc(
       'start_my_driver_photo_renewal_v1',
       params: {'p_profile_photo_path': path},

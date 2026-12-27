@@ -15,9 +15,10 @@ void main() {
   test('lee la respuesta y, si es rara, la foto sigue', () {
     final bad = DriverPhotoVerdict.from(
         {'ok': true, 'accepted': false, 'last': false, 'message': 'Sales sin polera.'});
-    expect(bad.usable, isFalse);
+    expect(bad.accepted, isFalse);
+    expect(bad.wait, isFalse);
     expect(bad.message, 'Sales sin polera.');
-    expect(DriverPhotoVerdict.from({'ok': true, 'accepted': false, 'last': true}).usable, isTrue);
+    expect(DriverPhotoVerdict.from({'ok': true, 'accepted': false, 'wait_minutes': 10}).wait, isTrue);
     for (final raw in [null, 'x', <String, dynamic>{}, {'ok': false}, {'ok': true, 'accepted': true}]) {
       expect(DriverPhotoVerdict.from(raw).accepted, isTrue);
     }
@@ -82,11 +83,18 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('tercera foto que no cumple: sigue, a revisión', (tester) async {
-    final last = await open(
-        tester, (_) async => const DriverPhotoVerdict.rejected('Muy oscura', last: true));
+  testWidgets('sin intentos: dice que espere y no envía la foto', (tester) async {
+    final out = await open(
+        tester,
+        (_) async => const DriverPhotoVerdict.rejected(
+            'Muy oscura. Ya usaste tus 5 intentos. Vuelve a intentarlo en 10 minutos.',
+            wait: true));
     await take(tester);
-    expect(last.single, isNotNull);
+    expect(find.text('Espera unos minutos'), findsOneWidget);
+    expect(find.text('Tomar otra foto'), findsNothing);
+    await tester.tap(find.text('Entendido'));
+    await tester.pumpAndSettle();
+    expect(out.single, isNull);
   });
 
   testWidgets('si la revisión falla, la foto sigue', (tester) async {

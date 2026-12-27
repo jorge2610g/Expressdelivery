@@ -927,7 +927,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     final path = await _uploadPicked(photo, folder: folder, slot: slot);
     if (path == null) return const DriverPhotoVerdict.accepted();
     final verdict = await checkDriverPhoto(path);
-    if (verdict.usable) _checkedPhoto = (photo, path);
+    if (verdict.accepted) _checkedPhoto = (photo, path);
     return verdict;
   }
 
@@ -935,7 +935,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   /// está bien sacada; si no, se pide esa foto aparte.
   Future<void> _checkSocureSelfie(String path) async {
     final verdict = await checkDriverPhoto(path);
-    if (!mounted || verdict.usable || profilePhotoPath != path) return;
+    if (!mounted || verdict.accepted || profilePhotoPath != path) return;
     setState(() {
       profilePhotoPath = null;
       _profilePhotoProblem = verdict.message;
