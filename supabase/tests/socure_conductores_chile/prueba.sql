@@ -117,7 +117,7 @@ select t.ok(t.evalua('09') @> '{"decision":"manual_review","reasons":["identity_
 select t.alta('10'); select t.socure('10', 'error'); select t.carnet('10', '10101010-1');
 select t.ok(t.lecturas('10','identity_card') = 1, 'error: camino de siempre');
 
--- 9. Reserva: límite diario, tope mensual solo en Producción y estado para la app.
+-- 9. Reserva: límite diario, tope del crédito solo en Producción y estado para la app.
 select t.alta('11');
 select t.ok((public.socure_docv_reserve_v1(t.uid('11'))->>'environment') = 'preview', 'reserva en Prueba');
 select t.ok(public.socure_docv_reserve_v1(t.uid('11'))->>'ok' = 'true', 'reserva 2') from generate_series(1,4);
@@ -125,11 +125,22 @@ select t.ok(public.socure_docv_reserve_v1(t.uid('11'))->>'error' = 'too_many', '
 insert into public.feature_switch_scopes(switch_key, environment, zone_id, enabled)
   values ('socure_docv_enabled', 'production', '00000000-0000-0000-0000-0000000000c1', true);
 select t.alta('12', 'production'); select t.alta('13', 'production');
-update public.app_settings set socure_monthly_cap_usd = 1, socure_eval_cost_usd = 1;
-select t.ok(public.socure_docv_reserve_v1(t.uid('12'))->>'ok' = 'true', 'primera de Producción');
-select t.ok(public.socure_docv_reserve_v1(t.uid('13'))->>'error' = 'monthly_cap', 'tope mensual');
+select t.ok((select socure_monthly_cap_usd is null and socure_total_credit_usd = 1000 and socure_eval_cost_usd = 0.80
+  from public.app_settings), 'sin tope mensual y crédito de 1000');
 select set_config('test.uid', t.uid('13')::text, false);
-select t.ok(public.my_socure_docv_state_v1() = '{"available": true, "status": null}', 'estado sin intentos');
+select t.ok(public.my_socure_docv_state_v1() = '{"available": true, "status": null}', 'con crédito se ofrece');
+update public.app_settings set socure_total_credit_usd = 1, socure_eval_cost_usd = 1;
+select t.ok(public.socure_docv_reserve_v1(t.uid('12'))->>'ok' = 'true', 'primera de Producción');
+select t.ok(public.socure_docv_reserve_v1(t.uid('13'))->>'error' = 'monthly_cap', 'crédito agotado');
+select t.ok(public.my_socure_docv_state_v1() = '{"available": false}', 'crédito agotado: fotos a mano');
+update public.socure_docv_checks set eval_id = 'eval-12' where user_id = t.uid('12');
+select set_config('test.uid', t.uid('12')::text, false);
+select t.ok(public.my_socure_docv_state_v1() = '{"available": true, "status": "pending"}', 'la que está en curso sigue');
+update public.socure_docv_checks set created_at = now() - interval '70 days' where user_id = t.uid('12');
+select t.ok(not public.socure_docv_within_budget_v1(), 'el crédito cuenta todos los meses');
+update public.app_settings set socure_total_credit_usd = 100, socure_monthly_cap_usd = 1;
+select t.ok(public.socure_docv_within_budget_v1(), 'el tope mensual opcional solo cuenta el mes');
+select t.ok(not has_function_privilege('authenticated', 'public.socure_docv_within_budget_v1()', 'execute'), 'gasto privado');
 select set_config('test.uid', t.uid('07')::text, false);
 select t.ok(public.my_socure_docv_state_v1() = '{"available": false}', 'no disponible en Bolivia');
 select t.ok(not has_table_privilege('authenticated', 'public.socure_docv_checks', 'select')

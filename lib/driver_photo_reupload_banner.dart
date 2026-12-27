@@ -46,6 +46,11 @@ class DriverPhotoRequest {
               ),
       ];
 
+  /// «Carnet, frente» → documento «Carnet» y parte «frente».
+  int get _cut => kind == 'document' ? label.lastIndexOf(', ') : -1;
+  String get _document => _cut < 0 ? label : label.substring(0, _cut);
+  String get _part => _cut < 0 ? '' : label.substring(_cut + 2);
+
   /// El documento de identidad se sube en su propio paso.
   bool get identity => const {
         'identity_card',
@@ -74,16 +79,32 @@ const String driverPhotoBlockedText =
     'Mientras tanto no puedes recibir solicitudes.';
 const String driverPhotoSentText = 'Foto enviada. Ya puedes conectarte.';
 
-String driverPhotoRequestText(List<DriverPhotoRequest> items) => [
-      'Necesitamos que vuelvas a subir: '
-          '${items.length == 1 ? items.first.label : ''}',
-      if (items.length == 1 && items.first.reason.isNotEmpty)
-        'Motivo: ${items.first.reason}',
-      if (items.length > 1)
-        for (final item in items)
-          '• ${item.label}${item.reason.isEmpty ? '' : ' (${item.reason})'}',
-      driverPhotoBlockedText,
-    ].join('\n');
+/// Una línea por documento («Carnet: frente y reverso») y el motivo una sola vez.
+String driverPhotoRequestText(List<DriverPhotoRequest> items) {
+  String line(DriverPhotoRequest first, List<String> parts) => parts.isEmpty
+      ? first.label
+      : '${first._document}: ${parts.length == 1 ? parts.first : '${parts.sublist(0, parts.length - 1).join(', ')} y ${parts.last}'}';
+
+  final reasons = {for (final item in items) item.reason};
+  final shared = reasons.length == 1 ? reasons.first : '';
+  final groups = <(String, String), List<DriverPhotoRequest>>{};
+  for (final item in items) {
+    groups.putIfAbsent((item._document, item.reason), () => []).add(item);
+  }
+  return [
+    'Necesitamos que vuelvas a subir: '
+        '${items.length == 1 ? items.first.label : ''}',
+    if (items.length > 1)
+      for (final group in groups.values)
+        '• ${line(group.first, [
+              for (final item in group)
+                if (item._part.isNotEmpty) item._part,
+            ])}'
+            '${shared.isNotEmpty || group.first.reason.isEmpty ? '' : ' (${group.first.reason})'}',
+    if (shared.isNotEmpty) 'Motivo: $shared',
+    driverPhotoBlockedText,
+  ].join('\n');
+}
 
 /// Va directo a la pantalla donde se sube esa foto.
 Future<void> openDriverPhotoRequest(
@@ -135,8 +156,9 @@ Future<void> showDriverPhotoRequestWindow(
   if (upload) await open(items.first);
 }
 
-/// Tarjeta fija del conductor con TODO lo que se le pide volver a subir: foto de
-/// perfil, de documento o del vehículo. Abre la ventana la primera vez.
+/// Vigila lo que se le pide volver a subir al conductor (foto de perfil, de documento o del
+/// vehículo) y abre la ventana la primera vez. No ocupa sitio: el propietario quitó la tarjeta
+/// amarilla. La ventana también sale al tocar «Conectarse».
 class DriverPhotoReuploadBanner extends StatefulWidget {
   const DriverPhotoReuploadBanner({
     super.key,
@@ -153,7 +175,7 @@ class DriverPhotoReuploadBanner extends StatefulWidget {
   final Future<void> Function(DriverPhotoRequest item)? open;
   final Future<bool> Function()? approved;
 
-  /// Lo último que se mostró: hay varias tarjetas vivas a la vez (Inicio,
+  /// Lo último que se mostró: hay varios avisos vivos a la vez (Inicio,
   /// Perfil, Documentos) y la ventana y el «enviada» salen una sola vez.
   static String _shown = '';
 
@@ -166,7 +188,6 @@ class DriverPhotoReuploadBanner extends StatefulWidget {
 }
 
 class _DriverPhotoReuploadBannerState extends State<DriverPhotoReuploadBanner> {
-  List<DriverPhotoRequest> _items = const [];
   DriverRegistrationStatusWatcher? _watcher;
 
   @override
@@ -209,7 +230,6 @@ class _DriverPhotoReuploadBannerState extends State<DriverPhotoReuploadBanner> {
   Future<void> _check() async {
     final items = await (widget.load ?? fetchDriverPhotoRequests)();
     if (!mounted) return;
-    setState(() => _items = items);
     final signature =
         items.map((e) => '${e.kind}|${e.label}|${e.reason}').join('~');
     final before = DriverPhotoReuploadBanner._shown;
@@ -239,20 +259,7 @@ class _DriverPhotoReuploadBannerState extends State<DriverPhotoReuploadBanner> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (_items.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: DriverBanner(
-        tone: DriverTone.wait,
-        icon: Icons.photo_camera_outlined,
-        title: 'Tienes algo pendiente',
-        text: driverPhotoRequestText(_items),
-        action: 'Subir foto',
-        onAction: () => _open(_items.first),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 /// Solo la foto del vehículo: los datos se ven pero no se pueden cambiar.
