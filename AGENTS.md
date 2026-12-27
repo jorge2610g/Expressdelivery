@@ -10,7 +10,7 @@ Todo se escribe en español, incluidos los PRs, los commits y los informes.
 - **Una sola web de pasajeros y conductores:** `https://expressviajes.online/`, entrypoint `lib/web_main.dart`. El modo conductor en la web es solo para cuentas de Prueba.
 - **Un solo panel:** `https://admin.expressviajes.online/` (repositorio `jorge2610g/Adminexpress`).
 - **Express Aliados** (antes Express Restaurante) es la única app aparte: es para el comercio y vive en el repositorio `jorge2610g/Express_Restaurante`.
-- **«Genera APK» de Express Aliados** es un solo paso en su repositorio: lo compilado sube solo a la Prueba interna (`play-restaurante-subir.yml`, cada 5 minutos). Nunca Producción.
+- **«Genera APK» de Express Aliados** es una sola orden del propietario: se compila en su repositorio y se sube a la Prueba interna. Al terminar la compilación, quien la genera no espera: GitHub atrasa las revisiones programadas, a veces horas. Cambia `.github/play-restaurante-subir.json` en `main` (ejecución y sha256 del `pedido.json`) y comprueba que diga «está en prueba interna». La revisión programada queda de respaldo. Nunca Producción.
 - No hay app de repartidor: los repartidores usan Express con las mismas pantallas del conductor.
 - **Prueba y Producción** son contextos de **cuenta** (`account_runtime_bindings.environment`), no binarios ni URLs.
   - Comparten la configuración de ciudades, zonas, tarifas y servicios.
