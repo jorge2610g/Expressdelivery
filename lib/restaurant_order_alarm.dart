@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'core/runtime_channel.dart';
 import 'design/express_tokens.dart';
@@ -430,6 +431,9 @@ class _RestaurantCancelDialogState extends State<RestaurantCancelDialog> {
   Map<String, dynamic> _refund = const {};
   bool _checking = false;
 
+  /// No se pudo saber si la devolución es automática.
+  bool _unknown = false;
+
   /// Segundo paso: «¿Reembolsar al cliente?».
   bool _asking = false;
 
@@ -457,8 +461,18 @@ class _RestaurantCancelDialogState extends State<RestaurantCancelDialog> {
       final view = await widget.service
           .marketplaceOrderRefundView(widget.order['id'].toString())
           .timeout(const Duration(seconds: 8));
-      if (mounted) setState(() => _refund = view);
-    } catch (_) {} // Sin respuesta se cancela como siempre.
+      if (mounted) {
+        setState(() {
+          _refund = view;
+          _unknown = false;
+        });
+      }
+    } catch (e) {
+      // Servidor sin esta función (PGRST202): como siempre. Con otro fallo no se pide devolver a
+      // mano: el servidor puede devolver solo y el cliente cobraría dos veces.
+      if (e is PostgrestException && e.code == 'PGRST202') return;
+      if (mounted && _refund.isEmpty) setState(() => _unknown = true);
+    }
   }
 
   @override
@@ -492,7 +506,7 @@ class _RestaurantCancelDialogState extends State<RestaurantCancelDialog> {
       _error = null;
     });
     try {
-      if (refund == null && _auto) {
+      if (refund == null && (_auto || _unknown)) {
         // Puede haber entrado un repartidor con la ventana abierta.
         await _loadRefund();
         if (!mounted) return;
@@ -658,7 +672,9 @@ class _RestaurantCancelDialogState extends State<RestaurantCancelDialog> {
                                   ? 'Como ya tiene repartidor, en el siguiente paso eliges si se lo reembolsas.'
                                   : _auto
                                       ? 'Se le devolverá el total por Mercado Pago, desde tu cuenta.'
-                                      : restaurantRefundText(o),
+                                      : _unknown
+                                          ? 'No pudimos comprobar la devolución. Cancela y abre el pedido antes de devolver dinero.'
+                                          : restaurantRefundText(o),
                               style: const TextStyle(fontWeight: FontWeight.w500)),
                         ],
                       ),

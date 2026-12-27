@@ -137,9 +137,9 @@ Una empresa de paquetes usa el mismo portal, sin menú ni pedidos:
 - **Menú propio:** `expressviajes.online/local/<nombre>` (`marketplace_merchants.share_slug`, `lib/local_store_page.dart`).
 - **Acceso del administrador:** «Ir al panel del restaurante» entra 30 minutos con una cuenta temporal del entorno elegido (`admin-restaurant-access`). Al vencer se cierra la sesión, también si la página estaba cerrada o dormida.
 
-## Devolución al cancelar el local (preparada 2026-12-27, sin aplicar ni publicar)
+## Devolución al cancelar el local (publicada 2026-12-27)
 
-Migración `20270102000000_devolucion_automatica_mercado_pago`. Solo pedidos pagados con el Mercado Pago del local y con `marketplace_auto_refund_enabled` (Prueba encendido, Producción apagado). El reembolso real está sin probar.
+Migración `20270102000000_devolucion_automatica_mercado_pago`. Solo pedidos pagados con el Mercado Pago del local y con `marketplace_auto_refund_enabled` (encendido en Prueba y, en Producción, solo en Iquique). El reembolso real está sin probar.
 
 - **Sin repartidor:** `marketplace_merchant_cancel_order_v1` anota la devolución en `processing`. **Con repartidor:** el local elige (`p_refund` `yes` / `no`), una sola vez; una app antigua la deja en `pending` para Express.
 - **Envío:** `marketplace-refund-worker` (llamada por la base y por el cron `marketplace-refund-tick`). La lógica está en `supabase/functions/_shared/merchant_refund.ts`, compartida con `admin-order-refund`.

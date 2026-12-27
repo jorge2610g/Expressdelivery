@@ -1,4 +1,4 @@
-# Estado actual de Express — 2026-12-26
+# Estado actual de Express — 2026-12-27
 
 Foto del proyecto. Datos comprobados el 2026-12-26 en GitHub, en Supabase (`zgpijrznvaskgcmauwxx`) y en los `version.json` públicos. Google Play no se revisó. Salvo que se diga, **nada de esto es prueba en teléfono real**. El estado anterior, con más detalle de diciembre, está en `docs/historico/ESTADO_2026-12-22.md`.
 
@@ -39,7 +39,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 - **Envíos: solo precio fijo, sin cupones** (Trinidad Bs 10 + 1 por km; Iquique $ 1.000 + 200 por km, mínimo $ 1.200).
 - **Temporal:** los restaurantes inventados de Iquique Producción (Pollos El Norte, Sushi Cavancha, Sabores del Puerto, Pizzería Don Luis y Dulce Norte) se apagan con sus banners cuando el propietario lo pida. **Pizza Tattu** es real y cobra con su Mercado Pago.
-- **Liquidaciones:** en Chile el local transfiere a la cuenta de Express (cargada en Iquique Producción) y sube su comprobante. En Bolivia Express recibe los pagos por QR y le paga al local cada lunes, descontando la comisión del efectivo.
+- **Liquidaciones:** en Chile el local transfiere a la cuenta de Express (cargada en Iquique Producción) y sube su comprobante. En Bolivia Express recibe los pagos por QR y le paga al local en cada corte, descontando la comisión del efectivo. El día del corte lo elige Express por ciudad y entorno (hoy lunes en todas), y puede cerrar a mano lo pendiente de los locales que elija (2026-12-27). Falta probarlo con una sesión real; la app Android de locales dice «lunes» hasta su próxima versión.
 
 ## Base de datos (Supabase `zgpijrznvaskgcmauwxx`)
 
@@ -61,11 +61,13 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 - **Funciones de los últimos días:** `admin-restaurant-access` v85 (acceso temporal por entorno), `admin-order-refund`, `admin-build-worker`, `merchant-build-worker`, `merchant-push` y `express-push-dispatch` v129.
 - **Migración B de WhatsApp:** `20261206141000` está aplicada (registrada como `20261210004232`). No volver a aplicarla.
 - **Sin aplicar:** `20261023120000_driver_web_registration_approval_email`. Necesita el secreto de Vault `driver_approval_service_role_key`; sin él bloquearía las aprobaciones de conductores.
+- **Cortes configurables y manuales (2026-12-27).** Migración `20270101010000_cortes_configurables_y_manuales` aplicada (registrada como `20261227003517`), ensayada antes en la base con datos de Prueba, deshecho. La tarea `express-marketplace-weekly-cuts` corre cada día (05:00 UTC) y cierra solo donde toca. Prueba local: `supabase/tests/cortes_manuales/correr.sh`.
 - **No aplicar nunca:** las de `docs/modulos/MIGRACIONES_CERRADAS.md`.
 - Algunos archivos de `supabase/migrations/` tienen en Supabase otra versión que la de su nombre. Es solo de registro; no se renombran.
 
 ## Lo último
 
+- **Errores de red y mensaje al cancelar (27 de diciembre, en PR, sin unir):** los errores de red al refrescar configuración y catálogo ya no quedan sueltos; Restaurante/Súper no hace `setState` con la pantalla cerrada; si falla la consulta de la devolución, «Cancelar pedido» ya no pide devolver a mano. El cambio del monitor está en el código, pero la función `express-qa-monitor` **no está desplegada**.
 - **Fase 3 de pasajeros y conductores (24 de diciembre, #1177):** compra mínima, cancelar pedido, cobro por cancelar solo después de 5 minutos, contactos de confianza, punto de recogida comprobado, renovaciones del conductor sin salir de línea y llamadas que conectan solo con un servicio en curso. Las renovaciones automáticas funcionan donde la aprobación automática real está encendida (Prueba y Trinidad Producción); en Iquique Producción siguen manuales. Sin probar en teléfono.
 - **Acceso temporal del panel a un local (24 de diciembre, #1166 y Adminexpress #378):** abre el entorno elegido en el panel con una cuenta temporal de Express y se cierra siempre a los 30 minutos. Las dos cuentas (Producción y Prueba) se crean solas la primera vez; están marcadas `restaurant_panel_access` en `account_runtime_bindings.source`. No borrarlas.
 - **Operador de ciudad (#1165, Adminexpress #377):** el servidor ya respeta sus permisos en su ciudad. Falta la prueba con la sesión real del operador. 10 de 21 módulos todavía no dan acceso y el panel lo dice.
@@ -87,7 +89,7 @@ Las cuatro están completas en el repositorio: pasajero, conductor y restaurante
    - Demanda: hoy casi nunca sube el precio (pide 3 solicitudes en 0,75 km y 5 minutos). Se recomendó 2 km y 10 minutos por ciudad, y decidir si se mantiene el −10 %.
    - Textos del restaurante copiados tal cual del código (al final de `docs/maquetas/flujo-restaurante/LEEME.md`).
    - Si el servidor bloquea las acciones de conductor de cuentas de Producción desde la web, la prioridad de conductores en Prueba, y qué pasa con las ofertas pendientes al desconectarse.
-   **Devolución automática de Mercado Pago cuando cancela el local: preparada, sin aplicar ni publicar; el reembolso real está sin probar.** Migración `20270102000000_devolucion_automatica_mercado_pago` sin aplicar; funciones `marketplace-refund-worker` (nueva, sin verificación de JWT), `admin-order-refund` y `merchant-mercadopago-webhook` sin desplegar. Orden al publicar: migración, funciones y después web y panel. Interruptor `marketplace_auto_refund_enabled`: Prueba encendido, Producción apagado. Antes de encenderlo en Producción hay que actualizar la app Android de restaurantes: la instalada le dice al local que devuelva el dinero a mano. En Prueba también se devuelve dinero real si el pago fue real.
+   **Devolución automática de Mercado Pago cuando cancela el local: publicada el 2026-12-27; falta probar un reembolso real.** Migración `20270102000000_devolucion_automatica_mercado_pago` aplicada y funciones `marketplace-refund-worker`, `admin-order-refund` y `merchant-mercadopago-webhook` desplegadas. Interruptor `marketplace_auto_refund_enabled`: encendido en Prueba y, en Producción, solo en Iquique. Pendiente: actualizar la app Android de restaurantes, porque la instalada todavía le dice al local que devuelva el dinero a mano. En Prueba también se devuelve dinero real si el pago fue real.
 2. **Panel nuevo:** probarlo con sesiones reales (super administrador y operador de ciudad), en la web y en Express Admin 1.1.6.
 3. **Restaurantes en Google Play:** la 2.0.7 es pública y la ficha ya se llama «Express Aliados». La cuenta que publica tiene acceso solo a pruebas; las versiones nuevas se suben a prueba interna con `.github/play-restaurante-subir.json`. Producción la decide el propietario. No promover la 2.0.9 ni anteriores: entrar con Google desde la app termina en la web de pasajeros (corregido en la 2.0.10).
 4. **Falta en el servidor:** verificación automática de la foto y los documentos renovados del conductor. Hoy van a revisión.

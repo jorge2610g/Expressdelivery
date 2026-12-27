@@ -26,11 +26,12 @@ class _Service implements ExpressService {
     };
   }
 
-  /// Respuesta de la vista de devolución; vacío = falla la carga.
+  /// Respuesta de la vista de devolución; vacío = falla la carga con [error].
   Map<String, dynamic> view = const {};
+  Object error = const PostgrestException(message: 'sin función', code: 'PGRST202');
   @override
   Future<Map<String, dynamic>> marketplaceOrderRefundView(String orderId) async {
-    if (view.isEmpty) throw StateError('sin función');
+    if (view.isEmpty) throw error;
     return view;
   }
   @override
@@ -236,9 +237,22 @@ void main() {
     });
   }
 
+  testWidgets('si falla la consulta no se pide devolver a mano', (t) async {
+    final service = _Service()..error = StateError('sin red');
+    await openCancel(t, service);
+    expect(rich('No pudimos comprobar la devolución'), findsOneWidget);
+    expect(rich('tienes que devolvérselo'), findsNothing);
+    // Al confirmar vuelve a consultar: con repartidor hay que elegir.
+    service.view = const {'auto': true, 'ask': true};
+    await t.tap(find.widgetWithText(FilledButton, 'Cancelar pedido'));
+    await t.pumpAndSettle();
+    expect(find.text('¿Reembolsar al cliente?'), findsOneWidget);
+    expect(service.calls, isEmpty);
+  });
+
   for (final (name, view) in const [
     ('apagado', <String, dynamic>{'auto': false, 'ask': false}),
-    ('falla la carga', <String, dynamic>{}),
+    ('sin función en el servidor', <String, dynamic>{}),
   ]) {
     testWidgets('devolución $name: la ventana de siempre', (t) async {
       final service = _Service()..view = view;

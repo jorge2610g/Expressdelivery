@@ -52,7 +52,8 @@ Todo el panel de comercios tal como está en el código al 24 de diciembre de 20
 
 ## Cambios de diseño ya pasados al código
 
-- **Devolución automática al cancelar el local** (C20, C21, C23; preparada el 27 de diciembre, sin publicar). La app pregunta como C23. Diferencias con la maqueta: sin repartidor dice «Se le devolverá el total por Mercado Pago, desde tu cuenta.»; al cancelar no dice «Devolvimos» hasta que Mercado Pago lo confirme; en el pedido cancelado el local lee «La devolución está en proceso», «Devuelto», «No se pudo devolver: motivo. Express lo revisa», «Se eligió no reembolsar» o «Express decide la devolución»; el local no tiene «Reembolsar ahora» ni «Intentar ahora» (se decide una sola vez y reintenta el administrador).
+- **Devolución automática al cancelar el local** (C20, C21, C23; publicada el 27 de diciembre). La app pregunta como C23. Diferencias con la maqueta: sin repartidor dice «Se le devolverá el total por Mercado Pago, desde tu cuenta.»; al cancelar no dice «Devolvimos» hasta que Mercado Pago lo confirme; en el pedido cancelado el local lee «La devolución está en proceso», «Devuelto», «No se pudo devolver: motivo. Express lo revisa», «Se eligió no reembolsar» o «Express decide la devolución»; el local no tiene «Reembolsar ahora» ni «Intentar ahora» (se decide una sola vez y reintenta el administrador).
+- **Cancelar sin saber si la devolución es automática** (27 de diciembre): si falla la consulta, la app dice «No pudimos comprobar la devolución. Cancela y abre el pedido antes de devolver dinero.»; la maqueta no dibuja este caso.
 - **A1, A7 y B3 · política de privacidad y «Eliminar mi cuenta»** (pedido del propietario, 25 de diciembre): están en el ingreso y al pie del menú lateral. A7 explica qué se elimina y abre la página donde se pide; en la app no se borra nada. Faltan rehacer las capturas de A1 y B3 y sacar la de A7.
 - **B1 · accesos rápidos arriba, en Web y Teléfono** (pedido del propietario, 23 de diciembre): los cinco accesos pasan de tarjetas al final de la página a una fila de iconos con su nombre debajo, justo bajo el saludo. Llevan a lo mismo y respetan qué secciones tiene el local. En Web la fila va dentro de una tarjeta blanca.
 
@@ -71,10 +72,10 @@ Todo el panel de comercios tal como está en el código al 24 de diciembre de 20
 
 ## Balance por país (F1 a F3)
 
-Pedido por el propietario el 23 de diciembre. El país del local decide cómo se liquida:
+Pedido por el propietario el 23 de diciembre. El país del local decide cómo se liquida. **El día del corte lo elige Express** (en su panel, por ciudad; lunes si no lo cambió) y también puede cerrar un corte a mano; los ejemplos usan el lunes:
 
 - **Chile (F1, F2 y F3):** el local le paga a Express. Ve la cuenta que el administrador escribe en Liquidaciones, copia los datos, transfiere y sube su comprobante. Sin comprobante o sin número de operación no se envía.
-- **Bolivia (F2b y F2c):** Express recibe los pagos por QR y le paga al local. El local sube su QR. El corte se cierra cada lunes: lo cobrado por QR, menos la comisión de los pedidos en efectivo. Si queda en contra, se descuenta del corte siguiente. Cuando Express paga, el local ve «Pagado» y el comprobante.
+- **Bolivia (F2b y F2c):** Express recibe los pagos por QR y le paga al local. El local sube su QR. El corte se cierra el día que elige Express: lo cobrado por QR, menos la comisión de los pedidos en efectivo. Si queda en contra, se descuenta del corte siguiente. Cuando Express paga, el local ve «Pagado» y el comprobante.
 
 ## Menú propio del local (grupo H y «Compartir mi menú» en Perfil, G1)
 
