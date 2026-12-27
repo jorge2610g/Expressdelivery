@@ -209,6 +209,22 @@ List<DeliveryCartItem> deliveryCartFromJson(String raw) {
   }
 }
 
+/// Qué pasa con el dinero de un pedido pagado que canceló el local.
+String marketCancelRefundText({
+  required String? paymentStatus,
+  required String? refundStatus,
+  required String amount,
+}) {
+  if (paymentStatus == 'refunded' || refundStatus == 'refunded') {
+    return 'Te devolvimos $amount que habías pagado.';
+  }
+  return switch (refundStatus) {
+    'none' => 'No corresponde reembolso. Puedes escribir al local o a Soporte.',
+    'pending' => 'Express revisará la devolución.',
+    _ => 'Te devolverán $amount que ya pagaste.',
+  };
+}
+
 /// Agrega una línea al carrito; devuelve false si el cliente no quiso vaciarlo.
 typedef DeliveryAddItem = Future<bool> Function(DeliveryCartItem item);
 
@@ -6157,6 +6173,16 @@ class _DeliveryOrderTrackingPageState
       _driverId = '';
       _driverLive = null;
     }
+    if (order['status'] == 'cancelled' &&
+        order['cancelled_by'] == 'merchant' &&
+        order['payment_status'] == 'paid') {
+      try {
+        final refund = await widget.service.marketplaceOrderRefundView(
+          widget.orderId,
+        );
+        result['refund_status'] = refund['status'];
+      } catch (_) {} // Sin respuesta queda el texto de siempre.
+    }
     _orderDone = marketOrderStatusIsDone(order['status']?.toString());
     if (marketOrderStatusIsDone(order['status']?.toString())) {
       unawaited(clearTrackedMarketOrder(onlyIfOrderId: widget.orderId));
@@ -6934,11 +6960,16 @@ class _DeliveryOrderTrackingPageState
                           'Motivo: ${order['cancel_reason'] ?? 'Sin motivo'}',
                           style: TextStyle(color: _dText(context)),
                         ),
-                        if (order['payment_status'] == 'paid')
+                        if (order['payment_status'] == 'paid' ||
+                            order['payment_status'] == 'refunded')
                           Padding(
                             padding: const EdgeInsets.only(top: 6),
                             child: Text(
-                              'Te devolverán ${_dMoney(order['total_amount'], currency)} que ya pagaste.',
+                              marketCancelRefundText(
+                                paymentStatus: order['payment_status']?.toString(),
+                                refundStatus: data['refund_status']?.toString(),
+                                amount: _dMoney(order['total_amount'], currency),
+                              ),
                               style: TextStyle(color: _dMutedText(context)),
                             ),
                           ),
