@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'driver_document_cards.dart';
 import 'driver_notice_sheet.dart';
 import 'driver_page_kit.dart';
+import 'driver_photo_reupload_banner.dart' show DriverPhotoRequest;
 
 String _s(Object? value) => value?.toString().trim() ?? '';
 
@@ -158,6 +159,7 @@ List<Widget> driverDocumentsContent(
   Map<String, dynamic> data, {
   required void Function(String section, {int step, String? requirementId})
       onOpen,
+  void Function(DriverPhotoRequest photo)? onPhoto,
 }) {
   final state = _map(data['state']);
   final profile = _map(state['profile']);
@@ -171,6 +173,19 @@ List<Widget> driverDocumentsContent(
     reviewParts: _map(_map(data['manual_kyc'])['review_parts']),
     profilePhotoPath: _s(data['profile_photo_path']),
   );
+
+  // Fotos pedidas otra vez que no salen en ninguna otra fila (perfil y vehículo).
+  final photos = [
+    for (final photo in data['photo_requests'] as List<DriverPhotoRequest>? ??
+        const <DriverPhotoRequest>[])
+      if (photo.kind == 'vehicle' ||
+          (photo.kind == 'profile' && !rejected.contains('foto de perfil')))
+        photo,
+  ];
+  // Con algo por corregir no está «en revisión»: se espera al conductor.
+  final mustFix = photos.isNotEmpty ||
+      rejected.isNotEmpty ||
+      documents.any((row) => _s(row['status']).toLowerCase() == 'rejected');
 
   final brand = _s(vehicle['brand']);
   final model = _s(vehicle['model']);
@@ -217,7 +232,8 @@ List<Widget> driverDocumentsContent(
               text: '${_s(notice['label'])}: faltan ${notice['days_left']} '
                   'días. Puedes renovarlo en esta pantalla.',
             ),
-    if (_s(profile['approval_status']).toLowerCase() == 'pending' &&
+    if (!mustFix &&
+        _s(profile['approval_status']).toLowerCase() == 'pending' &&
         _s(profile['onboarding_completed_at']).isNotEmpty)
       const DriverBanner(
         tone: DriverTone.wait,
@@ -240,12 +256,29 @@ List<Widget> driverDocumentsContent(
       onOpen: (r) =>
           onOpen('documents', step: 3, requirementId: _s(r['id'])),
       before: [
+        for (final photo in photos)
+          DriverRow(
+            key: ValueKey('photo-request-${photo.kind}'),
+            icon: Icons.photo_camera_rounded,
+            tone: DriverTone.bad,
+            title: photo.label,
+            subtitle: photo.reason.isEmpty
+                ? 'Necesitamos otra foto.'
+                : photo.reason,
+            fullText: true,
+            chip: 'Subir de nuevo',
+            chipTone: DriverTone.bad,
+            chevron: true,
+            onTap: () => onPhoto?.call(photo),
+          ),
         DriverRow(
           key: const ValueKey('identity-card'),
           icon: Icons.badge_rounded,
           title: 'Documento de identidad',
           subtitle: rejected.isEmpty
-              ? 'Frente, reverso y foto de perfil'
+              ? photos.any((photo) => photo.kind == 'profile')
+                  ? 'Frente y reverso'
+                  : 'Frente, reverso y foto de perfil'
               : 'Rechazado: ${rejected.join(', ')}',
           chip: switch (identity) {
             DriverDocState.missing => 'Subir',

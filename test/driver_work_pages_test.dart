@@ -1,5 +1,6 @@
 import 'package:expressdelivery/driver_championship_page.dart';
 import 'package:expressdelivery/driver_documents_view.dart';
+import 'package:expressdelivery/driver_photo_reupload_banner.dart';
 import 'package:expressdelivery/driver_page_kit.dart';
 import 'package:expressdelivery/driver_subscription_page.dart';
 import 'package:expressdelivery/driver_work_permissions_page.dart';
@@ -141,6 +142,45 @@ void main() {
       }
       expect(opened,
           ['identity:1:', 'vehicle:2:', 'documents:3:lic', 'location:0:']);
+    });
+
+    testWidgets('con una foto pedida otra vez, dice cuál y no «en revisión»', (tester) async {
+      final opened = <String>[];
+      Future<void> page(List<DriverPhotoRequest> photos, {String license = 'verified'}) => show(
+            tester,
+            DriverPage(
+              title: 'x',
+              tabBar: false,
+              children: driverDocumentsContent(
+                {
+                  ...data(license: license),
+                  'state': {
+                    ...data(license: license)['state'] as Map,
+                    'profile': {
+                      ...(data()['state'] as Map)['profile'] as Map,
+                      'approval_status': 'pending',
+                      'onboarding_completed_at': '2026-09-30T00:00:00Z',
+                    },
+                  },
+                  'photo_requests': photos,
+                },
+                onOpen: (_, {step = 0, requirementId}) {},
+                onPhoto: (photo) => opened.add(photo.kind),
+              ),
+            ),
+          );
+      await page(const []);
+      expect(find.text('Tus documentos siguen en revisión'), findsOneWidget);
+      await page(const [
+        DriverPhotoRequest(kind: 'profile', label: 'Foto de perfil', reason: 'Ponte una polera o camisa.'),
+      ]);
+      expect(find.text('Tus documentos siguen en revisión'), findsNothing);
+      expect(find.text('Ponte una polera o camisa.'), findsOneWidget);
+      expect(find.text('Frente y reverso'), findsOneWidget);
+      await tester.tap(find.text('Subir de nuevo'));
+      expect(opened, ['profile']);
+      await page(const [], license: 'rejected');
+      expect(find.text('Tus documentos siguen en revisión'), findsNothing);
     });
 
     testWidgets('dice qué se rechazó y qué está vencido', (tester) async {
