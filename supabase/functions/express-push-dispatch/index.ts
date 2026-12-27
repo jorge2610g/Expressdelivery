@@ -863,6 +863,8 @@ Deno.serve(async (req: Request) => {
       const fare = Number(ride?.proposed_fare ?? 0);
       // Sin precio del pasajero: lo pone el conductor en su oferta.
       const ownPrice = ride?.pricing_mode === "driver_offer" && ride?.proposed_fare == null;
+      // Sin destino ni precio: los acuerdan pasajero y conductor.
+      const agreed = ride?.pricing_mode === "agreed";
       const currency = String(ride?.currency ?? "BOB").toUpperCase();
       let expiresAt = ride?.expires_at ? Date.parse(String(ride.expires_at)) : 0;
       // Precio fijo uno a uno: la barra cuenta el turno de este conductor, igual
@@ -887,7 +889,7 @@ Deno.serve(async (req: Request) => {
         return label;
       };
       const pickupAddress = routeAddress(ride?.pickup_address);
-      const destinationAddress = routeAddress(ride?.destination_address);
+      const destinationAddress = agreed ? "Sin destino" : routeAddress(ride?.destination_address);
       // Datos de la tarjeta inferior. Todo es opcional y de mejor esfuerzo: si una
       // consulta falla, la tarjeta se muestra con «—» y solo abre la oferta.
       const cardFields: Record<string, string> = {};
@@ -953,7 +955,7 @@ Deno.serve(async (req: Request) => {
             cardFields.trip_label = formatOfferKm(tripKm);
           }
           const payment = String(extra.payment_method ?? "").trim();
-          if (payment) cardFields.payment_label = offerPaymentLabel(payment);
+          if (payment && !agreed) cardFields.payment_label = offerPaymentLabel(payment);
 
           // Distancia a recoger: última ubicación del conductor (driver_profiles), si es reciente.
           const pickupLat = Number(extra.pickup_latitude);
@@ -1023,7 +1025,9 @@ Deno.serve(async (req: Request) => {
           const couponFree = pricingFixed && discount <= 0 && fare > 0 &&
             (extra.benefit_user_coupon_id != null || extra.benefit_coupon_program_id != null);
           const priceOk = Number.isFinite(fare) && fare > 0;
-          cardFields.price_caption = ownPrice
+          cardFields.price_caption = agreed
+            ? "Precio:"
+            : ownPrice
             ? "Solicitud"
             : fixedCoupon
             ? "Paga el pasajero"
@@ -1097,7 +1101,9 @@ Deno.serve(async (req: Request) => {
         offer_id: rideRequestId,
         service:
           String(ride?.service_mode ?? "taxi") === "parcel" ? "delivery" : "taxi",
-        price_label: ownPrice ? "Pon tu precio" : formatOfferPrice(fare, currency),
+        price_label: ownPrice ? "Pon tu precio"
+          : agreed ? "lo acuerdan ustedes"
+          : formatOfferPrice(fare, currency),
         route_label: [pickupAddress, destinationAddress].filter(Boolean).join(" → ")
           .slice(0, 160) || "Toca para ver los detalles",
         pickup_address: pickupAddress,

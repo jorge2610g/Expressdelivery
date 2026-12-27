@@ -761,60 +761,13 @@ class _RouteCardState extends State<_RouteCard>
   ) {
     final key = service['service_key']?.toString() ?? '';
     final on = parcel ? key == (p.parcelKind ?? 'moto') : key == p.category;
-    final name = passengerServiceName(service);
-    final color = on
-        ? PassengerPalette.accent(context)
-        : PassengerPalette.muted(context);
-    return Semantics(
-      button: true,
-      selected: on,
-      child: Material(
-        color: on
-            ? PassengerPalette.accentSoft(context)
-            : PassengerPalette.soft(context),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: on ? PassengerPalette.accent(context) : Colors.transparent,
-            width: 1.5,
-          ),
-        ),
-        child: InkWell(
-          key: ValueKey('route-card-service-$key'),
-          borderRadius: BorderRadius.circular(14),
-          onTap: on || service['enabled'] == false
-              ? null
-              : () => parcel ? p.onParcelKind(key) : p.onCategory(key),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 64, minHeight: 52),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    height: 27,
-                    child: Center(
-                        child: _VehicleArt(service: service, active: on)),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    name,
-                    softWrap: false,
-                    style: TextStyle(
-                      fontSize: 11,
-                      height: 1.15,
-                      fontWeight: FontWeight.w800,
-                      color: color,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+    return _ServiceTile(
+      key: ValueKey('route-card-service-$key'),
+      service: service,
+      on: on,
+      onTap: on || service['enabled'] == false
+          ? null
+          : () => parcel ? p.onParcelKind(key) : p.onCategory(key),
     );
   }
 
@@ -1609,5 +1562,141 @@ class _DemandBadge extends StatelessWidget {
             Icon(Icons.bolt_rounded, color: Colors.white, size: size * .42),
           ],
         ),
+      );
+}
+
+/// Casilla de un servicio: la del carrusel de la tarjeta de ruta y la de
+/// «Pedir sin destino».
+class _ServiceTile extends StatelessWidget {
+  final Map<String, dynamic> service;
+  final bool on;
+  final VoidCallback? onTap;
+
+  const _ServiceTile({
+    super.key,
+    required this.service,
+    required this.on,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final name = passengerServiceName(service);
+    final color = on
+        ? PassengerPalette.accent(context)
+        : PassengerPalette.muted(context);
+    return Semantics(
+      button: true,
+      selected: on,
+      child: Material(
+        color: on
+            ? PassengerPalette.accentSoft(context)
+            : PassengerPalette.soft(context),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: on ? PassengerPalette.accent(context) : Colors.transparent,
+            width: 1.5,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 64, minHeight: 52),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    height: 27,
+                    child: Center(
+                        child: _VehicleArt(service: service, active: on)),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    name,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1.15,
+                      fontWeight: FontWeight.w800,
+                      color: color,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// «Pedir sin destino», bajo la dirección del punto de encuentro: los servicios
+/// (solo si hay más de uno) y quién pone el destino y el precio.
+class _AgreedPickupExtra extends StatefulWidget {
+  final List<Map<String, dynamic>> services;
+  final String category;
+  final ValueChanged<String> onCategory;
+
+  const _AgreedPickupExtra({
+    required this.services,
+    required this.category,
+    required this.onCategory,
+  });
+
+  @override
+  State<_AgreedPickupExtra> createState() => _AgreedPickupExtraState();
+}
+
+class _AgreedPickupExtraState extends State<_AgreedPickupExtra> {
+  late String category = widget.category;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.services.length > 1) ...[
+            const SizedBox(height: 12),
+            SingleChildScrollView(
+              key: const ValueKey('agreed-pickup-carousel'),
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var i = 0; i < widget.services.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    _ServiceTile(
+                      key: ValueKey(
+                          'agreed-service-${widget.services[i]['service_key']}'),
+                      service: widget.services[i],
+                      on: widget.services[i]['service_key'] == category,
+                      onTap: () {
+                        final key =
+                            widget.services[i]['service_key'].toString();
+                        setState(() => category = key);
+                        widget.onCategory(key);
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Text(
+            'Destino y precio: los acuerdas con el conductor. Le pagas directo.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: PassengerPalette.muted(context),
+              fontSize: 13,
+              height: 1.4,
+            ),
+          ),
+        ],
       );
 }

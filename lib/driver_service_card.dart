@@ -56,6 +56,9 @@ class DriverServiceCard extends StatefulWidget {
   final bool toPickup;
   final String pointLabel;
   final String pointAddress;
+
+  /// Falso cuando ya no hay a dónde ir (viaje sin destino ya en curso).
+  final bool showPoint;
   final List<DriverServiceAction> actions;
   final String? help;
 
@@ -85,6 +88,7 @@ class DriverServiceCard extends StatefulWidget {
     required this.toPickup,
     required this.pointLabel,
     required this.pointAddress,
+    this.showPoint = true,
     required this.actions,
     this.help,
     this.details = const [],
@@ -136,7 +140,7 @@ class _DriverServiceCardState extends State<DriverServiceCard>
         ...w.navigationNotes
       else ...[
         ...w.notes,
-        DriverServicePoint(
+        if (w.showPoint) DriverServicePoint(
           toPickup: w.toPickup,
           label: w.pointLabel,
           address: w.pointAddress,

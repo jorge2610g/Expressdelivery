@@ -18,6 +18,27 @@ bool rideAwaitsDriverPrice(Map<String, dynamic> ride) =>
     ride['pricing_mode'] == driverOfferPricingMode &&
     ride['proposed_fare'] == null;
 
+/// `pricing_mode` de «Pedir sin destino»: Express solo conecta. Sin destino,
+/// precio, PIN, forma de pago ni montos.
+const agreedPricingMode = 'agreed';
+
+bool rideIsAgreed(Map<String, dynamic> ride) =>
+    ride['pricing_mode'] == agreedPricingMode;
+
+/// El viaje trae su solicitud en `ride_requests`.
+bool tripIsAgreed(Map<String, dynamic> trip) {
+  final ride = trip['ride_requests'];
+  return ride is Map && ride['pricing_mode'] == agreedPricingMode;
+}
+
+/// Aviso dentro de la tarjeta del viaje, al pasajero y al conductor.
+const agreedTalkNotice =
+    'Ya están conectados. Acuerden el destino y el precio.';
+
+/// Lo que ve el conductor donde irían el destino y el monto.
+const agreedDestinationLabel = 'Sin destino';
+const agreedPriceLabel = 'lo acuerdan ustedes';
+
 /// Lo que ve el conductor donde iría el monto.
 const driverOwnPriceLabel = 'Pon tu precio';
 

@@ -1005,13 +1005,16 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                   ? merchant
                   : pickup['address']?.toString() ?? 'Origen del viaje',
             ),
-            const SizedBox(height: 8),
-            _RouteCard(
-              icon: Icons.location_on_rounded,
-              label: courier ? 'Entrega' : 'Destino',
-              value:
-                  destination['address']?.toString() ?? 'Destino del viaje',
-            ),
+            // Un viaje sin destino no lleva esa fila.
+            if (courier || destination['address'] != null) ...[
+              const SizedBox(height: 8),
+              _RouteCard(
+                icon: Icons.location_on_rounded,
+                label: courier ? 'Entrega' : 'Destino',
+                value:
+                    destination['address']?.toString() ?? 'Destino del viaje',
+              ),
+            ],
             if (courier) ...[
               const SizedBox(height: 12),
               _downloadCard(),

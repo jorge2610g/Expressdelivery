@@ -18,9 +18,11 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 ## Formas nuevas de pedir (sin unir)
 
 - Rama `claude/maqueta-formas-de-pedir` (PR #1264). Fase A programada: «Precio fijo» solo con motivo; con `ride_request_modes_enabled`, ofrecer menos de lo sugerido y «Tarifa propuesta por el conductor» (`pricing_mode = driver_offer`).
-- Falta, con permiso del propietario: aplicar `20270103000000_formas_de_pedir` (antes de publicar la app: sin ella el interruptor no llega y no se puede pedir sin precio), desplegar `express-push-dispatch` y unir. El panel no muestra todavía el interruptor ni se revisó cómo pinta un viaje sin precio.
+- Falta, con permiso del propietario: aplicar `20270103000000_formas_de_pedir` (antes de publicar la app: sin ella el interruptor no llega y no se puede pedir sin precio), aplicar después `20270104000000_pedir_sin_destino`, desplegar `express-push-dispatch` y unir. El panel no muestra todavía el interruptor ni se revisó cómo pinta un viaje sin precio.
 - Un conductor con una app anterior ve una solicitud sin precio con monto 0: «Aceptar» falla y sus botones «+ monto» ofrecerían solo ese paso. Publicar la app a los conductores antes de encender el interruptor en Producción.
-- Probado: pruebas de Flutter y SQL en una base local desechable. Sin probar en teléfono ni contra la base real. «Pedir sin destino» (fase B) pendiente.
+- Fase B programada en la misma rama: «Pedir sin destino» (`pricing_mode = agreed`), mismo interruptor. Aceptar asigna el viaje y exige plan vigente; no cuenta para metas, retos, referidos, campeonato ni ingresos del día.
+- Antes de aplicar, comparar con la base real las definiciones que parchea la migración de la fase B. El panel mostraría «$ 0» y «Destino» en un viaje sin destino.
+- Probado: pruebas de Flutter y SQL en una base local desechable. Sin probar en teléfono ni contra la base real; la función de avisos sin comprobar tipos.
 
 ## En espera del próximo APK
 
@@ -90,7 +92,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## Maquetas
 
-**A la espera del propietario (2026-12-27):** formas de pedir nuevas en las maquetas de pasajero y conductor. No están en la app; al aprobarlas hay que quitar el mínimo que hoy rechaza el servidor en el precio ofertado y permitir viajes sin precio y sin destino.
+**Formas de pedir nuevas (2026-12-27):** aprobadas y programadas; ver «Formas nuevas de pedir».
 
 Las cuatro están completas en el repositorio: pasajero, conductor y restaurante en `docs/maquetas/`, y administrador en `Adminexpress/docs/maquetas/flujo-panel/`. Enlaces y forma de usarlas en `docs/maquetas/LEEME.md`. El **rediseño completo del panel** (grupo R) está terminado y en la web (Adminexpress #382, #383 y #385).
 

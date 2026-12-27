@@ -296,6 +296,9 @@ class DriverRequestView extends StatefulWidget {
 
   /// Solicitud sin precio: no hay nada que aceptar, el conductor pone el suyo.
   final VoidCallback? onOwnPrice;
+
+  /// «Pedir sin destino»: sin destino ni montos; aceptar asigna el viaje.
+  final bool agreed;
   final Widget Function(Widget card)? wrapCard;
 
   const DriverRequestView({
@@ -328,6 +331,7 @@ class DriverRequestView extends StatefulWidget {
     required this.onAccept,
     required this.onQuickOffer,
     this.onOwnPrice,
+    this.agreed = false,
     this.wrapCard,
   });
 
@@ -437,22 +441,24 @@ class _DriverRequestViewState extends State<DriverRequestView> {
           color: muted, fontSize: 12, fontWeight: FontWeight.w700),
     );
     final ownPrice = w.onOwnPrice != null;
+    // Texto en vez de un monto: parte en dos líneas y va a la derecha.
+    final words = ownPrice || w.agreed;
     final priceText = Text(
         w.price,
-        textAlign: ownPrice ? TextAlign.right : null,
+        textAlign: words ? TextAlign.right : null,
         style: TextStyle(
           color: w.fixed
               ? (PassengerPalette.isDark(context)
                   ? const Color(0xFF7CE3A1)
                   : _okGreen)
               : PassengerPalette.accent(context),
-          fontSize: ownPrice ? 17 : 26,
+          fontSize: w.agreed ? 12.5 : (ownPrice ? 17 : 26),
           height: 1.1,
           fontWeight: FontWeight.w900,
         ),
     );
     // «Pon tu precio» parte en dos líneas; un monto se achica.
-    final price = ownPrice
+    final price = words
         ? priceText
         : FittedBox(fit: BoxFit.scaleDown, child: priceText);
     final who = Row(
@@ -504,7 +510,8 @@ class _DriverRequestViewState extends State<DriverRequestView> {
         if (!large) ...[
           const SizedBox(width: 8),
           ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: ownPrice ? 76 : 130),
+            constraints: BoxConstraints(
+                maxWidth: w.agreed ? 82 : (ownPrice ? 76 : 130)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [label, const SizedBox(height: 1), price],
@@ -579,10 +586,12 @@ class _DriverRequestViewState extends State<DriverRequestView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _Tile('A recoger', w.pickupDistance),
-              const SizedBox(width: 8),
-              _Tile('Viaje', w.tripDistance),
-              const SizedBox(width: 8),
-              _Tile('Pago', w.payment),
+              if (!w.agreed) ...[
+                const SizedBox(width: 8),
+                _Tile('Viaje', w.tripDistance),
+                const SizedBox(width: 8),
+                _Tile('Pago', w.payment),
+              ],
             ],
           ),
         ),
@@ -599,7 +608,7 @@ class _DriverRequestViewState extends State<DriverRequestView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!w.fixed && w.onOwnPrice == null) ...[
+        if (!w.fixed && !w.agreed && w.onOwnPrice == null) ...[
           Semantics(
             container: true,
             label: 'Pedir más por este viaje',
@@ -655,7 +664,9 @@ class _DriverRequestViewState extends State<DriverRequestView> {
                   dark ? const Color(0xFF3A1512) : PassengerPalette.redLight,
               shape: const CircleBorder(),
               child: IconButton(
-                tooltip: w.fixed ? 'Rechazar' : 'Ignorar oferta',
+                tooltip: w.agreed
+                    ? 'Rechazar'
+                    : w.fixed ? 'Rechazar' : 'Ignorar oferta',
                 constraints:
                     const BoxConstraints.tightFor(width: 56, height: 56),
                 onPressed: w.onClose,
@@ -682,7 +693,9 @@ class _DriverRequestViewState extends State<DriverRequestView> {
                 child: Text(
                   w.onOwnPrice != null
                       ? driverOwnPriceButton
-                      : (step == null ? 'Aceptar · ' : 'Contraofertar · ') +
+                      : w.agreed
+                          ? 'Aceptar'
+                          : (step == null ? 'Aceptar · ' : 'Contraofertar · ') +
                           w.money(target) +
                           (w.scheduleLabel != null && step == null
                               ? ' · ${w.scheduleLabel}'

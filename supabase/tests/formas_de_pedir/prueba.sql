@@ -43,6 +43,26 @@ select t.ok(t.precio(t.pedir(null, 3000, 'production')) = 3000, 'ofertado normal
 -- Menos de lo sugerido.
 select t.ok(t.precio(t.pedir(null, 1000)) = 1000, 'ofrece menos');
 select t.ok(t.precio(t.pedir(null, 100)) = 100, 'un paso');
+-- El conductor responde con más (bajo o sobre lo sugerido) y el pasajero lo acepta.
+select set_config('test.uid','00000000-0000-0000-0000-0000000000b1',false);
+create table t.baja as select t.pedir(null, 1000) id, 1500::numeric oferta
+  union all select t.pedir(null, 1000), 9000;
+do $$
+declare r record; v_offer uuid;
+begin
+  for r in select * from t.baja loop
+    insert into public.driver_offers(ride_request_id, driver_id, proposed_fare)
+      values (r.id, '00000000-0000-0000-0000-0000000000c1', r.oferta) returning id into v_offer;
+    perform public.select_ride_offer(v_offer);
+    update public.driver_profiles set online_status = 'online';
+    perform t.ok((select final_fare from public.trips where ride_request_id = r.id) = r.oferta,
+      'contraoferta de ' || r.oferta || ' sobre 1000');
+  end loop;
+end $$;
+delete from public.trips where ride_request_id in (select id from t.baja);
+delete from public.driver_offers where ride_request_id in (select id from t.baja);
+delete from public.ride_requests where id in (select id from t.baja);
+update public.driver_profiles set online_status = 'online';
 select t.falla($$select t.pedir(null, 99)$$, 'mínima recomendada', 'menos de un paso');
 select t.falla($$select t.pedir(null, null)$$, 'mínima recomendada', 'ofertado sin precio');
 

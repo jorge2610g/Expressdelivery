@@ -1,5 +1,5 @@
 {
- "huella": "45948e6da1a5a6104bfed4cae872de3ca974e13d77589ab4d708599f2bddef87",
+ "huella": "23e5535b95d214f8aae0baed5dc86acdd4708cd25745e537f548bdef4603cd9a",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -2477,6 +2477,13 @@
    "document_review_cases",
    "document_review_jobs"
   ],
+  "driver_accept_agreed_ride_v1": [
+   "driver_profiles",
+   "notifications",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
   "driver_accept_fixed_dispatch_v1": [
    "driver_offers",
    "driver_profiles",
@@ -4845,9 +4852,6 @@
    "marketplace_merchants",
    "marketplace_orders"
   ],
-  "pg_temp.patch_fn": [
-   "feature_switch_scopes"
-  ],
   "phone_country_catalog": [
    "service_countries"
   ],
@@ -5084,6 +5088,9 @@
    "account_runtime_bindings",
    "audit_test_group_members",
    "audit_test_groups"
+  ],
+  "ride_agreed_no_offers_v1": [
+   "ride_requests"
   ],
   "ride_dispatch_candidates": [
    "driver_distance_exemptions",
