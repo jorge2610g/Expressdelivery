@@ -1,8 +1,8 @@
 {
-  "version": "2.0.10",
-  "codigo": 2010,
-  "ejecucion": 51921085867,
-  "sha256": "918783d1252f65b7aae65e2f663dda693274a5b0c0373d96ea72e936051b7ee5",
-  "notas": "Al ingresar con Google, vuelves directo a Express Aliados. Mensaje más claro si el correo no está registrado como restaurante.",
+  "version": "2.0.11",
+  "codigo": 2011,
+  "ejecucion": 52040320929,
+  "sha256": "e90f71fc9f0b33ae0d254439104aa42dc36c58136a87819bf670fdc24a942c6c",
+  "notas": "Al cancelar un pedido pagado por Mercado Pago se muestra la devolución automática. Aviso más claro si no se puede comprobar la devolución. El día de corte lo elige Express.",
   "publicar": true
 }
