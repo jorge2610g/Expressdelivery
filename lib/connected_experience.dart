@@ -508,15 +508,7 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
       // A correction push must never switch the account into unapproved
       // driver mode. Always open the latest server-authoritative state.
       if(!mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => DriverSetupPage(
-            service: service,
-            editExisting: true,
-            focusSection: 'identity',
-          ),
-        ),
-      );
+      await openDriverIdentity(context, service);
       return;
     }
 

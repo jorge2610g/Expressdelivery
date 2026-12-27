@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'design/express_skeleton.dart';
 import 'design/express_tokens.dart';
+import 'payment_tab.dart';
+import 'socure_frame_stub.dart' if (dart.library.html) 'socure_frame_web.dart';
 
 /// Verificación de identidad (carnet + selfie) con Socure DocV para conductores de Chile.
 /// La base decide si está disponible (interruptor por alcance `socure_docv_enabled`, solo Chile);
@@ -47,25 +51,31 @@ Future<SocureState?> loadSocureState(String? zoneId) async {
   }
 }
 
-/// Inicia la verificación y abre la página de Socure. Devuelve el mensaje de error, o `null`.
-Future<String?> startSocure(String? zoneId) async {
+/// Página de Socure por abrir, o el mensaje de error.
+class SocureStart {
+  final Uri? url;
+  final String? error;
+
+  const SocureStart(this.url) : error = null;
+  const SocureStart.failed(this.error) : url = null;
+}
+
+Future<SocureStart> startSocure(String? zoneId) async {
   try {
     final res = await Supabase.instance.client.functions
         .invoke('socure-docv-start', body: {'zone_id': zoneId})
         .timeout(const Duration(seconds: 30));
     final data = res.data;
-    final url = data is Map ? data['capture_url']?.toString() : null;
-    final uri = url == null ? null : Uri.tryParse(url);
-    if (uri == null) {
-      return socureMessage(data is Map ? data['error']?.toString() : null);
+    final uri = Uri.tryParse(data is Map ? data['capture_url']?.toString() ?? '' : '');
+    if (uri == null || uri.scheme != 'https') {
+      return SocureStart.failed(socureMessage(data is Map ? data['error']?.toString() : null));
     }
-    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    return opened ? null : socureMessage(null);
+    return SocureStart(uri);
   } on FunctionException catch (e) {
     final d = e.details;
-    return socureMessage(d is Map ? d['error']?.toString() : null);
+    return SocureStart.failed(socureMessage(d is Map ? d['error']?.toString() : null));
   } catch (_) {
-    return socureMessage(null);
+    return SocureStart.failed(socureMessage(null));
   }
 }
 
@@ -119,7 +129,7 @@ String socureMessage(String? code) {
       return (
         icon: Icons.badge_outlined,
         color: ExpressColors.blue,
-        text: 'Toma una foto de tu carnet y una selfie en la página de Socure. Express las guarda en privado para comparar tu cara con la del carnet.',
+        text: 'Toma una foto de tu carnet y una selfie con Socure. Express las guarda en privado para comparar tu cara con la del carnet.',
       );
   }
 }
@@ -131,11 +141,33 @@ bool socureNeedsManual(SocureState? state, {bool fallback = false}) =>
     fallback ||
     !(state.status == null || state.status!.isEmpty || state.status == 'pending');
 
+/// Al tocar «Documento de identidad»: con Socure activo y sin resultado se abre Socure, sin pantallas en medio.
+/// Devuelve `true` si toca abrir el formulario (Socure apagado, ya terminado, o fotos a mano) y `false` si el
+/// conductor volvió atrás.
+Future<bool> socureFirst(
+  BuildContext context,
+  SocureState? state, {
+  String? zoneId,
+  Future<SocureState?> Function(String? zoneId) load = loadSocureState,
+  Future<SocureStart> Function(String? zoneId) start = startSocure,
+}) async {
+  if (state == null ||
+      state.photos != null ||
+      state.status == 'accepted' ||
+      state.status == 'review') {
+    return true;
+  }
+  return await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => SocureVerificationPage(zoneId: zoneId, load: load, start: start),
+      )) ??
+      false;
+}
+
 /// Entrada en el registro del conductor. Si no está disponible, solo muestra `manual`.
 class SocureVerificationEntry extends StatefulWidget {
   final String? zoneId;
   final Future<SocureState?> Function(String? zoneId) load;
-  final Future<String?> Function(String? zoneId) start;
+  final Future<SocureStart> Function(String? zoneId) start;
   final Widget manual;
 
   /// Avisa si las fotos a mano están a la vista.
@@ -144,8 +176,8 @@ class SocureVerificationEntry extends StatefulWidget {
   /// Fotos de Socure para rellenar el formulario.
   final ValueChanged<SocurePhotos>? onPhotos;
 
-  /// Al tocar «Corregir» o «Subir foto»: abre Socure directamente, sin pasar por la tarjeta.
-  final bool openNow;
+  /// Muestra también las fotos a mano: Socure ya se ofreció antes de llegar aquí (`socureFirst`).
+  final bool showManual;
 
   const SocureVerificationEntry({
     super.key,
@@ -153,7 +185,7 @@ class SocureVerificationEntry extends StatefulWidget {
     required this.manual,
     this.onManual,
     this.onPhotos,
-    this.openNow = false,
+    this.showManual = false,
     this.load = loadSocureState,
     this.start = startSocure,
   });
@@ -165,8 +197,7 @@ class SocureVerificationEntry extends StatefulWidget {
 class _SocureVerificationEntryState extends State<SocureVerificationEntry> {
   SocureState? _state;
   bool _loaded = false;
-  bool _fallback = false;
-  bool _opened = false;
+  late bool _fallback = widget.showManual;
 
   @override
   void initState() {
@@ -191,7 +222,6 @@ class _SocureVerificationEntryState extends State<SocureVerificationEntry> {
     final photos = state?.photos;
     if (photos != null) widget.onPhotos?.call(photos);
     _notify();
-    if (widget.openNow && !_opened && !_manual) await _open();
   }
 
   bool get _manual => _loaded && socureNeedsManual(_state, fallback: _fallback);
@@ -199,8 +229,7 @@ class _SocureVerificationEntryState extends State<SocureVerificationEntry> {
   void _notify() => widget.onManual?.call(_manual);
 
   Future<void> _open() async {
-    _opened = true;
-    await Navigator.of(context).push<void>(MaterialPageRoute(
+    await Navigator.of(context).push<bool>(MaterialPageRoute(
       builder: (_) => SocureVerificationPage(
         zoneId: widget.zoneId,
         load: widget.load,
@@ -246,13 +275,18 @@ class _SocureVerificationEntryState extends State<SocureVerificationEntry> {
   }
 }
 
+/// Abre Socure sin pasos previos, dentro de Express, y vuelve sola al registro cuando hay resultado.
 class SocureVerificationPage extends StatefulWidget {
   final String? zoneId;
   final Future<SocureState?> Function(String? zoneId) load;
-  final Future<String?> Function(String? zoneId) start;
+  final Future<SocureStart> Function(String? zoneId) start;
 
   /// Socure no se pudo iniciar o no respondió: quien abre muestra las fotos a mano.
   final VoidCallback? onFallback;
+
+  /// Marco dentro de Express (web); `null` = ventana integrada del teléfono (`openTab`).
+  final Widget? Function(Uri url, VoidCallback onDone) frame;
+  final Future<bool> Function(Uri url) openTab;
 
   const SocureVerificationPage({
     super.key,
@@ -260,87 +294,128 @@ class SocureVerificationPage extends StatefulWidget {
     this.load = loadSocureState,
     this.start = startSocure,
     this.onFallback,
+    this.frame = socureFrame,
+    this.openTab = openPaymentTab,
   });
 
   @override
   State<SocureVerificationPage> createState() => _SocureVerificationPageState();
 }
 
-class _SocureVerificationPageState extends State<SocureVerificationPage>
-    with WidgetsBindingObserver {
+class _SocureVerificationPageState extends State<SocureVerificationPage> {
+  static const _pollEvery = Duration(seconds: 4);
+  static const _maxWait = Duration(seconds: 90);
+
   String? _status;
-  bool _loading = true;
-  bool _starting = false;
   String? _error;
+  bool _busy = true;
+  Uri? _url;
+  Widget? _frame;
+  Timer? _poll;
+  DateTime? _waitingSince;
+
+  bool get _finished => _status == 'accepted' || _status == 'review';
+  static bool _open(String? status) => status == null || status.isEmpty || status == 'pending';
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _loadStatus();
+    _begin();
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    _poll?.cancel();
     super.dispose();
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _loadStatus();
-  }
-
-  Future<void> _loadStatus() async {
-    if (mounted) setState(() => _loading = true);
+  /// Sin resultado todavía (o si la anterior no terminó) abre Socure enseguida. Tras un rechazo, lo decide
+  /// el conductor: cada verificación se paga.
+  Future<void> _begin() async {
     final state = await widget.load(widget.zoneId);
     if (!mounted) return;
-    setState(() {
-      _loading = false;
-      if (state != null) _status = state.status;
-    });
-  }
-
-  Future<void> _start() async {
-    setState(() {
-      _starting = true;
-      _error = null;
-    });
-    final failure = await widget.start(widget.zoneId);
-    if (!mounted) return;
-    setState(() {
-      _starting = false;
-      _error = failure;
-    });
-    if (failure == null) {
-      await _loadStatus();
-    } else {
+    if (state == null) {
+      // Se apagó o ya no hay crédito: camino de siempre.
       widget.onFallback?.call();
+      Navigator.of(context).pop(true);
+      return;
+    }
+    final status = state.status;
+    _status = status;
+    if (_open(status) || status == 'error') {
+      await _start();
+    } else {
+      setState(() => _busy = false);
     }
   }
 
-  /// «Ya terminé»: si sigue sin respuesta, no se deja al conductor esperando.
-  Future<void> _check() async {
-    await _loadStatus();
-    if (!mounted || _status != 'pending') return;
-    widget.onFallback?.call();
-    setState(() => _error =
-        'Todavía no hay respuesta. Espera un momento o vuelve y carga las fotos de tu carnet.');
+  Future<void> _start() async {
+    _poll?.cancel();
+    setState(() {
+      _busy = true;
+      _error = null;
+      _waitingSince = null;
+    });
+    final result = await widget.start(widget.zoneId);
+    if (!mounted) return;
+    final url = result.url;
+    if (url == null) return _fail(result.error ?? socureMessage(null));
+    final frame = widget.frame(url, _wait);
+    if (frame == null && !await widget.openTab(url)) return _fail(socureMessage(null));
+    if (!mounted) return;
+    setState(() {
+      _url = url;
+      _frame = frame;
+      _status = 'pending';
+      _busy = false;
+    });
+    _poll = Timer.periodic(_pollEvery, (_) => _check());
   }
 
-  ButtonStyle _buttonStyle(Color background, Color foreground) =>
-      FilledButton.styleFrom(
-        backgroundColor: background,
-        foregroundColor: foreground,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(ExpressRadii.control),
-        ),
-      );
+  void _fail(String message) {
+    if (!mounted) return;
+    _poll?.cancel();
+    widget.onFallback?.call();
+    setState(() {
+      _error = message;
+      _busy = false;
+      _waitingSince = null;
+    });
+  }
+
+  /// Ya tomó las fotos: se cierra el marco y se espera el resultado.
+  void _wait() {
+    if (!mounted || _waitingSince != null) return;
+    setState(() {
+      _frame = null;
+      _waitingSince = DateTime.now();
+    });
+    _check();
+  }
+
+  Future<void> _check() async {
+    final status = (await widget.load(widget.zoneId))?.status;
+    if (!mounted || _poll?.isActive != true) return;
+    if (_open(status)) {
+      final since = _waitingSince;
+      if (since != null && DateTime.now().difference(since) >= _maxWait) {
+        _fail('Todavía no hay respuesta. Puedes subir las fotos de tu carnet a mano.');
+      }
+      return;
+    }
+    _poll?.cancel();
+    setState(() {
+      _status = status;
+      _frame = null;
+      _waitingSince = null;
+    });
+    if (_finished && (ModalRoute.of(context)?.isCurrent ?? false)) Navigator.of(context).pop(true);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final v = socureView(_status);
-    final accepted = _status == 'accepted';
+    final frame = _frame;
+    final url = _url;
     return Scaffold(
       backgroundColor: ExpressColors.surface,
       appBar: AppBar(
@@ -348,89 +423,93 @@ class _SocureVerificationPageState extends State<SocureVerificationPage>
         foregroundColor: ExpressColors.text,
         elevation: 0,
         title: Text('Verificar identidad', style: ExpressType.heading),
+        actions: [
+          if (frame != null && url != null)
+            IconButton(
+              tooltip: 'Abrir en el navegador',
+              icon: const Icon(Icons.open_in_new_rounded),
+              onPressed: () => launchUrl(url, mode: LaunchMode.externalApplication),
+            ),
+        ],
       ),
-      body: SafeArea(
-        child: _loading && _status == null && _error == null
-            ? const ExpressSkeleton(ExpressSkeletonKind.detail)
-            : ListView(
-                padding: const EdgeInsets.all(ExpressSpace.xl),
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(ExpressSpace.lg),
-                    decoration: BoxDecoration(
-                      color: ExpressColors.raised,
-                      borderRadius: BorderRadius.circular(ExpressRadii.card),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(v.icon, color: v.color, size: 28),
-                        const SizedBox(width: ExpressSpace.md),
-                        Expanded(
-                          child: Text(
-                            v.text,
-                            style: accepted
-                                ? ExpressType.bodyStrong
-                                : ExpressType.body,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: ExpressSpace.md),
-                    Text(
-                      _error!,
-                      style: ExpressType.body.copyWith(color: ExpressColors.coral),
-                    ),
-                  ],
-                  const SizedBox(height: ExpressSpace.xxl),
-                  if (!accepted) ...[
-                    SizedBox(
-                      height: 52,
-                      child: FilledButton(
-                        style: _buttonStyle(ExpressColors.blue, ExpressColors.surface),
-                        onPressed: _starting ? null : _start,
-                        child: _starting
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: ExpressColors.surface,
-                                ),
-                              )
-                            : Text(
-                                'Empezar verificación',
-                                style: ExpressType.bodyStrong
-                                    .copyWith(color: ExpressColors.surface),
-                              ),
-                      ),
-                    ),
-                    const SizedBox(height: ExpressSpace.md),
-                    SizedBox(
-                      height: 52,
-                      child: FilledButton(
-                        style: _buttonStyle(ExpressColors.raised, ExpressColors.text),
-                        onPressed: _loading ? null : _check,
-                        child: Text(
-                          'Ya terminé, revisar resultado',
-                          style: ExpressType.bodyStrong,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: ExpressSpace.md),
-                  ],
-                  SizedBox(
-                    height: 52,
-                    child: TextButton(
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      child: Text('Volver a mi registro', style: ExpressType.bodyStrong),
-                    ),
-                  ),
-                ],
+      body: SafeArea(child: frame ?? _content()),
+    );
+  }
+
+  Widget _content() {
+    final waiting = _busy || _waitingSince != null;
+    final v = socureView(_status);
+    final byHand = !waiting && (_error != null || _status == 'rejected');
+    return ListView(
+      padding: const EdgeInsets.all(ExpressSpace.xl),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(ExpressSpace.lg),
+          decoration: BoxDecoration(
+            color: ExpressColors.raised,
+            borderRadius: BorderRadius.circular(ExpressRadii.card),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (waiting)
+                const SizedBox(
+                    width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+              else
+                Icon(_error == null ? v.icon : Icons.error_outline_rounded,
+                    color: _error == null ? v.color : ExpressColors.coral, size: 28),
+              const SizedBox(width: ExpressSpace.md),
+              Expanded(
+                child: Text(
+                  _waitingSince != null
+                      ? 'Estamos revisando tu carnet. Puede tardar un momento.'
+                      : _busy
+                          ? 'Abriendo la cámara…'
+                          : _error ?? v.text,
+                  style: _finished ? ExpressType.bodyStrong : ExpressType.body,
+                ),
               ),
-      ),
+            ],
+          ),
+        ),
+        const SizedBox(height: ExpressSpace.xxl),
+        if (!waiting && !_finished) ...[
+          SizedBox(
+            height: 52,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: ExpressColors.blue,
+                foregroundColor: ExpressColors.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(ExpressRadii.control),
+                ),
+              ),
+              onPressed: _start,
+              child: Text(
+                _status == 'pending' && _error == null ? 'Abrir otra vez' : 'Intentar otra vez',
+                style: ExpressType.bodyStrong.copyWith(color: ExpressColors.surface),
+              ),
+            ),
+          ),
+          const SizedBox(height: ExpressSpace.md),
+        ],
+        // Ventana integrada del teléfono: no avisa cuando el conductor termina.
+        if (!waiting && _url != null && _status == 'pending' && _error == null)
+          SizedBox(
+            height: 52,
+            child: TextButton(
+              onPressed: _wait,
+              child: Text('Ya terminé, revisar resultado', style: ExpressType.bodyStrong),
+            ),
+          ),
+        SizedBox(
+          height: 52,
+          child: TextButton(
+            onPressed: () => Navigator.of(context).pop(_finished || byHand),
+            child: Text(byHand ? 'Subir fotos a mano' : 'Volver a mi registro', style: ExpressType.bodyStrong),
+          ),
+        ),
+      ],
     );
   }
 }
