@@ -1,0 +1,348 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'design/express_skeleton.dart';
+import 'design/express_tokens.dart';
+
+/// Verificación de identidad (carnet + selfie) con Socure DocV para conductores de Chile.
+/// La base decide si está disponible (interruptor por alcance `socure_docv_enabled`, solo Chile);
+/// si no lo está, o algo falla, el registro sigue igual que siempre.
+
+/// `null` = no disponible. Con disponibilidad, `status` puede venir vacío (sin intentos).
+typedef SocureState = ({String? status});
+
+Future<SocureState?> loadSocureState(String? zoneId) async {
+  try {
+    final data = await Supabase.instance.client
+        .rpc('my_socure_docv_state_v1', params: {'p_zone': zoneId});
+    if (data is! Map || data['available'] != true) return null;
+    return (status: data['status']?.toString());
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Inicia la verificación y abre la página de Socure. Devuelve el mensaje de error, o `null`.
+Future<String?> startSocure(String? zoneId) async {
+  try {
+    final res = await Supabase.instance.client.functions
+        .invoke('socure-docv-start', body: {'zone_id': zoneId});
+    final data = res.data;
+    final url = data is Map ? data['capture_url']?.toString() : null;
+    final uri = url == null ? null : Uri.tryParse(url);
+    if (uri == null) {
+      return socureMessage(data is Map ? data['error']?.toString() : null);
+    }
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    return opened ? null : socureMessage(null);
+  } on FunctionException catch (e) {
+    final d = e.details;
+    return socureMessage(d is Map ? d['error']?.toString() : null);
+  } catch (_) {
+    return socureMessage(null);
+  }
+}
+
+String socureMessage(String? code) {
+  switch (code) {
+    case 'too_many':
+      return 'Hiciste muchos intentos hoy. Puedes seguir con tu registro: revisaremos tus documentos.';
+    case 'feature_off':
+    case 'not_allowed':
+    case 'not_configured':
+    case 'monthly_cap':
+      return 'Ahora no podemos hacer esta verificación. Sigue con tu registro: revisaremos tus documentos.';
+    default:
+      return 'No pudimos iniciar la verificación. Intenta de nuevo o sigue con tu registro.';
+  }
+}
+
+({IconData icon, Color color, String text}) socureView(String? status) {
+  switch (status) {
+    case 'pending':
+      return (
+        icon: Icons.hourglass_top_rounded,
+        color: ExpressColors.blue,
+        text: 'Verificación en curso. Si ya terminaste, puede tardar unos minutos.',
+      );
+    case 'accepted':
+      return (
+        icon: Icons.check_circle_rounded,
+        color: ExpressColors.mint,
+        text: 'Identidad verificada',
+      );
+    case 'rejected':
+      return (
+        icon: Icons.cancel_rounded,
+        color: ExpressColors.coral,
+        text: 'No pudimos verificar tu identidad. Puedes intentarlo otra vez; si no, la revisará nuestro equipo.',
+      );
+    case 'review':
+      return (
+        icon: Icons.pending_actions_rounded,
+        color: ExpressColors.blue,
+        text: 'Tu verificación quedó en revisión.',
+      );
+    case 'error':
+      return (
+        icon: Icons.error_outline_rounded,
+        color: ExpressColors.coral,
+        text: 'La verificación no terminó. Intenta otra vez.',
+      );
+    default:
+      return (
+        icon: Icons.badge_outlined,
+        color: ExpressColors.blue,
+        text: 'Toma una foto de tu carnet y una selfie en la página de Socure. Express no guarda esas fotos.',
+      );
+  }
+}
+
+/// Entrada en el registro del conductor. No ocupa nada si no está disponible.
+class SocureVerificationEntry extends StatefulWidget {
+  final String? zoneId;
+  final Future<SocureState?> Function(String? zoneId) load;
+  final Future<String?> Function(String? zoneId) start;
+
+  const SocureVerificationEntry({
+    super.key,
+    required this.zoneId,
+    this.load = loadSocureState,
+    this.start = startSocure,
+  });
+
+  @override
+  State<SocureVerificationEntry> createState() => _SocureVerificationEntryState();
+}
+
+class _SocureVerificationEntryState extends State<SocureVerificationEntry> {
+  SocureState? _state;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(SocureVerificationEntry old) {
+    super.didUpdateWidget(old);
+    if (old.zoneId != widget.zoneId) _load();
+  }
+
+  Future<void> _load() async {
+    final zone = widget.zoneId;
+    final state = await widget.load(zone);
+    if (mounted && zone == widget.zoneId) setState(() => _state = state);
+  }
+
+  Future<void> _open() async {
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (_) => SocureVerificationPage(
+        zoneId: widget.zoneId,
+        load: widget.load,
+        start: widget.start,
+      ),
+    ));
+    if (mounted) await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = _state;
+    if (state == null) return const SizedBox.shrink();
+    final v = socureView(state.status);
+    final title = state.status == 'accepted'
+        ? 'Identidad verificada'
+        : 'Verifica tu identidad';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: ExpressSpace.md),
+      child: Card(
+        key: const Key('socure-entry'),
+        margin: EdgeInsets.zero,
+        child: ListTile(
+          leading: Icon(v.icon, color: v.color),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+          subtitle: Text(state.status == 'accepted'
+              ? 'Sube igual las fotos de tu documento para completar el registro.'
+              : v.text),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: _open,
+        ),
+      ),
+    );
+  }
+}
+
+class SocureVerificationPage extends StatefulWidget {
+  final String? zoneId;
+  final Future<SocureState?> Function(String? zoneId) load;
+  final Future<String?> Function(String? zoneId) start;
+
+  const SocureVerificationPage({
+    super.key,
+    required this.zoneId,
+    this.load = loadSocureState,
+    this.start = startSocure,
+  });
+
+  @override
+  State<SocureVerificationPage> createState() => _SocureVerificationPageState();
+}
+
+class _SocureVerificationPageState extends State<SocureVerificationPage>
+    with WidgetsBindingObserver {
+  String? _status;
+  bool _loading = true;
+  bool _starting = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _loadStatus();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _loadStatus();
+  }
+
+  Future<void> _loadStatus() async {
+    if (mounted) setState(() => _loading = true);
+    final state = await widget.load(widget.zoneId);
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      if (state != null) _status = state.status;
+    });
+  }
+
+  Future<void> _start() async {
+    setState(() {
+      _starting = true;
+      _error = null;
+    });
+    final failure = await widget.start(widget.zoneId);
+    if (!mounted) return;
+    setState(() {
+      _starting = false;
+      _error = failure;
+    });
+    if (failure == null) await _loadStatus();
+  }
+
+  ButtonStyle _buttonStyle(Color background, Color foreground) =>
+      FilledButton.styleFrom(
+        backgroundColor: background,
+        foregroundColor: foreground,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(ExpressRadii.control),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final v = socureView(_status);
+    final accepted = _status == 'accepted';
+    return Scaffold(
+      backgroundColor: ExpressColors.surface,
+      appBar: AppBar(
+        backgroundColor: ExpressColors.surface,
+        foregroundColor: ExpressColors.text,
+        elevation: 0,
+        title: Text('Verificar identidad', style: ExpressType.heading),
+      ),
+      body: SafeArea(
+        child: _loading && _status == null && _error == null
+            ? const ExpressSkeleton(ExpressSkeletonKind.detail)
+            : ListView(
+                padding: const EdgeInsets.all(ExpressSpace.xl),
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(ExpressSpace.lg),
+                    decoration: BoxDecoration(
+                      color: ExpressColors.raised,
+                      borderRadius: BorderRadius.circular(ExpressRadii.card),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(v.icon, color: v.color, size: 28),
+                        const SizedBox(width: ExpressSpace.md),
+                        Expanded(
+                          child: Text(
+                            v.text,
+                            style: accepted
+                                ? ExpressType.bodyStrong
+                                : ExpressType.body,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: ExpressSpace.md),
+                    Text(
+                      _error!,
+                      style: ExpressType.body.copyWith(color: ExpressColors.coral),
+                    ),
+                  ],
+                  const SizedBox(height: ExpressSpace.xxl),
+                  if (!accepted) ...[
+                    SizedBox(
+                      height: 52,
+                      child: FilledButton(
+                        style: _buttonStyle(ExpressColors.blue, ExpressColors.surface),
+                        onPressed: _starting ? null : _start,
+                        child: _starting
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: ExpressColors.surface,
+                                ),
+                              )
+                            : Text(
+                                'Empezar verificación',
+                                style: ExpressType.bodyStrong
+                                    .copyWith(color: ExpressColors.surface),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: ExpressSpace.md),
+                    SizedBox(
+                      height: 52,
+                      child: FilledButton(
+                        style: _buttonStyle(ExpressColors.raised, ExpressColors.text),
+                        onPressed: _loading ? null : _loadStatus,
+                        child: Text(
+                          'Ya terminé, revisar resultado',
+                          style: ExpressType.bodyStrong,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: ExpressSpace.md),
+                  ],
+                  SizedBox(
+                    height: 52,
+                    child: TextButton(
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      child: Text('Volver a mi registro', style: ExpressType.bodyStrong),
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+}

@@ -1,5 +1,5 @@
 {
- "huella": "aa9947f533cf03f93b615892fe29aaaf2c75e05ccace2d6644a3cfad4bee0648",
+ "huella": "3a4648e542ed096d80738da7d36b96f2bcf9df03cfe073a3f728edebdccabdb4",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -4481,6 +4481,9 @@
    "shipment_photos",
    "trips"
   ],
+  "my_socure_docv_state_v1": [
+   "socure_docv_checks"
+  ],
   "nearby_online_driver_markers": [
    "audit_test_group_members",
    "audit_test_groups",
@@ -5456,6 +5459,32 @@
   "skip_merchant_courier_notification": [
    "ride_requests",
    "trips"
+  ],
+  "socure_docv_access_v1": [
+   "driver_profiles",
+   "service_zones",
+   "users"
+  ],
+  "socure_docv_current_v1": [
+   "driver_profiles",
+   "socure_docv_checks"
+  ],
+  "socure_docv_identity_check_v1": [
+   "document_review_cases",
+   "driver_documents",
+   "driver_profiles",
+   "socure_docv_checks"
+  ],
+  "socure_docv_number_pending_v1": [
+   "driver_document_requirements",
+   "driver_documents"
+  ],
+  "socure_docv_number_result_v1": [
+   "socure_docv_checks"
+  ],
+  "socure_docv_reserve_v1": [
+   "app_settings",
+   "socure_docv_checks"
   ],
   "special_fare_for_my_route": [
    "account_runtime_bindings",
