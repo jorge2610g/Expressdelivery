@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:expressdelivery/core/account_device_cache.dart';
+import 'package:expressdelivery/driver_guided_capture.dart';
 import 'package:expressdelivery/driver_registration_kit.dart';
 import 'package:expressdelivery/driver_setup.dart';
 import 'package:expressdelivery/services/express_service.dart';
@@ -33,7 +34,10 @@ class _Server {
   List<Map<String, dynamic>> services = _moto;
   Map<String, dynamic>? socure;
   Map<String, dynamic>? sent;
+  List<Map<String, dynamic>> photoRequests = [];
+  bool photoSaved = false;
   List<Map<String, dynamic>> documents = [];
+  String? savedPhoto;
 
   Map<String, dynamic> _doc(String id, String code, String label, bool selfie) => {
         'id': id,
@@ -54,7 +58,11 @@ class _Server {
     switch (path.split('/').last) {
       case 'my_driver_onboarding_state':
         return {
-          'profile': {'country_code': country, 'zone_id': 'z1'},
+          'profile': {
+            'country_code': country,
+            'zone_id': 'z1',
+            'profile_photo_path': savedPhoto,
+          },
           'documents': documents,
         };
       case 'driver_onboarding_catalog':
@@ -76,6 +84,11 @@ class _Server {
         };
       case 'my_socure_docv_state_v1':
         return socure ?? {'available': false};
+      case 'my_pending_photo_requests_v1':
+        return photoRequests;
+      case 'update_my_driver_profile_photo_for_review':
+        photoSaved = true;
+        return {'ok': true};
       case 'submit_driver_onboarding_v2':
         sent = Map<String, dynamic>.from(jsonDecode(request.body) as Map);
         return {'ok': true};
@@ -169,7 +182,9 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester,
-      {Map<String, dynamic>? draft, Size size = const Size(390, 844)}) async {
+      {Map<String, dynamic>? draft,
+      String? focus,
+      Size size = const Size(390, 844)}) async {
     results.clear();
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -184,7 +199,10 @@ void main() {
           child: TextButton(
             onPressed: () async => results.add(await Navigator.of(context).push<Object?>(
                 MaterialPageRoute(
-                    builder: (_) => DriverSetupPage(service: ExpressService())))),
+                    builder: (_) => DriverSetupPage(
+                        service: ExpressService(),
+                        editExisting: focus != null,
+                        focusSection: focus)))),
             child: const Text('abrir'),
           ),
         ),
@@ -359,6 +377,23 @@ void main() {
     // Lo escrito queda guardado en el teléfono.
     final saved = (await SharedPreferences.getInstance()).getString(_draftKey)!;
     expect(jsonDecode(saved)['vehicle']['plate'], '9999XYZ');
+    await close(tester);
+  });
+
+  testWidgets('foto de perfil rechazada: la vieja no sale lista ni se reenvía', (tester) async {
+    _server
+      ..savedPhoto = _path('profile/profile-1')
+      ..photoRequests = [
+        {'kind': 'profile', 'label': 'Foto de perfil', 'reason': 'Ponte una polera o camisa.'},
+      ];
+    await open(tester, focus: 'profile');
+    expect(find.text('Ponte una polera o camisa.'), findsOneWidget);
+    expect(find.text('Guardar foto de perfil'), findsNothing);
+    expect(find.byIcon(Icons.check_rounded), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'Tomar otra foto'));
+    await settle(tester);
+    expect(find.byType(DriverGuidedCapturePage), findsOneWidget);
+    expect(_server.photoSaved, isFalse);
     await close(tester);
   });
 

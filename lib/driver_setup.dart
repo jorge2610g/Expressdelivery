@@ -120,6 +120,15 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   String? countryCode;
   String? zoneId;
   String? profilePhotoPath;
+
+  /// La foto de perfil que ya tiene guardada: solo se envía si se tomó otra.
+  String? _savedProfilePhoto;
+  bool get _newProfilePhoto =>
+      profilePhotoPath?.isNotEmpty == true &&
+      profilePhotoPath != _savedProfilePhoto;
+
+  /// Pidieron otra foto de perfil: la guardada no vale.
+  DriverPhotoRequest? _photoRequest;
   final List<String> vehiclePhotoPaths = <String>[];
   final Set<String> selectedServices = <String>{};
   String vehicleType = '';
@@ -245,6 +254,12 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       plate.text = _text(vehicle['plate']);
       year.text = _text(vehicle['year']);
       profilePhotoPath = profile['profile_photo_path']?.toString();
+      _savedProfilePhoto = profilePhotoPath;
+      if (widget.editExisting && widget.focusSection == 'profile') {
+        _photoRequest = (await fetchDriverPhotoRequests())
+            .where((photo) => photo.kind == 'profile')
+            .firstOrNull;
+      }
       vehicleType = _text(vehicle['vehicle_type']);
       vehiclePhotoPaths
         ..clear()
@@ -972,7 +987,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       label: 'Foto de perfil',
       identity: true,
       hasBack: false,
-      hasPhoto: profilePhotoPath?.isNotEmpty == true,
+      hasPhoto: _photoRequest == null && profilePhotoPath?.isNotEmpty == true,
     );
     if (guidedPhoto == null) return;
     setState(() => saving = true);
@@ -992,6 +1007,10 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       );
     } finally {
       if (mounted) setState(() => saving = false);
+    }
+    // Si se la pidieron, se envía sola: no hay que tocar «Guardar».
+    if (mounted && _photoRequest != null && _newProfilePhoto) {
+      await _saveFocusedProfilePhoto();
     }
   }
 
@@ -1728,11 +1747,15 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   Widget _focusedProfilePhotoStep() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _UploadTile(
-            icon: Icons.account_circle_outlined,
-            title: 'Foto de perfil',
-            subtitle: 'Sube solo tu fotografía; no es necesario repetir el carné.',
-            complete: profilePhotoPath?.isNotEmpty == true,
+          DriverPhotoTile(
+            label: 'Foto de perfil',
+            icon: Icons.face_rounded,
+            path: _photoRequest == null || _newProfilePhoto
+                ? profilePhotoPath
+                : null,
+            problem: _photoRequest == null || _newProfilePhoto
+                ? null
+                : _text(_photoRequest!.reason, 'Necesitamos otra foto.'),
             onTap: saving ? null : _pickProfilePhoto,
           ),
           const SizedBox(height: 12),
@@ -2578,8 +2601,8 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   }
 
   Future<void> _saveFocusedProfilePhoto() async {
-    if (profilePhotoPath == null || profilePhotoPath!.isEmpty) {
-      _snack('Sube una foto de perfil.');
+    if (!_newProfilePhoto) {
+      _snack('Toma una foto nueva.');
       return;
     }
     setState(() => saving = true);
@@ -2829,8 +2852,13 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         enabled = complete && changed;
         break;
       case 'profile':
-        action = _saveFocusedProfilePhoto;
-        label = 'Guardar foto de perfil';
+        // Sin foto nueva no hay nada que guardar: el botón abre la cámara.
+        action = _newProfilePhoto ? _saveFocusedProfilePhoto : _pickProfilePhoto;
+        label = _newProfilePhoto
+            ? 'Guardar foto de perfil'
+            : profilePhotoPath?.isNotEmpty == true
+                ? 'Tomar otra foto'
+                : 'Tomar foto';
         break;
       case 'vehicle':
         action = _saveFocusedVehicle;
@@ -3241,36 +3269,6 @@ class _HintCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _UploadTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool complete;
-  final VoidCallback? onTap;
-
-  const _UploadTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.complete,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) => DriverSheetCard(
-        children: [
-          DriverRow(
-            icon: complete ? Icons.check_rounded : icon,
-            tone: complete ? DriverTone.ok : DriverTone.blue,
-            title: title,
-            subtitle: subtitle,
-            chevron: true,
-            onTap: onTap,
-          ),
-        ],
-      );
 }
 
 class _InfoLine extends StatelessWidget {
