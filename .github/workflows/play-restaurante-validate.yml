@@ -1,0 +1,27 @@
+name: Probar la subida de Express Aliados
+
+# Pruebas sin red ni secretos de la subida a la prueba interna. No sube nada.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/play_restaurante_*.py'
+      - 'scripts/play_internal_upload.py'
+      - 'docs/ci/test_play_restaurante.py'
+      - '.github/workflows/play-restaurante-*.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv .v
+          .v/bin/pip install --disable-pip-version-check --quiet 'requests==2.34.2'
+          .v/bin/python -m unittest discover -s docs/ci -p 'test_play_restaurante.py'
