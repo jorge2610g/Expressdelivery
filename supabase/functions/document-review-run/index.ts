@@ -4,6 +4,7 @@ import {
   compareName, compareNumber, displayName, estimateCostUsd, nameFingerprints, nameTokens, normalizeReadNumber, numberFingerprint,
   needsSecondReader, parseGeminiResponse, PROMPT, readNumberDisplay, RESPONSE_SCHEMA,
 } from './document_logic.mjs';
+import { LOOK_PROMPT, LOOK_SCHEMA, needsLook, parseLook, settleLook } from './document_look.mjs';
 
 // REVISIÓN de carnets y licencias de conductores (Fase 2). Procesa la cola document_review_jobs:
 // lee la foto guardada con Gemini y deja en la base banderas, huellas y, para el panel de administración, el
@@ -54,14 +55,14 @@ function promptFor(cardType: string | null, images: number): string {
   return images > 1 ? `${PROMPT}\nRecibes frente y reverso del mismo documento; une los datos de ambas caras.` : PROMPT;
 }
 
-async function callGemini(key: string, images: { mime: string; b64: string }[], cardType: string | null, withThinking: boolean) {
+async function callGemini(key: string, images: { mime: string; b64: string }[], cardType: string | null, withThinking: boolean, look = false) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
     const generationConfig: Record<string, unknown> = {
       temperature: 0,
       responseMimeType: 'application/json',
-      responseSchema: RESPONSE_SCHEMA,
+      responseSchema: look ? LOOK_SCHEMA : RESPONSE_SCHEMA,
       maxOutputTokens: 1500,
     };
     if (withThinking) generationConfig.thinkingConfig = { thinkingLevel: 'low' };
@@ -69,7 +70,7 @@ async function callGemini(key: string, images: { mime: string; b64: string }[], 
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: promptFor(cardType, images.length) }, ...images.map((i) => ({ inlineData: { mimeType: i.mime, data: i.b64 } }))] }],
+        contents: [{ role: 'user', parts: [{ text: look ? LOOK_PROMPT : promptFor(cardType, images.length) }, ...images.map((i) => ({ inlineData: { mimeType: i.mime, data: i.b64 } }))] }],
         generationConfig,
       }),
       signal: ctrl.signal,
@@ -86,11 +87,19 @@ async function callGemini(key: string, images: { mime: string; b64: string }[], 
 
 
 // Segundo lector de carnets: Didit (ID Verification API, unos $0.20 por carnet). Gemini lee primero; Didit solo
-// entra si Gemini falla o su lectura es dudosa (needsSecondReader), si el interruptor «didit_id_reader_enabled»
-// está encendido para esa cuenta y si hay secreto DIDIT_API_KEY. Devuelve los mismos datos que el lector de
-// Gemini, o null si Didit no está disponible o falla (entonces queda lo que leyó Gemini).
+// entra si Gemini falla, si su lectura es dudosa (needsSecondReader) o si el carnet tiene un aspecto raro
+// (document_look.mjs), si el interruptor «didit_id_reader_enabled» está encendido para esa cuenta y si hay secreto
+// DIDIT_API_KEY. Va con la revisión de falsificación de Didit (foto de pantalla, copia impresa, foto cambiada).
+// Devuelve { data, approved, fraud }, o null si Didit no está disponible o falla (entonces queda lo de Gemini).
 const DIDIT_URL = 'https://verification.didit.me/v3/id-verification/';
 const DIDIT_COST_USD = 0.2;
+const DIDIT_FRAUD: Record<string, string> = {
+  SCREEN_CAPTURE_DETECTED: 'foto_de_pantalla',
+  PRINTED_COPY_DETECTED: 'fotocopia',
+  PORTRAIT_MANIPULATION_DETECTED: 'foto_pegada_encima',
+  PUBLIC_DOCUMENT_IMAGE_DETECTED: 'muestra_de_ejemplo',
+  SPECIMEN_DOCUMENT_DETECTED: 'muestra_de_ejemplo',
+};
 const isoDate = (v: unknown): string | null => {
   if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
   const ms = Date.parse(`${v}T00:00:00Z`);
@@ -142,14 +151,16 @@ async function readWithDidit(admin: any, job: any, front: Uint8Array, back: Uint
     const form = new FormData();
     form.append('front_image', new Blob([front], { type: front[0] === 0x89 ? 'image/png' : 'image/jpeg' }), 'front.jpg');
     if (back) form.append('back_image', new Blob([back], { type: back[0] === 0x89 ? 'image/png' : 'image/jpeg' }), 'back.jpg');
-    form.append('perform_document_liveness', 'false');
+    form.append('perform_document_liveness', 'true');
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
     try {
       const res = await fetch(DIDIT_URL, { method: 'POST', headers: { 'x-api-key': key }, body: form, signal: ctrl.signal });
       if (res.status !== 200) return null;
       const body = await res.json();
-      return mapDiditResult(body?.id_verification);
+      const iv = body?.id_verification;
+      const risks: string[] = (Array.isArray(iv?.warnings) ? iv.warnings : []).map((w: any) => DIDIT_FRAUD[w?.risk]).filter(Boolean);
+      return { data: mapDiditResult(iv), approved: iv?.status === 'Approved', fraud: [...new Set(risks)] };
     } finally {
       clearTimeout(timer);
     }
@@ -213,15 +224,31 @@ async function processJob(admin: any, job: any, geminiKey: string, pepper: strin
       calls = g.timedOut ? 1 : 0;
       geminiError = g.timedOut ? 'reader_timeout' : `reader_http_${g.status}`;
     }
-    // Carnet que Gemini no pudo leer o leyó con dudas: lo lee Didit (si puede). Si no, sigue lo de Gemini.
-    if (job.kind === 'identity_card' && needsSecondReader(d, job.typed_number ?? null)) {
+    // ¿El carnet tiene la presencia de uno oficial? Si no se puede comprobar, cuenta como raro: no se da por bueno.
+    let look: { odd: boolean; reasons: string[] } | null = null;
+    if (job.kind === 'identity_card' && needsLook(d)) {
+      const l = await callGemini(geminiKey, images, null, true, true);
+      if (l.status === 200 || l.timedOut) calls += 1;
+      if (l.status === 200) {
+        const used = l.body?.usageMetadata ?? {};
+        cost += estimateCostUsd(used, MODEL);
+        inTok += Number(used.promptTokenCount) || 0;
+        outTok += (Number(used.candidatesTokenCount) || 0) + (Number(used.thoughtsTokenCount) || 0);
+        look = parseLook(l.body);
+      }
+      look ??= { odd: true, reasons: ['sin_comprobar'] };
+    }
+    // Carnet que Gemini no pudo leer, leyó con dudas o vio raro: lo revisa Didit (si puede). Si no, sigue lo de Gemini.
+    let odd = false;
+    let oddReasons: string[] = [];
+    if (job.kind === 'identity_card' && (look?.odd || needsSecondReader(d, job.typed_number ?? null))) {
       const second = await readWithDidit(admin, job, bytes, backBytes);
       if (second) {
-        d = second;
         readerModel = 'didit-id-verification';
         cost += DIDIT_COST_USD;
         calls += 1;
       }
+      ({ d, odd, reasons: oddReasons } = settleLook(d, look, second));
     }
     if (!d) return await fail(geminiError ?? 'bad_model_output', calls);
     if (readerModel === MODEL) {
@@ -299,6 +326,8 @@ async function processJob(admin: any, job: any, geminiKey: string, pepper: strin
         input_tokens: inTok,
         output_tokens: outTok,
         calls_spent: calls,
+        look_odd: odd,
+        look_reasons: oddReasons,
       },
     });
     if (error || !fin || fin.ok !== true) return await fail('finish_failed', 1);

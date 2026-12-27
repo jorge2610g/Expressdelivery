@@ -12,13 +12,15 @@ void main() {
     expect(
       fn,
       contains(
-        "if (job.kind === 'identity_card' && needsSecondReader(d, job.typed_number ?? null)) {",
+        "if (job.kind === 'identity_card' && (look?.odd || needsSecondReader(d, job.typed_number ?? null))) {",
       ),
     );
     expect(
       fn.indexOf('await callGemini(geminiKey'),
       lessThan(fn.indexOf('await readWithDidit(')),
     );
+    // Didit busca también foto de pantalla, copia impresa y foto cambiada.
+    expect(fn, contains("form.append('perform_document_liveness', 'true');"));
     // Si Didit no responde queda lo que leyó Gemini; sin ninguna lectura, se reintenta.
     expect(fn, contains('if (second) {'));
     expect(
@@ -51,5 +53,15 @@ void main() {
     // La comprobación va después del interruptor y antes de llamar a Didit.
     expect(fn.indexOf("p_key: 'didit_id_reader_enabled'"), lessThan(fn.indexOf("didit_month_usage_v1")));
     expect(fn.indexOf("didit_month_usage_v1"), lessThan(fn.indexOf('await fetch(DIDIT_URL')));
+  });
+
+  test('carnet con aspecto raro: lo ve una persona, no se aprueba ni se vuelve a pedir', () {
+    final look = File('supabase/migrations/20270124000000_carnet_aspecto_raro.sql').readAsStringSync();
+    // Si no se pudo mirar el aspecto, no se da por bueno.
+    expect(fn, contains("look ??= { odd: true, reasons: ['sin_comprobar'] };"));
+    expect(fn, contains('look_odd: odd,'));
+    expect(look, contains("array_append(v_reasons, 'odd_look')"));
+    expect(look, contains("v_pref || '_odd_look'"));
+    expect(look, contains("'photo_quality', 'identity_odd_look')"));
   });
 }
