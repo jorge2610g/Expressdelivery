@@ -1,6 +1,6 @@
 # Registro de cambios de Express
 
-- **Mapa del código para todas las sesiones.** `scripts/mapa_codigo/mapa.py` dice en qué archivo está algo, quién lo usa, qué tablas toca y qué puede afectar un cambio. Cada sesión en la nube instala sola Graphify 0.9.134 y trae la skill `mapa-codigo`. No cambia la app, la web ni la base de datos.
+- (PR #1261) **Mapa del código para todas las sesiones.** `scripts/mapa_codigo/mapa.py` dice en qué archivo está algo, quién lo usa, qué tablas toca y qué puede afectar un cambio. Cada sesión en la nube instala sola Graphify 0.9.134 y trae la skill `mapa-codigo`. No cambia la app, la web ni la base de datos.
 - (PR #1259) **Portal de comercios: «Nuevo producto» abre el editor completo.** Foto, precio y descuento, opciones, disponibilidad y recomendados se crean de una vez; la web de comercios lo recibe al unir y Express Aliados con la próxima APK.
 - (PR #1258) **Horarios del comercio que pasan la medianoche.** Arreglado en la web de comercios: ya se guarda 18:00–00:00 o 18:00–02:00, la barra del día se ve y la madrugada cuenta como abierto; Express Aliados lo recibe con la próxima APK.
 - (PR #1257) **Documentación: tres versiones entregadas el 2026-12-27.** Express 1.6.27 (216) y Express Aliados 2.0.11 (2011, #1256) en la prueba interna; Express Admin 1.1.12 (60) ofrecida dentro de la app. Ninguna probada en teléfono; Producción no cambia. Monitor desplegado. La regla de «genera APK» queda completa en `CLAUDE.md`.
