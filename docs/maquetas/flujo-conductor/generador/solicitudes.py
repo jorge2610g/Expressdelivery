@@ -66,7 +66,7 @@ JS = r"""
       coupon: { ...F, priceL: 'Paga el pasajero', note: ['confirmation_number', 'Cobras $ 1.500 y $ 500 del cupón van a tu billetera. Total $ 2.000.', 1] },
       gratis: { ...F, priceL: 'Express te paga', pay: 'Express', note: ['card_giftcard', 'Viaje gratis con cupón: no cobres. $ 1.500 van a tu billetera.', 1] },
       wallet: { ...F, pay: 'Billetera', note: ['account_balance_wallet', 'No cobres: pagó con su billetera Express. $ 1.500 van a tu billetera.', 1] },
-      sched: { ...P, r: 'c', name: 'Luis M.', ini: 'LM', sub: '★ 4.7 (12)', kind: 'Económico', fare: 2800, at: '18:30', note: ['event', 'Viaje programado: sale a las 18:30.', 0] },
+      sched: { ...P, r: 'c', name: 'Luis M.', ini: 'LM', sub: '★ 4.7 (12)', kind: 'Mototaxi', fare: 2800, at: '18:30', note: ['event', 'Viaje programado: sale a las 18:30.', 0] },
       wet: { ...P, extra: 200, note: ['water_drop', 'Adicional por lluvia + $ 200', 0] },
       adi: { ...F, fare: 5, plus: 2, note: ['add_circle', 'Adicional de la zona: + Bs 2 a tu billetera. Ganas Bs 7 en total.', 1] },
       queued: { ...P, title: 'Viaje en espera', r: 'c', name: 'Rosa T.', ok: false, sub: 'Sin calificaciones aún', note: ['hourglass_top', 'Empieza cuando dejes a tu pasajero actual. Si rechazas, sigues con tu viaje.', 2] },
@@ -79,7 +79,7 @@ JS = r"""
     J.quote = { ...P, free: false, quote: true, fare: 0, priceL: '' };
     J.low = { ...P, fare: 1000 };
     J.nodest = { ...P, free: false, nodest: true, fare: 0, priceL: 'Precio:' };
-    J.offer2 = { ...P, r: 'c', name: 'Rosa T.', ok: false, sub: 'Sin calificaciones aún', kind: 'Confort', fare: 3200 };
+    J.offer2 = { ...P, r: 'c', name: 'Rosa T.', ok: false, sub: 'Sin calificaciones aún', kind: 'Mototaxi', fare: 3200 };
     J.sched.r = 'd';
     J.mdfix = { ...F, fare: 7, priceL: 'Viaje', under: 'El pasajero te paga Bs\u00a05\u00a0· Express te pone Bs\u00a02', pill: '+ Bs 1 adicional Centro', note: ['percent', 'Comisión Bs 0,70 · Te quedan Bs 7,30', 0] };
     // con plan no hay comisión: con cupón o adicional solo se dice cuánto queda
