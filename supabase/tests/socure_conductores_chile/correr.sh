@@ -48,6 +48,7 @@ PARCHE
   cat "$m/20270114000000_socure_guarda_carnet.sql" "$m/20270114000000_socure_guarda_carnet.sql"
   cat "$m/20270115000000_socure_rechazo_repite.sql" "$m/20270115000000_socure_rechazo_repite.sql"
   cat "$m/20270116000000_calidad_foto_conductor.sql" "$m/20270116000000_calidad_foto_conductor.sql"
+  cat "$m/20270117000000_socure_retomar_pendiente.sql" "$m/20270117000000_socure_retomar_pendiente.sql"
   cat "$aqui/prueba.sql"
 } > "$d/todo.sql"
 chmod 644 "$d/todo.sql"

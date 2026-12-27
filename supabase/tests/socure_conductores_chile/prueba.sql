@@ -324,3 +324,13 @@ select t.ok(public.socure_selfie_profile_v1((public.socure_docv_current_v1(t.uid
 select t.alta('52', 'production');
 insert into storage.objects values ('driver-onboarding', t.uid('52') || '/profile/a.jpg', '{}');
 select t.ok(public.driver_photo_check_begin_v1(t.uid('52'), t.uid('52') || '/profile/a.jpg')->>'reason' = 'disabled', 'Producción: apagado');
+
+-- 17. Retomar la que quedó a medias: la app mira la última que se abrió, aunque otra se haya creado después.
+select t.alta('53');
+insert into public.socure_docv_checks(user_id, role, eval_id, status, environment, created_at)
+  values (t.uid('53'), 'driver', 'a-medias-53', 'pending', 'preview', now() - interval '5 hours'),
+         (t.uid('53'), 'driver', 'cerrada-53', 'error', 'preview', now() - interval '1 hour');
+select set_config('test.uid', t.uid('53')::text, false);
+select t.ok(public.my_socure_docv_state_v1()->>'status' = 'error', 'sin retomar: la última creada');
+update public.socure_docv_checks set opened_at = now() where eval_id = 'a-medias-53';
+select t.ok(public.my_socure_docv_state_v1()->>'status' = 'pending', 'retomada: es la que cuenta');
