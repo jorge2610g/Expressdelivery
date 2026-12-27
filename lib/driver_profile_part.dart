@@ -752,16 +752,22 @@ class _DriverContactFormState extends State<DriverContactForm> {
 }
 
 /// Explica la foto antes de abrir la cámara. `true` = abrirla.
-List<Widget> _driverPhotoIntro(BuildContext context) => [
+/// [problem]: por qué no sirvió la foto anterior.
+List<Widget> _driverPhotoIntro(BuildContext context, [String? problem]) => [
       const DriverSheetTitle('Cambiar foto de perfil'),
-      const DriverBadgeMessage(
+      DriverBadgeMessage(
         icon: Icons.photo_camera_rounded,
-        title: 'Toma tu foto ahora',
-        text: 'La revisamos y te avisamos. Mientras tanto se mantiene la '
-            'actual.',
+        title: problem == null ? 'Toma tu foto ahora' : 'Necesitamos otra foto',
+        text: problem ??
+            'La revisamos y te avisamos. Mientras tanto se mantiene la '
+                'actual.',
       ),
       const SizedBox(height: 6),
       const DriverSheetCard(children: [
+        DriverRow(
+            icon: Icons.checkroom_outlined,
+            plain: true,
+            title: 'Con polera o camisa'),
         DriverRow(
             icon: Icons.wb_sunny_outlined,
             plain: true,

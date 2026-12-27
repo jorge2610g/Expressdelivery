@@ -13,6 +13,7 @@ import 'driver_guided_camera_stub.dart'
     if (dart.library.html) 'driver_guided_camera_web.dart'
     if (dart.library.io) 'driver_guided_camera_native.dart';
 import 'driver_guided_camera_types.dart';
+import 'driver_photo_check.dart';
 
 export 'driver_guided_camera_types.dart';
 
@@ -77,6 +78,7 @@ Future<XFile?> showDriverGuidedCapture(
   bool showPrep = true,
   bool allowGallery = false,
   ThemeData? theme,
+  Future<DriverPhotoVerdict> Function(XFile photo)? check,
 }) {
   return Navigator.of(context).push<XFile>(
     MaterialPageRoute<XFile>(
@@ -89,6 +91,7 @@ Future<XFile?> showDriverGuidedCapture(
           pickFallback: pickFallback,
           showPrep: showPrep,
           allowGallery: allowGallery,
+          check: check,
         );
         return theme == null ? page : Theme(data: theme, child: page);
       },
@@ -113,6 +116,7 @@ class DriverGuidedCapturePage extends StatefulWidget {
     required this.pickFallback,
     this.showPrep = true,
     this.allowGallery = false,
+    this.check,
     this.openCamera,
     this.brightnessOf,
     this.loadCascade,
@@ -136,6 +140,10 @@ class DriverGuidedCapturePage extends StatefulWidget {
 
   /// Si es falso, no se ofrece elegir de la galería (el pasajero solo toma la foto en el momento).
   final bool allowGallery;
+
+  /// Revisa la foto al tocar «Usar esta foto» (foto de perfil del conductor).
+  /// Si no cumple, dice por qué y se toma otra. Nulo = no se revisa.
+  final Future<DriverPhotoVerdict> Function(XFile photo)? check;
 
   /// Solo para pruebas: reemplaza la cámara del navegador.
   final DriverCameraOpener? openCamera;
@@ -165,6 +173,8 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
   XFile? _photo;
   Uint8List? _bytes;
   bool _dark = false;
+  bool _checking = false;
+  String? _problem;
 
   CaptureAssistant? _assistant;
   CaptureAssessment _assessment = CaptureAssessment.searching;
@@ -366,8 +376,41 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
       _photo = file;
       _bytes = bytes;
       _dark = luma != null && driverPhotoIsTooDark(luma);
+      _problem = null;
       _stage = _Stage.review;
     });
+  }
+
+  Future<void> _accept() async {
+    final photo = _photo;
+    final check = widget.check;
+    if (photo == null || _checking) return;
+    if (check == null) {
+      Navigator.of(context).pop(photo);
+      return;
+    }
+    setState(() => _checking = true);
+    DriverPhotoVerdict verdict;
+    try {
+      verdict = await check(photo);
+    } catch (_) {
+      // Sin respuesta la foto sigue el camino de siempre.
+      verdict = const DriverPhotoVerdict.accepted();
+    }
+    if (!mounted) return;
+    if (!verdict.usable) {
+      setState(() {
+        _checking = false;
+        _problem = verdict.message;
+      });
+      return;
+    }
+    if (verdict.last) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Usaremos esta foto. La revisará una persona.'),
+      ));
+    }
+    Navigator.of(context).pop(photo);
   }
 
   @override
@@ -398,6 +441,16 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
             (Icons.wb_sunny_outlined, 'Busca un lugar con buena luz'),
             (Icons.visibility_outlined, 'Que se lea todo el documento'),
             (Icons.do_not_disturb_alt_outlined, 'No uses capturas de pantalla'),
+          ]
+        : widget.check != null
+        ? const [
+            (Icons.checkroom_outlined, 'Con polera o camisa'),
+            (Icons.wb_sunny_outlined, 'Busca un lugar con buena luz'),
+            (Icons.person_outline_rounded, 'De frente, que se vean tus hombros'),
+            (
+              Icons.face_retouching_off_outlined,
+              'Sin lentes de sol, gorra ni mascarilla',
+            ),
           ]
         : const [
             (Icons.wb_sunny_outlined, 'Busca un lugar con buena luz'),
@@ -430,11 +483,13 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                           height: 170,
                           child: CustomPaint(
                             key: const Key('driver-guided-illustration'),
-                            painter: _PrepIllustrationPainter(
-                              face: !doc,
-                              body: scheme.surfaceContainerHighest,
-                              line: scheme.primary,
-                            ),
+                            painter: widget.check != null
+                                ? const _PortraitExamplePainter()
+                                : _PrepIllustrationPainter(
+                                    face: !doc,
+                                    body: scheme.surfaceContainerHighest,
+                                    line: scheme.primary,
+                                  ),
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -850,13 +905,21 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
         style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
       ),
     );
-    final repeat = _dark
-        ? FilledButton(onPressed: _openCamera, child: label('Repetir'))
-        : OutlinedButton(onPressed: _openCamera, child: label('Repetir'));
-    void accept() => Navigator.of(context).pop(_photo);
+    final problem = _problem;
+    final retake = _checking ? null : _openCamera;
+    final accept = _checking ? null : _accept;
+    final repeat = _dark || problem != null
+        ? FilledButton(
+            onPressed: retake,
+            child: label(problem == null ? 'Repetir' : 'Tomar otra foto'),
+          )
+        : OutlinedButton(onPressed: retake, child: label('Repetir'));
+    final useLabel = label(_checking ? 'Revisando…' : 'Usar esta foto');
     final use = _dark
-        ? OutlinedButton(onPressed: accept, child: label('Usar esta foto'))
-        : FilledButton(onPressed: accept, child: label('Usar esta foto'));
+        ? OutlinedButton(onPressed: accept, child: useLabel)
+        : FilledButton(onPressed: accept, child: useLabel);
+    final warning = problem ??
+        (_dark ? 'Muy oscuro. Busca más luz y vuelve a tomarla.' : null);
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
@@ -877,7 +940,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
           child: Column(
             children: [
               Text(
-                question,
+                problem == null ? question : 'Necesitamos otra foto',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 22,
@@ -885,9 +948,15 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                 ),
               ),
               const SizedBox(height: 12),
-              if (_dark)
+              if (_checking) ...[
+                const LinearProgressIndicator(),
+                const SizedBox(height: 12),
+              ],
+              if (warning != null)
                 Container(
-                  key: const Key('driver-guided-dark-warning'),
+                  key: problem != null
+                      ? const Key('driver-guided-photo-problem')
+                      : const Key('driver-guided-dark-warning'),
                   width: double.infinity,
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(12),
@@ -898,14 +967,16 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(
-                        Icons.wb_twilight_rounded,
-                        color: Color(0xFFB54708),
+                      Icon(
+                        problem != null
+                            ? Icons.error_outline_rounded
+                            : Icons.wb_twilight_rounded,
+                        color: const Color(0xFFB54708),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Muy oscuro. Busca más luz y vuelve a tomarla.',
+                          warning,
                           style: TextStyle(
                             fontSize: 16,
                             color: scheme.onSurface,
@@ -929,7 +1000,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                   padding: const EdgeInsets.all(10),
                   child: bytes == null
                       ? const SizedBox.shrink()
-                      : _face
+                      : _face && widget.check == null
                       ? AspectRatio(
                           aspectRatio: .77,
                           child: ClipOval(
@@ -956,8 +1027,10 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
               Row(
                 children: [
                   Expanded(flex: 10, child: repeat),
-                  const SizedBox(width: 10),
-                  Expanded(flex: 14, child: use),
+                  if (problem == null) ...[
+                    const SizedBox(width: 10),
+                    Expanded(flex: 14, child: use),
+                  ],
                 ],
               ),
             ],
@@ -1141,4 +1214,138 @@ class _PrepIllustrationPainter extends CustomPainter {
   @override
   bool shouldRepaint(_PrepIllustrationPainter old) =>
       old.face != face || old.body != body || old.line != line;
+}
+
+/// Ejemplo de una buena foto de perfil: de frente, sonriendo, con polera, los
+/// hombros a la vista y fondo simple. Es un dibujo, no una persona real.
+class _PortraitExamplePainter extends CustomPainter {
+  const _PortraitExamplePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 150);
+    final fill = Paint()..isAntiAlias = true;
+    const skin = Color(0xFFE9B48F);
+    const hair = Color(0xFF2B211E);
+    const shirt = Color(0xFF26324D);
+    final card = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(8, 4, 134, 156),
+      const Radius.circular(18),
+    );
+    canvas.save();
+    canvas.clipRRect(card);
+    canvas.drawRRect(card, fill..color = const Color(0xFFD9D0C3));
+    // Hombros y polera con cuello.
+    canvas.drawPath(
+      Path()
+        ..moveTo(12, 162)
+        ..cubicTo(14, 130, 36, 122, 58, 116)
+        ..lineTo(92, 116)
+        ..cubicTo(114, 122, 136, 130, 138, 162)
+        ..close(),
+      fill..color = shirt,
+    );
+    // Cuello de la persona y abertura de la polera.
+    canvas.drawPath(
+      Path()
+        ..moveTo(61, 94)
+        ..lineTo(89, 94)
+        ..lineTo(90, 117)
+        ..lineTo(75, 136)
+        ..lineTo(60, 117)
+        ..close(),
+      fill..color = const Color(0xFFD99F79),
+    );
+    final collar = fill..color = const Color(0xFF34436A);
+    canvas.drawPath(
+      Path()
+        ..moveTo(59, 110)
+        ..lineTo(75, 136)
+        ..lineTo(60, 142)
+        ..lineTo(49, 119)
+        ..close(),
+      collar,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(91, 110)
+        ..lineTo(75, 136)
+        ..lineTo(90, 142)
+        ..lineTo(101, 119)
+        ..close(),
+      collar,
+    );
+    // Cabeza, orejas y pelo.
+    fill.color = skin;
+    canvas.drawCircle(const Offset(47, 72), 6, fill);
+    canvas.drawCircle(const Offset(103, 72), 6, fill);
+    canvas.drawOval(const Rect.fromLTWH(47, 32, 56, 74), fill);
+    canvas.drawPath(
+      Path()
+        ..moveTo(46, 68)
+        ..cubicTo(40, 34, 56, 22, 76, 22)
+        ..cubicTo(98, 22, 110, 36, 104, 68)
+        ..cubicTo(101, 56, 98, 50, 92, 46)
+        ..cubicTo(80, 50, 66, 50, 57, 46)
+        ..cubicTo(51, 52, 49, 58, 46, 68)
+        ..close(),
+      fill..color = hair,
+    );
+    // Cejas, ojos y sonrisa.
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 2.6
+      ..color = hair;
+    canvas.drawLine(const Offset(58, 62), const Offset(68, 61), line);
+    canvas.drawLine(const Offset(82, 61), const Offset(92, 62), line);
+    fill.color = hair;
+    canvas.drawCircle(const Offset(63.5, 69), 2.6, fill);
+    canvas.drawCircle(const Offset(86.5, 69), 2.6, fill);
+    canvas.drawPath(
+      Path()
+        ..moveTo(75, 72)
+        ..lineTo(72.5, 80)
+        ..lineTo(77, 80.5),
+      line
+        ..strokeWidth = 1.8
+        ..color = const Color(0xFFBF8560),
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(64, 87)
+        ..quadraticBezierTo(75, 91, 86, 87)
+        ..quadraticBezierTo(75, 100, 64, 87)
+        ..close(),
+      fill..color = Colors.white,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(64, 87)
+        ..quadraticBezierTo(75, 100, 86, 87),
+      line..color = const Color(0xFFA8583F),
+    );
+    canvas.restore();
+    canvas.drawRRect(
+      card,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = _kOk,
+    );
+    // Visto bueno.
+    canvas.drawCircle(const Offset(128, 150), 16, fill..color = _kOk);
+    canvas.drawPath(
+      Path()
+        ..moveTo(120, 150)
+        ..lineTo(126, 156)
+        ..lineTo(136, 144),
+      line
+        ..strokeWidth = 3.4
+        ..color = Colors.white,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PortraitExamplePainter old) => false;
 }

@@ -4,6 +4,8 @@ import {
   nameFingerprints, nameTokens, normalizeReadNumber, numberFingerprint, parseGeminiResponse, PROMPT, RESPONSE_SCHEMA, validateRut,
 } from '../document-review-run/document_logic.mjs';
 import { MAX_BYTES, sniffImage, toBase64 } from '../document-review-run/reader_images.ts';
+import { photoMessage } from '../_shared/photo_quality.mjs';
+import { readPhoto } from '../_shared/photo_quality_reader.ts';
 import {
   findRut, MAX_ZIP_BYTES, PHOTO_SLOTS, pickPhotos, pickRut, readEvaluation, rutFromReading, socureConfig, wantedPhoto, webhookEnvironments,
 } from '../_shared/socure.mjs';
@@ -109,6 +111,29 @@ async function readRut(admin: any, paths: (string | null)[], socureName: string 
   }
 }
 
+// La selfie de Socure queda como foto de perfil si está bien sacada; si no, se pide solo esa foto. Nunca lanza.
+async function useSelfie(admin: any, row: any, path: string) {
+  try {
+    const { data: begin } = await admin.rpc('driver_photo_check_begin_v1', { p_user: row.user_id, p_path: path });
+    if (begin?.run !== true) return;
+    const seen = await readPhoto(admin, path);
+    await admin.rpc('driver_photo_check_save_v1', { p_user: row.user_id, p_path: path, p_status: seen.status, p_reasons: seen.reasons });
+    if (seen.status === 'error') return;
+    let copy: string | null = null;
+    if (seen.status === 'accepted') {
+      copy = `${row.user_id}/profile/profile-${Date.now()}.${path.split('.').pop()}`;
+      const { error } = await admin.storage.from('driver-onboarding').copy(path, copy);
+      if (error) return;
+    }
+    const { error } = await admin.rpc('socure_selfie_profile_v1', {
+      p_check: row.id, p_profile_path: copy, p_reason: copy ? null : photoMessage(seen.reasons),
+    });
+    if (error) console.error('socure selfie profile failed', error.code);
+  } catch (e) {
+    console.error('socure selfie error', e instanceof Error ? e.name : 'unknown');
+  }
+}
+
 Deno.serve(async (request) => {
   if (request.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
 
@@ -178,6 +203,8 @@ Deno.serve(async (request) => {
   if (!found && result.status === 'accepted') console.error('socure rut not found');
   const rut = found ?? pickRut(result.numbers, validateRut);
   const number = rut ? normalizeReadNumber(rut, null, 'CL') : null;
+  // Antes de guardar el carnet, para que la verificación automática ya use la foto correcta.
+  if (result.status === 'accepted' && photos) await useSelfie(admin, row, photos.photo_selfie_path);
   const { data: saved, error } = await admin.rpc('socure_docv_finish_v1', {
     p_check: row.id,
     p_rut: found,

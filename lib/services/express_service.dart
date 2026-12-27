@@ -3,6 +3,7 @@ import '../local_store_link.dart';
 import 'dart:typed_data';
 
 import '../driver_accept_entry_policy.dart';
+import '../driver_photo_check.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -1494,6 +1495,8 @@ class ExpressService {
           bytes,
           fileOptions: FileOptions(contentType: contentType, cacheControl: '0'),
         );
+    final verdict = await checkDriverPhoto(path);
+    if (!verdict.usable) throw DriverPhotoRejected(verdict.message);
     final renewal = await supabase.rpc(
       'start_my_driver_photo_renewal_v1',
       params: {'p_profile_photo_path': path},
