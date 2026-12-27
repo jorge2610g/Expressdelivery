@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mapa del código de Express</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--blue:#0a5cff;--navy:#061126;--soft:#46546c;--ice:#e9f0ff;--hot:#e8431f}
+*{box-sizing:border-box;min-width:0}body{margin:0;font:400 16px/1.5 Archivo,system-ui,sans-serif;color:var(--navy);background:#fff}
+h1,h2,h3{margin:0;font-stretch:115%;font-weight:800;line-height:1.1;letter-spacing:-.01em}h1{font-size:clamp(26px,3vw,38px)}p{margin:0}
+header{padding:14px clamp(16px,3vw,36px);display:flex;flex-wrap:wrap;gap:14px 32px;align-items:center;justify-content:space-between}header p{color:var(--soft);max-width:80ch}
+button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--hot);outline-offset:2px}display:flex;padding:4px;background:var(--ice);border-radius:12px}.seg button{border:0;background:none;min-height:44px;padding:0 16px;border-radius:9px;font-weight:700}.seg [aria-pressed=true]{background:var(--blue);color:#fff}
+.g{display:grid;grid-template-columns:minmax(0,1fr) 370px;border-top:1px solid #d5deee}
+#box{position:relative;background:var(--ice)}#map{display:block;width:100%;touch-action:manipulation;cursor:pointer}
+#map text{font-family:Archivo,system-ui,sans-serif;pointer-events:none}
+#bar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;padding:8px 16px;font-size:15px}#leg{display:flex;flex-wrap:wrap;gap:2px 16px}#leg span:before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);margin-right:6px}#back{flex:none;background:#fff;border:0;border-radius:10px;min-height:44px;padding:0 14px;font-weight:700}
+aside{padding:20px;max-height:max(640px,calc(100vh - 100px));overflow:auto}
+label{font-weight:700;display:block;margin-bottom:6px}input{width:100%;min-height:48px;border:2px solid #b9c7e0;border-radius:10px;padding:0 14px;background:#fff}
+#info{margin-top:20px}#info h2{font-size:23px;overflow-wrap:anywhere}#info h3{font-size:16px;margin:22px 0 6px}#info .k{color:var(--soft);font-size:15px}
+.im{margin-top:16px;background:var(--navy);color:#fff;padding:14px 16px;border-radius:12px}.im b{font-size:30px;line-height:1.1;display:block;font-stretch:115%}
+ul{list-style:none;margin:0;padding:0}li button{width:100%;text-align:left;border:0;border-bottom:1px solid #dde5f3;background:none;min-height:44px;padding:8px 2px;overflow-wrap:anywhere;line-height:1.3}li button:hover{background:var(--ice)}li small{display:block;color:var(--soft);font-size:13px}
+.in{color:#b92f10}.out{color:#0641c4}
+[hidden]{display:none!important}
+footer{padding:18px clamp(16px,3vw,36px);color:var(--soft);font-size:14px;border-top:1px solid #d5deee}footer p{max-width:100ch}
+@media(max-width:860px){.g{grid-template-columns:minmax(0,1fr)}aside{max-height:none}}
+</style></head><body>
+<header><div><h1>Mapa del código de Express</h1><p>Cada punto es un archivo, un servicio o una tabla. Toca uno para ver con qué se conecta.</p></div></header>
+<div class="g" id="v1"><div id="box"><div id="bar"><span id="leg"></span><button id="back" hidden>Ver todo el mapa</button></div><svg id="map" role="img" aria-label="Mapa de archivos por zona. Usa el buscador para recorrerlo con el teclado."></svg></div>
+<aside><label for="q">Buscar archivo o tabla</label><input id="q" type="search" autocomplete="off" placeholder="Ej.: billetera, wallet, orders"><div id="info" aria-live="polite"></div></aside></div>
+<footer><p>Creado con scripts/mapa_codigo/mapa.py. Las tablas salen de la última versión de cada función en las migraciones, y puede faltar alguna conexión.</p></footer>
+<script>{
+const D=@@DATA@@;
+const Z={viajes:['Viajes y pasajero','Inicio, pedir viaje, ofertas y viaje activo','app'],conductor:['Conductor','Registro, documentos, billetera y suscripción','app'],restaurante:['Restaurantes','Portal del local, menú y pedidos','app'],market:['Market','Locales, carrito, pago y seguimiento','app'],cuenta:['Cuenta y acceso','Ingreso, perfil, WhatsApp y cupones','app'],envios:['Envíos','Paquetes de punto a punto','app'],sistema:['Base común','Arranque, diseño y piezas compartidas','base'],mapas:['Mapas','Rutas, ubicación y calles','base'],comunica:['Llamadas y avisos','Llamadas por internet y notificaciones','base'],servidor:['Servicios del servidor','Pagos, verificación y avisos en Supabase','srv'],datos:['Base de datos','Tablas que la app y los servicios usan','db']};
+const C={app:'#0a5cff',base:'#5f7fb8',srv:'#061126',db:'#0b8f9c'};
+const W={'video_style_home.dart':'La pantalla principal de pasajero y conductor: mapa, pedir viaje, ofertas y viaje activo.','express_service.dart':'El puente principal entre la app y la base de datos.','connected_experience.dart':'Une Taxi, Envíos y Delivery y recupera la pantalla en la que estabas.','express_delivery_v2_page.dart':'Market: inicio, locales, carrito y seguimiento del pedido.','express_account_pages.dart':'Cuenta, perfil, billetera y ajustes.','map_provider.dart':'Mapas y rutas por calles.','private_voice_call.dart':'Llamadas por internet.','supabase_client.dart':'La conexión con Supabase, la base de datos.','marketplace_orders':'Los pedidos del Market.','mobile_main.dart':'Punto de arranque de la app Android.','web_main.dart':'Punto de arranque de la web.','account_runtime_bindings':'Decide si una cuenta es de Prueba o de Producción.'};
+const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg',fmt=n=>String(n).replace(/\B(?=(\d{3})+$)/g,'.');
+const el=(t,a={},p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.append(e);return e},h=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const N=D.n.map((n,i)=>({i,n:n[0],a:n[1],l:n[2],p:n[3],out:new Map,in:new Map}));for(const [a,b,v] of D.e){N[a].out.set(b,v);N[b].in.set(a,v)}
+const kind=n=>n.a==='datos'?'Tabla':n.a==='servidor'?'Servicio':'Archivo';
+const reach=i=>{const s=new Set,q=[i];while(q.length)for(const y of N[q.pop()].in.keys())if(y!==i&&!s.has(y)){s.add(y);q.push(y)}return s};
+// empaquetado de puntos en cada zona
+const G={};for(const k in Z){const m=N.filter(n=>n.a===k);for(const n of m)n.r=k==='datos'?3+Math.sqrt(n.in.size)*1.7:4+Math.sqrt(n.l)/9;m.sort((a,b)=>b.r-a.r);const d=[];for(const n of m){for(let t=0;;t+=.35){const R=2.1*t,x=R*Math.cos(t*1.7),y=R*Math.sin(t*1.7);if(d.every(o=>(o.x0-x)**2+(o.y0-y)**2>(o.r+n.r+2.5)**2)){n.x0=x;n.y0=y;break}}d.push(n)}
+ const R=Math.max(...d.map(n=>Math.hypot(n.x0,n.y0)+n.r))+12;G[k]={k,m:d,R}}
+const map=$('map');let sel=null,zoom=null,H=0,wide,full;
+const place=()=>{const w=$('box').clientWidth>620;if(w===wide)return;wide=w;
+ const rows=w?[['conductor','viajes','restaurante','cuenta','market','envios'],['mapas','sistema','comunica'],['servidor','datos']]:[['viajes','conductor'],['restaurante','cuenta'],['market','envios'],['sistema','mapas'],['comunica','servidor'],['datos']];
+ const cw=r=>r.map(k=>Math.max(G[k].R*2,170)),VW=w?Math.max(...rows.map(r=>cw(r).reduce((a,b)=>a+b)))+40:480;let y=16;
+ for(const r of rows){const ws=cw(r),gap=(VW-ws.reduce((a,b)=>a+b))/(r.length+1),hR=Math.max(...r.map(k=>G[k].R));let x=gap;r.forEach((k,j)=>{const g=G[k];g.x=x+ws[j]/2;g.y=y+44+hR;x+=ws[j]+gap;for(const n of g.m){n.x=g.x+n.x0;n.y=g.y+n.y0}});y+=hR*2+62}
+ full=[0,0,VW,y];draw()};
+const draw=()=>{map.replaceChildren();const near=sel==null?null:new Set([sel,...N[sel].in.keys(),...N[sel].out.keys()]);
+ let v=full;if(zoom&&sel==null){const g=G[zoom],s=g.R+26;v=[g.x-s,g.y-s-24,s*2,s*2+24]}
+ map.setAttribute('viewBox',v.join(' '));map.style.height=wide?'max(440px,calc(100vh - 180px))':zoom&&sel==null?'':'';$('leg').innerHTML=(sel!=null?[['#e8431f','Lo usan'],['#0a5cff','Lo que usa']]:[['#0a5cff','App'],['#5f7fb8','Piezas comunes'],['#061126','Servidor'],['#0b8f9c','Tablas']]).map(x=>`<span style="--c:${x[0]}">${x[1]}</span>`).join('');$('back').hidden=!zoom&&sel==null;
+ for(const k in G){const g=G[k];el('circle',{cx:g.x,cy:g.y,r:g.R,fill:'#fff'},map)}
+ if(sel==null&&!zoom){const A={};for(const n of N)for(const b of n.out.keys()){const m=N[b];if(m.a!==n.a){const q=[n.a,m.a].sort().join('|');A[q]=(A[q]||0)+1}}for(const q in A){if(A[q]<12)continue;const [a,b]=q.split('|').map(k=>G[k]),d=Math.hypot(b.x-a.x,b.y-a.y),ux=(b.x-a.x)/d,uy=(b.y-a.y)/d;el('path',{d:`M${a.x+ux*a.R} ${a.y+uy*a.R}L${b.x-ux*b.R} ${b.y-uy*b.R}`,stroke:'#9db4dd','stroke-opacity':.55,'stroke-width':Math.sqrt(A[q])*.7,fill:'none'},map)}
+  for(const k in G)el('circle',{cx:G[k].x,cy:G[k].y,r:G[k].R,fill:'#fff'},map)}
+ if(sel!=null){const s=N[sel],ln=(o,c)=>{const mx=(s.x+o.x)/2+(o.y-s.y)*.12,my=(s.y+o.y)/2-(o.x-s.x)*.12;el('path',{d:`M${s.x} ${s.y}Q${mx} ${my} ${o.x} ${o.y}`,stroke:c,'stroke-width':1.4,'stroke-opacity':.6,fill:'none'},map)};for(const b of s.out.keys())ln(N[b],'#0a5cff');for(const a of s.in.keys())ln(N[a],'#e8431f')}
+ for(const n of N){const on=!near||near.has(n.i),c=n.i===sel?'#061126':sel!=null&&on?(N[sel].in.has(n.i)?'#e8431f':'#0a5cff'):C[Z[n.a][2]];el('circle',{cx:n.x,cy:n.y,r:n.r+(n.i===sel?3:0),fill:c,'fill-opacity':on?1:.13},map).append(Object.assign(document.createElementNS(NS,'title'),{textContent:n.n}))}
+ for(const k in G){const g=G[k];const t=el('text',{x:g.x,y:g.y-g.R-9,'text-anchor':'middle','font-size':zoom&&sel==null?G[zoom].R/7:wide?18:21,'font-weight':800,fill:'#061126'},map);t.textContent=Z[k][0]}
+ if(sel!=null){const s=N[sel],right=s.x>full[2]*.75,left=s.x<full[2]*.25,t=el('text',{x:s.x,y:s.y-s.r-10,'text-anchor':right?'end':left?'start':'middle','font-size':wide?17:20,'font-weight':800,fill:'#061126',stroke:'#fff','stroke-width':5,'paint-order':'stroke'},map);t.textContent=s.n.replace('.dart','')}};
+const item=(i,note)=>{const li=h('li'),b=h('button',N[i].n);if(note)b.append(h('small',note));b.onclick=()=>pick(i);li.append(b);return li};
+const list=(P,t,ids,cl,note)=>{if(!ids.length)return;P.append(h('h3',t,cl));const u=h('ul');P.append(u);const show=n=>{u.replaceChildren(...ids.slice(0,n).map(i=>item(i,note(i))));if(ids.length>n){const li=h('li'),b=h('button','Ver los '+(ids.length-n)+' restantes');b.style.fontWeight=700;b.onclick=()=>show(999);li.append(b);u.append(li)}};show(8)};
+const zn=i=>Z[N[i].a][0];
+const info=()=>{const P=$('info');P.replaceChildren();
+ if(sel!=null){const n=N[sel],im=reach(sel),srv=n.a==='datos'||n.a==='servidor';P.append(h('h2',n.n),h('p',`${kind(n)} de ${Z[n.a][0]}${n.l?', '+fmt(n.l)+' líneas':''}`,'k'));if(W[n.n]){const p=h('p',W[n.n]);p.style.marginTop='10px';P.append(p)}
+  const d=h('div',null,'im');d.append(h('b',im.size?fmt(im.size):'Ninguno'),h('span',im.size?`${im.size===1?'elemento podría':'elementos podrían'} notar un cambio aquí, directa o indirectamente`:'No se ve nada que dependa de esto. Puede que se active desde fuera de la app.'));P.append(d);
+  const by=(a,b)=>N[b].in.size-N[a].in.size||N[b].l-N[a].l,via=v=>v&&v.length?'mediante '+v.slice(0,2).join(', ')+(v.length>2?` y ${v.length-2} más`:''):'';
+  const nt=m=>i=>[zn(i),via(m.get(i))].filter(Boolean).join(', ');
+  list(P,`Lo usan (${n.in.size})`,[...n.in.keys()].sort((a,b)=>N[b].l-N[a].l),'in',nt(n.in));list(P,`Usa (${n.out.size})`,[...n.out.keys()].sort(by),'out',nt(n.out))}
+ else if(zoom){const g=G[zoom],L=g.m.reduce((a,n)=>a+n.l,0);P.append(h('h2',Z[zoom][0]),h('p',Z[zoom][1]+'.','k'),h('p',`${g.m.length} ${zoom==='datos'?'tablas':zoom==='servidor'?'servicios':'archivos'}${L?', '+fmt(L)+' líneas':''}`,'k'));list(P,zoom==='datos'?'Las más usadas':'Los más grandes',g.m.map(n=>n.i),'',i=>N[i].l?fmt(N[i].l)+' líneas':'usada por '+N[i].in.size)}
+ else{P.append(h('h2','Lo que más llama la atención'));const f=n=>N.findIndex(x=>x.n===n),a=f('video_style_home.dart'),b=f('express_service.dart'),c=f('supabase_client.dart'),o=f('marketplace_orders'),tot=N.reduce((s,n)=>s+(n.p?n.l:0),0),u=h('ul');u.style.marginTop='10px';
+  u.append(item(a,`Un solo archivo con ${fmt(N[a].l)} líneas, el ${Math.round(N[a].l/tot*100)}% de la app. Es el más delicado de tocar.`),item(b,`${N[b].in.size} archivos dependen de él para hablar con la base de datos.`),item(c,`Un cambio aquí alcanza a ${reach(c).size} archivos.`),item(o,`Los pedidos del Market. Los usan ${N[o].in.size} archivos y servicios.`));P.append(u);
+  P.append(h('h3','Zonas'));const z=h('ul');for(const k in Z){const li=h('li'),x=h('button',Z[k][0]);x.append(h('small',Z[k][1]));x.onclick=()=>area(k);li.append(x);z.append(li)}P.append(z)}};
+const up=()=>{draw();info();$('info').parentElement.scrollTop=0};
+const pick=i=>{sel=i;zoom=N[i].a;$('q').value='';up();if(!wide)$('box').scrollIntoView({block:'start'})},area=k=>{sel=null;zoom=k;up();if(!wide)$('box').scrollIntoView({block:'start'})};
+$('back').onclick=()=>{sel=null;zoom=null;up()};
+map.onclick=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(map.getScreenCTM().inverse()),k=map.getScreenCTM().a;let b=null,bd=1e9;for(const n of N){const d=Math.hypot(n.x-p.x,n.y-p.y)-n.r;if(d<bd){bd=d;b=n}}
+ const g=Object.values(G).find(g=>Math.hypot(g.x-p.x,g.y-p.y)<g.R+14||Math.abs(g.x-p.x)<90&&Math.abs(g.y-g.R-14-p.y)<16);
+ if(!wide&&!zoom&&sel==null){if(g)area(g.k);return}
+ if(b&&bd*k<9)pick(b.i);else if(g)area(g.k);else{sel=null;zoom=null;up()}};
+const ALIAS={billetera:'wallet',pedido:'order',pedidos:'orders',conductor:'driver',pasajero:'passenger',viaje:'trip',viajes:'ride',restaurante:'restaurant',mapa:'map',llamada:'call',llamadas:'call',cupon:'coupon',cupones:'coupon',envio:'shipping',envios:'shipping',cuenta:'account',perfil:'profile',pago:'pay',pagos:'pay',aviso:'push',avisos:'push',documento:'document',documentos:'document',foto:'photo',ubicacion:'location',recibo:'receipt',usuario:'user',usuarios:'users'};
+$('q').oninput=()=>{const q=$('q').value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(!q){info();return}const t=[q,ALIAS[q]].filter(Boolean),r=N.filter(n=>t.some(x=>n.n.toLowerCase().includes(x.replace(/ /g,'_')))).sort((a,b)=>b.in.size-a.in.size).map(n=>n.i),P=$('info');P.replaceChildren();if(!r.length){P.append(h('p','No hay archivos ni tablas con ese nombre. Prueba en inglés, como driver u order.'));return}list(P,`Resultados (${r.length})`,r,'',i=>`${kind(N[i])} de ${zn(i)}, lo usan ${N[i].in.size}`)};
+const ro=new ResizeObserver(place);ro.observe($('box'));place();info();
+}</script></body></html>

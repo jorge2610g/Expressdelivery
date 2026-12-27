@@ -53,6 +53,8 @@ Cuatro maquetas son la guía de las pantallas: pasajero, conductor, restaurante 
 
 ## 7. Mapa del código
 
+Para ir directo a algo concreto, usar el mapa (skill `mapa-codigo`): `python3 scripts/mapa_codigo/mapa.py buscar billetera`, `ver <archivo>` o `impacto <archivo o tabla>`. La app se lee en cada consulta y las tablas se recalculan solas si cambian las migraciones.
+
 | Ruta | Contenido |
 |---|---|
 | `lib/video_style_home.dart` (~23 600 líneas) | Inicio de pasajero y conductor: mapa, pedir viaje, ofertas, viaje activo (`_PassengerActiveTripCard`) y modo conductor |
@@ -69,6 +71,8 @@ Cuatro maquetas son la guía de las pantallas: pasajero, conductor, restaurante 
 | `supabase/migrations/` | Migraciones (más de 620 archivos; hay 813 registradas en Supabase) |
 | `supabase/functions/` | Edge Functions, por ejemplo `zego-call`, `whatsapp-verify`, `marketplace-payments`, `merchant-mercadopago` y `driver-wallet-gateway` |
 | `test/` | Más de 330 archivos de prueba. Muchos son «pruebas de contrato» que leen el código fuente |
+| `scripts/mapa_codigo/` | Mapa del código: consulta, página interactiva y pruebas (`test_mapa.py`) |
+| `.claude/` | Agentes, skills del proyecto y preparación automática de cada sesión |
 | `.github/workflows/` | CI, `deploy-web.yml` y `build-android.yml` |
 | `docs/ci/`, `docs/pending_migrations/` | Los usan el CI y algunas pruebas. **No moverlos** |
 
