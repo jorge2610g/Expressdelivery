@@ -1,5 +1,5 @@
 {
- "huella": "aa9947f533cf03f93b615892fe29aaaf2c75e05ccace2d6644a3cfad4bee0648",
+ "huella": "51f9251fc18f2ffd2c082e8a3ca6fedc711586d3de5e17cda2a5bc7c4e497c1a",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -4854,6 +4854,10 @@
   "pg_temp.parche": [
    "marketplace_merchants",
    "marketplace_orders"
+  ],
+  "pg_temp.patch_fn": [
+   "payment_transactions",
+   "ride_requests"
   ],
   "phone_country_catalog": [
    "service_countries"
