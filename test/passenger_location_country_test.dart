@@ -31,11 +31,13 @@ void main() {
     expect(home, contains("context['country_code']"));
     expect(
       RegExp(r'final countryCode = await _passengerCountryCode\(\);').allMatches(home).length,
-      2,
+      // Origen, destino y «Pedir sin destino».
+      3,
     );
     expect(
       RegExp(r'LocationPickerPage\(\n\s+countryCode: countryCode,').allMatches(home).length,
-      2,
+      // Origen, destino y «Pedir sin destino».
+      3,
     );
   });
 }

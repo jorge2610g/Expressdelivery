@@ -203,6 +203,14 @@ En la app (`lib/driver_work_modes.dart`): encendido en Prueba y apagado en Produ
 
 Pasos: 13a fila en Perfil, 13b con plan, 13c sin plan («Ver planes» → elegir → queda con plan), 13d cerca del límite, 13e en pausa (Inicio y pantalla), 13f solicitud sin plan (con comisión), 13g precio fijo con plan (sin comisión), 13h solicitud ofertada, 13i viaje terminado, 13j billetera con deuda. Solo en claro. Importes, planes y saldos son de ejemplo. Generador: `generador/modos.py`. Capturas `13*.png`.
 
+## Formas de pedir nuevas (Propuesta, sin aprobar, 2026-12-27)
+
+Usa las tarjetas, diálogos y textos de hoy.
+
+- **El conductor pone el precio** (2r a 2t): la tarjeta de solicitud sin monto, con «Pon tu precio». «Ofrecer mi precio» abre «Enviar oferta» con «Tu tarifa» (sin los minutos, que hoy se calculan solos). Después, la espera y el viaje de hoy.
+- **Menos de lo sugerido** (2u): la tarjeta de hoy con un monto menor, sin avisos.
+- **Sin destino** (2v y Servicio → Sin destino): «Sin destino» y «Precio: lo acuerdan ustedes». Tras «Llegué» el botón es «Finalizar viaje», sin PIN; desde ahí hay SOS. Termina en «Califica al pasajero». Nadie escribe destino ni precio y no suma ganancia.
+
 ## Pantalla 1: lo que tiene hoy la app (`capturas/hoy/`)
 
 - **Arriba:** menú, cápsula «Ganancia de hoy» (abre el resumen) y estado: «Fuera de línea», «En línea», «En servicio» o «Pendiente». Debajo, «Tutoriales» y, en moto, «Modo Express» o «Modo Plus».

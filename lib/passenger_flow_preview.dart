@@ -39,11 +39,15 @@ class PassengerFlowPreview {
     ],
     String priceChoice = 'offer',
     bool offerOnly = false,
-    // Cotizaciones de cada precio; iguales = una sola fila.
+    // Cotizaciones de cada precio.
     double fixedQuoteAmount = 2500,
     double offerQuoteAmount = 2500,
     String category = 'motorcycle',
-    ValueChanged<String>? onPrice,
+    // Formas nuevas de pedir; sin esto la tarjeta es la de siempre.
+    bool lowFareAllowed = false,
+    bool driverPrice = false,
+    ValueChanged<String>? onPriceMode,
+    num fare = 2500,
     ValueChanged<String>? onCategory,
     // Cómo cotiza el envío: 'fixed', 'both' u 'offer' (ciudad sin cambiar).
     String parcelMode = 'fixed',
@@ -83,8 +87,11 @@ class PassengerFlowPreview {
           currencyCode: 'CLP',
           category: category,
           payment: payment,
-          fare: 2500,
+          fare: fare,
           minimumFare: 2000,
+          lowFareAllowed: lowFareAllowed,
+          driverPrice: driverPrice,
+          onPriceMode: onPriceMode,
           fareReady: true,
           serviceFares: const {'motorcycle': 2500, 'economy': 3400},
           couponsAllowed: !offerOnly,
@@ -97,7 +104,6 @@ class PassengerFlowPreview {
                       serviceType == 'delivery' ? 'fixed' : priceChoice,
                   fixedAmount: fixedQuoteAmount,
                   offerAmount: offerQuoteAmount,
-                  onSelect: onPrice ?? (_) {},
                 ),
           demandQuote: const {
             'dynamic_pricing_enabled': true,
@@ -141,13 +147,52 @@ class PassengerFlowPreview {
         onCreate: onCreate ?? () {},
       );
 
-  static Widget searching() => _PanelShell(
+  /// El viaje de «Pedir sin destino»: sin destino ni precio.
+  static const Map<String, dynamic> agreedRide = {
+    'id': 'r2',
+    'category': 'motorcycle',
+    'service_mode': 'taxi',
+    'currency': 'CLP',
+    'pricing_mode': agreedPricingMode,
+    'pickup_address': 'Calle Arturo Pérez Canto 2062',
+  };
+
+  static Widget agreedPickupExtra(List<Map<String, dynamic>> services) =>
+      _AgreedPickupExtra(
+        services: services,
+        category: services.first['service_key'].toString(),
+        onCategory: (_) {},
+      );
+
+  static Widget driverTrip({
+    required String status,
+    bool agreed = true,
+    String? primaryLabel,
+  }) =>
+      _DriverActiveTripCard(
+        trip: {
+          'id': '',
+          'status': status,
+          'ride_requests': agreed ? agreedRide : ride,
+        },
+        passenger: const {'full_name': 'Camila Rojas'},
+        onMap: () {},
+        onChat: () {},
+        onCall: () {},
+        onEmergency: () {},
+        primaryLabel: primaryLabel ??
+            _driverTripNextLabel(status, agreed: agreed),
+        onPrimary: () {},
+        onCancel: agreed && status == 'driver_waiting' ? null : () {},
+      );
+
+  static Widget searching({bool agreed = false}) => _PanelShell(
         controller: null,
         soft: true,
         children: [
           _PassengerSearchStatusCard(
             ride: {
-              ...ride,
+              ...(agreed ? agreedRide : ride),
               'scheduled_for': null,
               'expires_at': DateTime.now()
                   .toUtc()
@@ -192,19 +237,23 @@ class PassengerFlowPreview {
         ],
       );
 
-  static Widget trip({String status = 'driver_arriving', bool parcel = false}) =>
+  static Widget trip({
+    String status = 'driver_arriving',
+    bool parcel = false,
+    bool agreed = false,
+  }) =>
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
         child: _PassengerActiveTripCard(
           trip: {
             'id': '',
             'status': status,
-            'boarding_pin': '4826',
-            'final_fare': 2500,
-            'passenger_due_amount': 2500,
+            if (!agreed) 'boarding_pin': '4826',
+            if (!agreed) 'final_fare': 2500,
+            if (!agreed) 'passenger_due_amount': 2500,
             'driver_waiting_since': DateTime.now().toUtc().toIso8601String(),
             'ride_requests': {
-              ...ride,
+              ...(agreed ? agreedRide : ride),
               if (parcel) 'service_mode': 'parcel',
               'category': parcel ? 'motorcycle' : 'motorcycle_comfort',
             },

@@ -13,6 +13,7 @@ import '../core/local_cache.dart';
 import '../map_provider.dart';
 import '../whatsapp_ride_intent.dart';
 import '../live_rows.dart';
+import '../ride_price_mode.dart';
 
 Future<String> _requireReadableRouteAddress({
   required String label,
@@ -1913,7 +1914,9 @@ class ExpressService {
     required String category,
     required String pickupAddress,
     required String destinationAddress,
-    required num proposedFare,
+    /// Null solo si el precio lo pone el conductor.
+    required num? proposedFare,
+    bool driverSetsPrice = false,
     String paymentMethod = 'cash',
     double? pickupLatitude,
     double? pickupLongitude,
@@ -1941,16 +1944,29 @@ class ExpressService {
     String? pricingMode,
     bool useWallet = false,
     String? previewWhatsAppRequestId,
+    /// «Pedir sin destino»: sin destino, precio ni forma de pago.
+    bool agreed = false,
     String? pickupPointKind,
     double? deviceLatitude,
     double? deviceLongitude,
   }) async {
     final passenger = userId;
+    if (driverSetsPrice || agreed
+        ? proposedFare != null ||
+            pricingMode != null ||
+            serviceMode != 'taxi' ||
+            useWallet ||
+            paymentMethod == 'wallet' ||
+            benefitCouponCode?.trim().isNotEmpty == true
+        : proposedFare == null) {
+      throw StateError('No pudimos confirmar el precio. Revísalo.');
+    }
     if (previewWhatsAppRequestId != null &&
         (!validWhatsAppRideRequestId(previewWhatsAppRequestId) ||
             runtimeChannel != 'preview' ||
             category != 'motorcycle' ||
             pricingMode != 'fixed' ||
+            proposedFare == null ||
             !proposedFare.isFinite ||
             proposedFare <= 0 ||
             serviceMode != 'taxi' ||
@@ -2067,7 +2083,8 @@ class ExpressService {
       }
     }
 
-    if (!paymentEnabled(paymentMethod)) {
+    // Sin destino no hay forma de pago que comprobar: se paga fuera de la app.
+    if (!agreed && !paymentEnabled(paymentMethod)) {
       throw StateError('El método de pago seleccionado no está habilitado.');
     }
 
@@ -2085,12 +2102,13 @@ class ExpressService {
         latitude: pickupLatitude,
         longitude: pickupLongitude,
       ),
-      _requireReadableRouteAddress(
-        label: destinationAddress,
-        side: 'destino',
-        latitude: destinationLatitude,
-        longitude: destinationLongitude,
-      ),
+      if (!agreed)
+        _requireReadableRouteAddress(
+          label: destinationAddress,
+          side: 'destino',
+          latitude: destinationLatitude,
+          longitude: destinationLongitude,
+        ),
     ]);
 
     if (previewWhatsAppRequestId != null && userId != passenger) {
@@ -2127,7 +2145,7 @@ class ExpressService {
         'pickup_device_latitude': deviceLatitude,
         'pickup_device_longitude': deviceLongitude,
       },
-      'destination_address': routeAddresses[1],
+      'destination_address': agreed ? null : routeAddresses[1],
       'destination_latitude': destinationLatitude,
       'destination_longitude': destinationLongitude,
       'route_distance_km': routeDistanceKm,
@@ -2135,6 +2153,9 @@ class ExpressService {
       'proposed_fare': proposedFare,
       // El pasajero eligió precio fijo (el servidor recalcula el monto).
       if (pricingMode == 'fixed') 'pricing_mode': 'fixed',
+      // Sin precio: queda nulo hasta que el pasajero acepte una oferta.
+      if (driverSetsPrice) 'pricing_mode': driverOfferPricingMode,
+      if (agreed) 'pricing_mode': agreedPricingMode,
       if (baseFare != null) 'base_fare': baseFare,
       if (demandMultiplier != null) 'demand_multiplier': demandMultiplier,
       if (demandLevel != null) 'demand_level': demandLevel,
@@ -2384,6 +2405,22 @@ class ExpressService {
 
   /// Viaje con precio fijo por cupón: al aceptar, el viaje se crea directo (sin oferta
   /// ni elección del pasajero). Devuelve el id del viaje.
+  /// Viaje sin destino: el primero que acepta queda asignado.
+  Future<String> acceptAgreedRide(String rideRequestId) async {
+    final tripId = await supabase.rpc(
+      'driver_accept_agreed_ride_v1',
+      params: {
+        'p_ride_request_id': rideRequestId,
+        'p_channel': runtimeChannel,
+      },
+    );
+    final id = tripId?.toString() ?? '';
+    if (id.isEmpty) {
+      throw StateError('No pudimos confirmar el viaje. Inténtalo de nuevo.');
+    }
+    return id;
+  }
+
   Future<String> acceptFixedPriceRide(String rideRequestId) async {
     final tripId = await supabase.rpc(
       'driver_accept_fixed_price_ride_v1',

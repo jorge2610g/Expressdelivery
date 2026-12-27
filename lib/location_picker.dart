@@ -103,6 +103,12 @@ class LocationPickerPage extends StatefulWidget {
   /// Conductores en vivo sobre el mapa.
   final NearbyDriversController? nearby;
 
+  /// Va entre la dirección y el botón («Pedir sin destino»: servicios y nota).
+  final Widget? extra;
+
+  /// Texto del botón cuando ya hay un punto marcado.
+  final String? confirmText;
+
   const LocationPickerPage({
     super.key,
     required this.title,
@@ -115,6 +121,8 @@ class LocationPickerPage extends StatefulWidget {
     this.onPlanOrigin,
     this.openPlan,
     this.nearby,
+    this.extra,
+    this.confirmText,
     this.initialLabel,
     this.initialLatitude,
     this.initialLongitude,
@@ -834,11 +842,12 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
         ? (destinationMode && !widget.parcel
             ? 'Buscar destino'
             : 'Buscar dirección')
-        : widget.parcel
+        : widget.confirmText ??
+            (widget.parcel
             ? 'Confirmar entrega'
             : destinationMode
                 ? 'Confirmar destino'
-                : 'Confirmar punto de encuentro';
+                : 'Confirmar punto de encuentro');
     void focusSearch() => unawaited(_openPlan(destinationMode
         ? LocationPlanField.destination
         : LocationPlanField.origin));
@@ -1200,6 +1209,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                                   ),
                                 ),
                               ],
+                              if (widget.extra != null) widget.extra!,
                               const SizedBox(height: 16),
                               SizedBox(
                                 width: double.infinity,

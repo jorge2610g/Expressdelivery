@@ -104,6 +104,9 @@ class PassengerHomeView extends StatelessWidget {
   /// Sin él no se ve el botón de cuándo (sin cobertura no se programa).
   final VoidCallback? onWhen;
   final VoidCallback onSearch;
+
+  /// «Pedir sin destino»; null lo oculta.
+  final VoidCallback? onNoDestination;
   final List<PassengerHomePlace> places;
 
   /// Servicios activos de la zona, en el orden del panel.
@@ -137,6 +140,7 @@ class PassengerHomeView extends StatelessWidget {
     this.whenLabel = 'Ahora',
     this.onWhen,
     required this.onSearch,
+    this.onNoDestination,
     required this.places,
     required this.services,
     this.soonServices = const [],
@@ -166,6 +170,73 @@ class PassengerHomeView extends StatelessWidget {
           ),
         ),
       );
+
+  Widget _noDestination(BuildContext context) {
+    final text = PassengerPalette.text(context);
+    final muted = PassengerPalette.muted(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
+      child: Material(
+        color: PassengerPalette.surface(context),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: PassengerPalette.border(context)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: const ValueKey('passenger-home-no-destination'),
+          onTap: onNoDestination,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 60),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: PassengerPalette.accentSoft(context),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.two_wheeler_rounded,
+                        size: 20, color: PassengerPalette.accent(context)),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Pedir sin destino',
+                          style: TextStyle(
+                            color: text,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Un conductor cercano te recoge y acuerdan el viaje',
+                          style: TextStyle(
+                            color: muted,
+                            fontSize: 12.5,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(Icons.chevron_right_rounded, size: 20, color: muted),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _search(BuildContext context) {
     final text = PassengerPalette.text(context);
@@ -483,6 +554,7 @@ class PassengerHomeView extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (onNoDestination != null) _noDestination(context),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(18, 4, 18, 0),
                     child: Column(

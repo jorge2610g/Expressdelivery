@@ -1,3 +1,4 @@
+import 'ride_price_mode.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -1708,7 +1709,8 @@ class _PassengerRatingsPageState extends State<PassengerRatingsPage> {
           sub: [
             if (destination.isNotEmpty) destination,
             if (date != null) _shortDate(date),
-            expressMoney(trip['final_fare'], expressTripCurrency(trip)),
+            if (!rideIsAgreed(route))
+              expressMoney(trip['final_fare'], expressTripCurrency(trip)),
           ].join(' · '),
           icon: vehicle.contains('car') || vehicle.contains('auto')
               ? Icons.directions_car

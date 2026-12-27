@@ -1,5 +1,5 @@
 {
- "huella": "0be66b6411af84648422fa95c157bcf78d6a6b8a95af6fc860a0f9603978a254",
+ "huella": "aa9947f533cf03f93b615892fe29aaaf2c75e05ccace2d6644a3cfad4bee0648",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -2477,6 +2477,13 @@
    "document_review_cases",
    "document_review_jobs"
   ],
+  "driver_accept_agreed_ride_v1": [
+   "driver_profiles",
+   "notifications",
+   "ride_requests",
+   "trips",
+   "users"
+  ],
   "driver_accept_fixed_dispatch_v1": [
    "driver_offers",
    "driver_profiles",
@@ -2885,6 +2892,9 @@
   ],
   "driver_ride_block_v1": [
    "driver_trip_commissions"
+  ],
+  "driver_ride_counts_v1": [
+   "ride_requests"
   ],
   "driver_ride_money_v1": [
    "benefit_coupon_reservations",
@@ -4845,9 +4855,6 @@
    "marketplace_merchants",
    "marketplace_orders"
   ],
-  "pg_temp.patch_fn": [
-   "feature_switch_scopes"
-  ],
   "phone_country_catalog": [
    "service_countries"
   ],
@@ -5085,6 +5092,9 @@
    "audit_test_group_members",
    "audit_test_groups"
   ],
+  "ride_agreed_no_offers_v1": [
+   "ride_requests"
+  ],
   "ride_dispatch_candidates": [
    "driver_distance_exemptions",
    "driver_profiles",
@@ -5094,6 +5104,9 @@
   ],
   "ride_request_matches_user_scope": [
    "ride_requests"
+  ],
+  "ride_request_modes_guard_v1": [
+   "zone_service_catalog"
   ],
   "ride_request_service_active_guard_v1": [
    "service_zones"

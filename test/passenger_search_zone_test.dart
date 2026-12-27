@@ -40,11 +40,13 @@ void main() {
     expect(home, contains('persistZone: false,'));
     expect(
       RegExp(r'final searchZone = await _passengerSearchZone\(\);').allMatches(home).length,
-      2,
+      // Origen, destino y «Pedir sin destino».
+      3,
     );
     expect(
       RegExp(r'zoneRadiusKm: searchZone\?\.radiusKm,').allMatches(home).length,
-      2,
+      // Origen, destino y «Pedir sin destino».
+      3,
     );
   });
 

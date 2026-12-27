@@ -15,6 +15,14 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 | Android del panel `com.expressdelivery.admin` | 1.1.13 (61), desde el 2026-12-27 | Se ofrece dentro de la app. No está en Google Play |
 | Android de comercios «Express Aliados» (antes Express Restaurante) `com.expressdelivery.restaurante` | 2.0.12 (2012), en prueba interna desde el 2026-12-27 | 2.0.7 (2007) en Producción de Google Play, todavía con el nombre anterior bajo el icono |
 
+## Formas nuevas de pedir
+
+- Interruptor `ride_request_modes_enabled`: encendido en Prueba, apagado en Producción. Permite ofrecer menos de lo sugerido, «Tarifa propuesta por el conductor» (`pricing_mode = driver_offer`) y «Pedir sin destino» (`agreed`). «Precio fijo» solo con motivo vale para todos, sin interruptor.
+- Aplicadas el 2026-12-27 `20270103000000_formas_de_pedir` y `20270104000000_pedir_sin_destino` (en la base, `20261227072721` y `20261227072836`) y desplegada `express-push-dispatch` v141. Ensayo con rollback en la base real: los tres viajes completos. Falta probar en teléfono; en Android llega con el próximo APK.
+- «Pedir sin destino»: aceptar asigna el viaje y exige plan vigente; no cuenta para viaje gratis, metas, retos, referidos, nivel, campeonato ni ingresos del día.
+- No encender en Producción hasta que los conductores tengan la app nueva: en una anterior la solicitud sale con monto 0 y «Aceptar» falla.
+- Panel pendiente: interruptor y viajes sin precio ni destino (rama `claude/panel-formas-de-pedir` de Adminexpress y migración `20270106000000_panel_formas_de_pedir`).
+
 ## En espera del próximo APK
 
 - **«Nuevo producto» con el editor completo (#1259):** publicado en la web de comercios y en Express Aliados 2.0.12. Sin probar en teléfono.
@@ -82,6 +90,8 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 - **Portal de comercios:** sin registro; las cuentas se crean en el panel. Se entra con correo o Google. No comparte sesión ni avisos con la web principal.
 
 ## Maquetas
+
+**Formas de pedir nuevas (2026-12-27):** aprobadas y programadas; ver «Formas nuevas de pedir».
 
 Las cuatro están completas en el repositorio: pasajero, conductor y restaurante en `docs/maquetas/`, y administrador en `Adminexpress/docs/maquetas/flujo-panel/`. Enlaces y forma de usarlas en `docs/maquetas/LEEME.md`. El **rediseño completo del panel** (grupo R) está terminado y en la web (Adminexpress #382, #383 y #385).
 
