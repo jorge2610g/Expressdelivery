@@ -605,13 +605,13 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
   }
 
   Future<void> _save() async {
-    // Cada tramo debe terminar después de empezar (un tramo que cruza la medianoche
-    // se carga como dos días).
+    // Un tramo puede terminar al día siguiente; solo se rechaza el que abre y
+    // cierra a la misma hora.
     for (final day in businessHourDayKeys) {
       for (final r in _hours![day]!) {
-        if (r.from.compareTo(r.to) >= 0) {
+        if (!businessRangeValid(r.from, r.to)) {
           _snack(context,
-              '${businessHourDayNames[day]}: la hora de cierre debe ser posterior a la de apertura.');
+              '${businessHourDayNames[day]}: la apertura y el cierre no pueden ser la misma hora.');
           return;
         }
       }
@@ -678,6 +678,9 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
       final w = c.maxWidth;
       double x(double h) =>
           w * (h.clamp(_axisStart, _axisEnd) - _axisStart) / (_axisEnd - _axisStart);
+      // Si cierra al día siguiente, la barra llega hasta el final del día.
+      double end(({String from, String to}) r) =>
+          businessRangeOvernight(r.from, r.to) ? _axisEnd : _h(r.to);
       return Container(
         height: 36,
         decoration: BoxDecoration(
@@ -699,10 +702,10 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
                         fontWeight: FontWeight.w600,
                         color: ExpressColors.textFaint))),
           for (final r in ranges)
-            if (x(_h(r.to)) - x(_h(r.from)) > 2)
+            if (x(end(r)) - x(_h(r.from)) > 2)
               Positioned(
                 left: x(_h(r.from)),
-                width: x(_h(r.to)) - x(_h(r.from)),
+                width: x(end(r)) - x(_h(r.from)),
                 top: 3,
                 bottom: 3,
                 child: Container(
@@ -715,8 +718,8 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
                   ),
                   // En el teléfono solo lleva texto el tramo que ocupa casi medio día.
                   child: (narrow
-                          ? x(_h(r.to)) - x(_h(r.from)) <= w * .45
-                          : x(_h(r.to)) - x(_h(r.from)) < 64)
+                          ? x(end(r)) - x(_h(r.from)) <= w * .45
+                          : x(end(r)) - x(_h(r.from)) < 64)
                       ? null
                       : FittedBox(
                           fit: BoxFit.scaleDown,
@@ -764,6 +767,14 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
                     OutlinedButton(
                         onPressed: () => _pick(day, i, false),
                         child: Text(list[i].to)),
+                    if (list[i].to.compareTo('00:00') > 0 &&
+                        businessRangeOvernight(list[i].from, list[i].to))
+                      const Padding(
+                          padding: EdgeInsets.only(left: 10),
+                          child: Text('Cierra al día siguiente',
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  color: ExpressColors.textMuted))),
                     if (list.length > 1)
                       IconButton(
                           tooltip: 'Quitar tramo',

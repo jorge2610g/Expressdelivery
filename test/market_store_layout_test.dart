@@ -217,6 +217,50 @@ void main() {
         isNull,
       );
     });
+
+    test('Abierto hasta sigue de madrugada con el tramo de ayer', () {
+      final hours = {
+        'sat': [
+          {'from': '18:00', 'to': '02:00'},
+        ],
+      };
+      // 2026-12-19 es sábado y 2026-12-20, domingo.
+      expect(
+        marketOpenUntil(hours, now: DateTime(2026, 12, 19, 23, 0)),
+        '02:00',
+      );
+      expect(
+        marketOpenUntil(hours, now: DateTime(2026, 12, 20, 1, 0)),
+        '02:00',
+      );
+      expect(
+        marketOpenUntil(hours, now: DateTime(2026, 12, 20, 2, 0)),
+        isNull,
+      );
+    });
+
+    test('cierre a las 00:00 y tramo con la misma hora', () {
+      final hours = {
+        'sat': [
+          {'from': '18:00', 'to': '00:00'},
+        ],
+        'sun': [
+          {'from': '09:00', 'to': '09:00'},
+        ],
+      };
+      expect(
+        marketOpenUntil(hours, now: DateTime(2026, 12, 19, 23, 59)),
+        '00:00',
+      );
+      expect(
+        marketOpenUntil(hours, now: DateTime(2026, 12, 20, 0, 0)),
+        isNull,
+      );
+      expect(
+        marketOpenUntil(hours, now: DateTime(2026, 12, 20, 12, 0)),
+        isNull,
+      );
+    });
   });
 
   group('pantalla', () {
