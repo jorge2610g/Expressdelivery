@@ -1,5 +1,5 @@
 {
- "huella": "aa71c878e71b09e085b194c24bfb9b21ac6cb60f3abba82ab0919858621e480e",
+ "huella": "858c5e451ba80733aeba3792a1b9d08395b64c6bf879d98e32d3f2e15f648486",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -5483,6 +5483,12 @@
   ],
   "socure_docv_env_v1": [
    "socure_docv_production_testers"
+  ],
+  "socure_docv_finish_v1": [
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_profiles",
+   "socure_docv_checks"
   ],
   "socure_docv_identity_check_v1": [
    "document_review_cases",

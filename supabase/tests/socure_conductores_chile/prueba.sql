@@ -237,3 +237,36 @@ insert into public.driver_documents(driver_id, requirement_id, document_type, st
   values (t.uid('25'), '00000000-0000-0000-0000-00000000000e', 'document', 'rejected');
 select t.ok(not public.driver_has_open_rejection_v1(t.uid('25')), 'un documento que ya no se pide no bloquea');
 select t.ok(not has_function_privilege('authenticated', 'public.driver_has_open_rejection_v1(uuid)', 'execute'), 'función privada');
+
+-- 14. Aprobado por Socure: el carnet queda guardado solo y la app no abre el formulario.
+create function t.termina(n text, p_status text default 'accepted', p_rut text default '12345678-5', p_fotos boolean default true)
+returns boolean language sql as $$
+  select public.socure_docv_finish_v1((select id from public.socure_docv_checks where user_id = t.uid(n)),
+    jsonb_build_object('status', p_status, 'number_hmac', 'hm' || n, 'name_token_hashes', jsonb_build_array('h1','h2','h3'),
+      'document_expires_on', '2035-02-07') || case when p_fotos then
+      '{"photo_front_path":"f","photo_back_path":"r","photo_selfie_path":"s"}'::jsonb else '{}'::jsonb end, p_rut) $$;
+create function t.carnet_de(n text) returns public.driver_documents language sql as $$
+  select d from public.driver_documents d where driver_id = t.uid(n) and document_type = 'identity_card' $$;
+select t.alta(n), t.socure(n, 'pending') from unnest(array['41', '42', '43', '44', '45', '46']) n;
+update public.socure_docv_checks set completed_at = null where status = 'pending';
+select t.carnet(n, '10804108'), t.rechaza(n, 'identity_card'), t.licencia(n) from unnest(array['41', '42', '43', '44', '46']) n;
+update public.driver_documents set updated_at = now() - interval '1 hour'
+  where driver_id in (select t.uid(n) from unnest(array['41', '42', '43', '44', '46']) n);
+select t.ok(t.termina('41'), 'aprobado: se guarda solo');
+select t.ok((t.carnet_de('41')).status = 'pending' and (t.carnet_de('41')).document_number = '12345678-5'
+  and (t.carnet_de('41')).front_object_path = 'f' and (t.carnet_de('41')).selfie_object_path = 's'
+  and (t.carnet_de('41')).expires_at::date = '2035-02-07', 'con su RUT, fotos y vencimiento');
+select set_config('test.uid', t.uid('41')::text, false);
+select t.ok(public.my_socure_docv_state_v1() = '{"saved": true, "available": true, "status": "accepted"}', 'la app sabe que ya está');
+select t.ok(coalesce(current_setting('request.jwt.claims', true), '') = '', 'no queda actuando como el conductor');
+select t.ok(not t.termina('41', p_rut => '99999999-9') and (t.carnet_de('41')).document_number = '12345678-5', 'un aviso repetido no lo cambia');
+select t.ok(not t.termina('42', p_rut => null) and (t.carnet_de('42')).status = 'rejected', 'sin RUT claro: lo termina el conductor');
+select set_config('test.uid', t.uid('42')::text, false);
+select t.ok(public.my_socure_docv_state_v1() ? 'photos' and not public.my_socure_docv_state_v1() ? 'saved', 'con sus fotos cargadas');
+select t.ok(not t.termina('43', p_fotos => false) and (t.carnet_de('43')).status = 'rejected', 'sin las fotos no se guarda');
+select t.ok(not t.termina('44', 'review') and not t.termina('44', 'rejected'), 'en revisión o rechazado no se guarda');
+select t.ok(not t.termina('45') and (t.carnet_de('45')).id is null, 'registro nuevo: sigue el asistente');
+select t.ok(not t.termina('46', p_rut => 'falla'), 'fallo al guardar: no rompe nada');
+select t.ok((select status = 'accepted' and number_hmac = 'hm46'
+  from public.socure_docv_checks where user_id = t.uid('46')), 'si no se puede guardar, el resultado queda');
+select t.ok(not has_function_privilege('authenticated', 'public.socure_docv_finish_v1(uuid, jsonb, text)', 'execute'), 'solo el servidor');

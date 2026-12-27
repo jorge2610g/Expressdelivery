@@ -83,6 +83,9 @@ void main() {
     expect(webhook, contains('allowed.includes(row.environment)'));
     expect(webhook, isNot(contains('payload?.data?.decision')));
     expect(rules, contains('timingSafeEqual(value, expected)'));
+    expect(webhook, contains("rpc('socure_docv_finish_v1'"));
+    expect(webhook, contains("'document_review_cron_token_ok_v1'"));
+    expect(webhook, contains('findRut(result.data, validateRut)'));
   });
 
   test('cuenta en la aprobación automática sin saltarse lo demás', () {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  extractCaptureUrl, nameContradicts, pickPhotos, pickRut, readEvaluation, socureConfig, wantedPhoto, webhookEnvironments,
+  extractCaptureUrl, findRut, nameContradicts, numberShapes, pickPhotos, pickRut, readEvaluation, socureConfig, wantedPhoto, webhookEnvironments,
 } from './socure.mjs';
 import { validateRut } from '../document-review-run/document_logic.mjs';
 
@@ -83,6 +83,20 @@ test('RUT: se prefiere el número que es un RUT válido', () => {
   assert.equal(pickRut(numbers({}), validateRut), '12345678-5');
   assert.equal(pickRut(numbers({ documentNumber: '512345678', personalNumber: '12345678-9' }), validateRut), '512345678');
   assert.equal(pickRut([], validateRut), null);
+});
+
+test('RUT del titular: de las líneas del reverso, el código de barras o el número personal; nunca el de serie', () => {
+  const rut = (data) => findRut(data, validateRut);
+  assert.equal(rut({ personalNumber: '12.345.678-5', documentNumber: 'A012345678' }), '12345678-5');
+  assert.equal(rut({ documentNumber: '512345678', sources: { mrz: { personalNumber: '12345678<5<<<' } } }), '12345678-5');
+  assert.equal(rut({ sources: { mrz: { raw: 'INCHL5123456783S01<<<<<<<<<<<<\n8001015M3001016BOL12345678<5<<8\nPEREZ<<JUAN' } } }), '12345678-5');
+  assert.equal(rut({ barcode: { data: 'https://portal.registrocivil.cl/docstatus?RUN=12345678-5&type=CEDULA&serial=512345678' } }), '12345678-5');
+  assert.equal(rut({ documentNumber: '12.345.678-5' }), '12345678-5');
+  // Número de serie que por casualidad pasa el dígito verificador, y fechas: no son un RUT.
+  assert.equal(rut({ documentNumber: '123456785', dob: '1980-01-01', expirationDate: '20300101' }), null);
+  assert.equal(rut({ personalNumber: '12345678-9' }), null);
+  assert.equal(rut(null), null);
+  assert.deepEqual(numberShapes({ documentNumber: 'A12345678', firstName: 'JUAN' }), ['documentNumber=A99999999']);
 });
 
 test('fotos del ZIP: hacen falta las tres y solo valen imágenes de la carpeta del conductor', () => {

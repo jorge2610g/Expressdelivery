@@ -36,7 +36,10 @@ class SocureState {
   final String? status;
   final SocurePhotos? photos;
 
-  const SocureState(this.status, [this.photos]);
+  /// El carnet ya quedó guardado con lo que leyó Socure: no hay nada que llenar.
+  final bool saved;
+
+  const SocureState(this.status, [this.photos, this.saved = false]);
 }
 
 Future<SocureState?> loadSocureState(String? zoneId) async {
@@ -45,7 +48,8 @@ Future<SocureState?> loadSocureState(String? zoneId) async {
         .rpc('my_socure_docv_state_v1', params: {'p_zone': zoneId})
         .timeout(const Duration(seconds: 10));
     if (data is! Map || data['available'] != true) return null;
-    return SocureState(data['status']?.toString(), SocurePhotos.from(data['photos']));
+    return SocureState(
+        data['status']?.toString(), SocurePhotos.from(data['photos']), data['saved'] == true);
   } catch (_) {
     return null;
   }
@@ -144,13 +148,14 @@ bool socureNeedsManual(SocureState? state, {bool fallback = false}) =>
 /// Al tocar «Documento de identidad»: con Socure activo y sin resultado se abre Socure, sin pantallas en medio.
 /// Mientras Socure da su enlace el conductor sigue donde estaba, con una barra fina arriba.
 /// Devuelve `true` si toca abrir el formulario (Socure apagado, ya terminado, o fotos a mano) y `false` si el
-/// conductor volvió atrás.
+/// conductor volvió atrás o su carnet ya quedó guardado.
 Future<bool> socureFirst(
   BuildContext context,
   SocureState? state, {
   String? zoneId,
   Future<SocureState?> Function(String? zoneId) load = loadSocureState,
   Future<SocureStart> Function(String? zoneId) start = startSocure,
+  Widget? Function(Uri url, VoidCallback onDone) frame = socureFrame,
 }) async {
   if (state == null ||
       state.photos != null ||
@@ -173,17 +178,32 @@ Future<bool> socureFirst(
   try {
     final now = await load(zoneId);
     if (now == null) return true; // se apagó o ya no hay crédito: camino de siempre
+    if (now.saved) return false; // terminó mientras tanto
     // Tras un rechazo lo decide el conductor en la página: cada verificación se paga.
     if (_socureStartsAlone(now.status)) first = await start(zoneId);
   } finally {
     waiting.remove();
   }
   if (!context.mounted) return false;
-  return await navigator.push<bool>(MaterialPageRoute(
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  var saved = false;
+  final openForm = await navigator.push<bool>(MaterialPageRoute(
         builder: (_) =>
-            SocureVerificationPage(zoneId: zoneId, load: load, start: start, first: first),
+            SocureVerificationPage(
+          zoneId: zoneId,
+          load: load,
+          start: start,
+          first: first,
+          frame: frame,
+          onSaved: () => saved = true,
+        ),
       )) ??
       false;
+  if (saved) {
+    messenger?.showSnackBar(
+        const SnackBar(content: Text('Identidad verificada. Tu carnet ya quedó guardado.')));
+  }
+  return openForm && !saved;
 }
 
 bool _socureStartsAlone(String? status) =>
@@ -255,15 +275,23 @@ class _SocureVerificationEntryState extends State<SocureVerificationEntry> {
   void _notify() => widget.onManual?.call(_manual);
 
   Future<void> _open() async {
+    var saved = false;
     await Navigator.of(context).push<bool>(MaterialPageRoute(
       builder: (_) => SocureVerificationPage(
         zoneId: widget.zoneId,
         load: widget.load,
         start: widget.start,
         onFallback: () => _fallback = true,
+        onSaved: () => saved = true,
       ),
     ));
-    if (mounted) await _load();
+    if (!mounted) return;
+    // Ya guardado: el formulario de corrección sobra.
+    if (saved && widget.showManual) {
+      Navigator.of(context).pop();
+      return;
+    }
+    await _load();
   }
 
   @override
@@ -313,6 +341,9 @@ class SocureVerificationPage extends StatefulWidget {
   /// Socure no se pudo iniciar o no respondió: quien abre muestra las fotos a mano.
   final VoidCallback? onFallback;
 
+  /// Aprobado y con el carnet ya guardado por el servidor.
+  final VoidCallback? onSaved;
+
   /// Marco dentro de Express (web); `null` = ventana integrada del teléfono (`openTab`).
   final Widget? Function(Uri url, VoidCallback onDone) frame;
   final Future<bool> Function(Uri url) openTab;
@@ -324,6 +355,7 @@ class SocureVerificationPage extends StatefulWidget {
     this.start = startSocure,
     this.first,
     this.onFallback,
+    this.onSaved,
     this.frame = socureFrame,
     this.openTab = openPaymentTab,
   });
@@ -429,7 +461,8 @@ class _SocureVerificationPageState extends State<SocureVerificationPage> {
   }
 
   Future<void> _check() async {
-    final status = (await widget.load(widget.zoneId))?.status;
+    final state = await widget.load(widget.zoneId);
+    final status = state?.status;
     if (!mounted || _poll?.isActive != true) return;
     if (_open(status)) {
       final since = _waitingSince;
@@ -444,6 +477,7 @@ class _SocureVerificationPageState extends State<SocureVerificationPage> {
       _frame = null;
       _waitingSince = null;
     });
+    if (state?.saved == true) widget.onSaved?.call();
     if (_finished && (ModalRoute.of(context)?.isCurrent ?? false)) Navigator.of(context).pop(true);
   }
 

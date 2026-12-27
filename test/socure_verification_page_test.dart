@@ -253,6 +253,33 @@ void main() {
     expect(starts, 1);
   });
 
+  testWidgets('aprobado y guardado por el servidor: vuelve a la lista sin formulario', (tester) async {
+    var state = const SocureState(null);
+    bool? form;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => form = await socureFirst(context, state,
+                load: (_) async => state,
+                start: (_) async => SocureStart(Uri.parse('https://verify.socure.com/#/dv/x')),
+                frame: (_, __) => const Text('Socure dentro')),
+            child: const Text('Documento de identidad'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Documento de identidad'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    state = const SocureState('accepted', null, true);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(form, isFalse);
+    expect(find.byType(SocureVerificationPage), findsNothing);
+    expect(find.textContaining('ya quedó guardado'), findsOneWidget);
+  });
+
   testWidgets('con Socure ya iniciado se ve desde el primer cuadro', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: SocureVerificationPage(

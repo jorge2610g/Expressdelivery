@@ -45,6 +45,7 @@ PARCHE
   cat "$m/20270110000000_socure_probar_con_produccion.sql" "$m/20270110000000_socure_probar_con_produccion.sql"
   cat "$m/20270111000000_socure_tras_rechazo.sql" "$m/20270111000000_socure_tras_rechazo.sql"
   cat "$m/20270112000000_verificar_con_todo_corregido.sql" "$m/20270112000000_verificar_con_todo_corregido.sql"
+  cat "$m/20270114000000_socure_guarda_carnet.sql" "$m/20270114000000_socure_guarda_carnet.sql"
   cat "$aqui/prueba.sql"
 } > "$d/todo.sql"
 chmod 644 "$d/todo.sql"
