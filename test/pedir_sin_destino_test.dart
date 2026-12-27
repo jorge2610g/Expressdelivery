@@ -233,6 +233,17 @@ void main() {
     expect(card.fareAmount, isNull);
   });
 
+  // Los puntos en pantalla se prueban en street_corners_test.dart.
+  test('el punto de encuentro es la pantalla del viaje normal', () {
+    final home = source('lib/video_style_home.dart');
+    final request = home.substring(home.indexOf('Future<void> _requestAgreedRide()'),
+        home.indexOf('Future<void> _chooseHomeSchedule()'));
+    expect(request, contains('PickupConfirmationPage('));
+    expect(request, isNot(contains('LocationPickerPage(')));
+    expect(request, contains('pickupPointKind: from.pointKind'));
+    expect(request, contains('beforeConfirm: ensurePassengerVerified'));
+  });
+
   test('el interruptor manda y aceptar usa la función propia', () {
     final home = source('lib/video_style_home.dart');
     final service = source('lib/services/express_service.dart');

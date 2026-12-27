@@ -36,8 +36,14 @@ void main() {
     );
     expect(
       RegExp(r'LocationPickerPage\(\n\s+countryCode: countryCode,').allMatches(home).length,
-      // Origen, destino y «Pedir sin destino».
-      3,
+      // Origen y destino.
+      2,
     );
+    // «Pedir sin destino»: la lupa de su pantalla recibe el mismo país.
+    final request = home.substring(home.indexOf('Future<void> _requestAgreedRide()'),
+        home.indexOf('Future<void> _chooseHomeSchedule()'));
+    expect(request, contains('countryCode: countryCode,'));
+    final picker = File('lib/location_picker.dart').readAsStringSync();
+    expect(picker, contains('countryCode: widget.countryCode,\n          zoneCenter: widget.zoneCenter,'));
   });
 }

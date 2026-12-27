@@ -1,11 +1,17 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:expressdelivery/location_picker.dart';
 import 'package:expressdelivery/street_corners.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vector_tile/raw/raw_vector_tile.dart' as raw;
 
 StreetLine _line(String name, List<(double, double)> points) =>
@@ -137,6 +143,63 @@ void main() {
     expect(asked.first.host, 'api.mapbox.com');
     expect(points.single.address, 'Prat con Bolívar');
     expect(const Distance()(middle, points.single.point), lessThan(1.5));
+  });
+
+  testWidgets('«Pedir sin destino» muestra los puntos y salta al más cercano',
+      (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await t.runAsync(() => Supabase.initialize(
+          url: 'http://127.0.0.1:1',
+          anonKey: 'prueba',
+          httpClient: MockClient((_) => Completer<http.Response>().future),
+          authOptions: const FlutterAuthClientOptions(autoRefreshToken: false),
+        ));
+    t.view.physicalSize = const Size(390, 760);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    const here = LatLng(-20.2401, -70.1301);
+    // Queda guardado: la pantalla usa estos mismos puntos.
+    final points = (await t.runAsync(() => StreetCorners.around(
+          here,
+          token: 'pk.prueba',
+          client: MockClient((_) async => http.Response.bytes(
+              _tile([
+                // Una cuadra cada 130 m: siempre hay esquinas cerca.
+                for (var i = 512; i < 4096; i += 1024) ...[
+                  ('street', 'Calle $i', [(-80, i), (4176, i)]),
+                  ('street', 'Pasaje $i', [(i, -80), (i, 4176)]),
+                ],
+              ]),
+              200)),
+        )))!;
+    expect(points, isNotEmpty);
+    await t.pumpWidget(MaterialApp(
+      home: PickupConfirmationPage(
+        initial: PickedLocation(
+            label: 'Mi ubicación actual',
+            latitude: here.latitude,
+            longitude: here.longitude),
+        fromDevice: true,
+        extra: const SizedBox(height: 150, child: Text('Destino y precio')),
+        confirmText: 'Pedir ahora',
+      ),
+    ));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const ValueKey('pickup-point-0')), findsOneWidget);
+    expect(find.textContaining('Inicio de viaje · '), findsOneWidget);
+    expect(find.text('Destino y precio'), findsOneWidget);
+    expect(find.text('Confirma el inicio de viaje'), findsNothing);
+    final button = t.widget<FilledButton>(find.byKey(const ValueKey('pickup-confirm')));
+    expect(button.onPressed, isNotNull);
+    expect(find.text('Pedir ahora'), findsOneWidget);
+    // La hoja, más alta con los servicios, no tapa la punta del marcador.
+    expect(t.getCenter(find.byType(FlutterMap)).dy,
+        lessThan(t.getTopLeft(find.byKey(const ValueKey('pickup-search'))).dy - 10));
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+    // El logo del mapa viene de internet, que en las pruebas no hay.
+    expect(t.takeException(), anyOf(isNull, isA<NetworkImageLoadException>()));
   });
 
   test('sin red o sin token no hay puntos: se elige a mano', () async {

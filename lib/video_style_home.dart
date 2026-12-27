@@ -4140,6 +4140,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     _createServiceInFlight = true;
     try {
       if (serviceType != 'ride') _setServiceType('ride', force: true);
+      if (pickup == null) await _pickPickup();
+      final start = pickup;
+      if (start == null || !mounted) return;
       final countryCode = await _passengerCountryCode();
       final searchZone = await _passengerSearchZone();
       if (!mounted) return;
@@ -4148,19 +4151,18 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       var chosen = services.any((s) => s['service_key'] == category)
           ? category
           : services.first['service_key'].toString();
-      final from = await Navigator.push<PickedLocation>(
+      // La misma pantalla del viaje normal, con los puntos de la calle.
+      final from = await Navigator.push<ConfirmedPickup>(
         context,
         MaterialPageRoute(
-          builder: (_) => LocationPickerPage(
+          builder: (_) => PickupConfirmationPage(
+            initial: start,
+            fromDevice: _pickupFromGps,
+            beforeConfirm: ensurePassengerVerified,
+            searchAnywhere: true,
             countryCode: countryCode,
             zoneCenter: searchZone?.center,
             zoneRadiusKm: searchZone?.radiusKm,
-            title: 'Punto de encuentro',
-            initialLabel: _pickupFromGps
-                ? _pickupGpsAddress ?? pickup?.label
-                : pickup?.label,
-            initialLatitude: pickup?.latitude,
-            initialLongitude: pickup?.longitude,
             nearby: _nearby,
             confirmText: 'Pedir ahora',
             extra: _AgreedPickupExtra(
@@ -4172,7 +4174,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         ),
       );
       if (from == null || !mounted) return;
-      if (!await ensurePassengerVerified(context) || !mounted) return;
       await _loadRideServices(
         latitude: from.latitude,
         longitude: from.longitude,
@@ -4208,6 +4209,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
             paymentMethod: 'cash',
             pickupLatitude: from.latitude,
             pickupLongitude: from.longitude,
+            pickupPointKind: from.pointKind,
+            deviceLatitude: from.deviceLatitude,
+            deviceLongitude: from.deviceLongitude,
           ),
         ),
       );

@@ -103,12 +103,6 @@ class LocationPickerPage extends StatefulWidget {
   /// Conductores en vivo sobre el mapa.
   final NearbyDriversController? nearby;
 
-  /// Va entre la dirección y el botón («Pedir sin destino»: servicios y nota).
-  final Widget? extra;
-
-  /// Texto del botón cuando ya hay un punto marcado.
-  final String? confirmText;
-
   const LocationPickerPage({
     super.key,
     required this.title,
@@ -121,8 +115,6 @@ class LocationPickerPage extends StatefulWidget {
     this.onPlanOrigin,
     this.openPlan,
     this.nearby,
-    this.extra,
-    this.confirmText,
     this.initialLabel,
     this.initialLatitude,
     this.initialLongitude,
@@ -842,12 +834,11 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
         ? (destinationMode && !widget.parcel
             ? 'Buscar destino'
             : 'Buscar dirección')
-        : widget.confirmText ??
-            (widget.parcel
+        : widget.parcel
             ? 'Confirmar entrega'
             : destinationMode
                 ? 'Confirmar destino'
-                : 'Confirmar punto de encuentro');
+                : 'Confirmar punto de encuentro';
     void focusSearch() => unawaited(_openPlan(destinationMode
         ? LocationPlanField.destination
         : LocationPlanField.origin));
@@ -1209,7 +1200,6 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                                   ),
                                 ),
                               ],
-                              if (widget.extra != null) widget.extra!,
                               const SizedBox(height: 16),
                               SizedBox(
                                 width: double.infinity,
@@ -1306,12 +1296,35 @@ class PickupConfirmationPage extends StatefulWidget {
   /// El punto inicial es la ubicación del teléfono (no una dirección elegida).
   final bool fromDevice;
 
+  /// Conductores en vivo sobre el mapa.
+  final NearbyDriversController? nearby;
+
+  /// Va entre la dirección y el botón («Pedir sin destino»: servicios y nota).
+  final Widget? extra;
+
+  /// Texto del botón; sin él, el del viaje o el envío.
+  final String? confirmText;
+
+  /// La lupa acepta cualquier dirección de la zona y los puntos pasan a ser
+  /// los de ese lugar. Para quien no eligió antes el origen.
+  final bool searchAnywhere;
+  final String? countryCode;
+  final LatLng? zoneCenter;
+  final double? zoneRadiusKm;
+
   const PickupConfirmationPage({
     super.key,
     required this.initial,
     this.beforeConfirm,
     this.parcel = false,
     this.fromDevice = false,
+    this.nearby,
+    this.extra,
+    this.confirmText,
+    this.searchAnywhere = false,
+    this.countryCode,
+    this.zoneCenter,
+    this.zoneRadiusKm,
   });
 
   @override
@@ -1566,6 +1579,9 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
       MaterialPageRoute(
         builder: (_) => LocationPickerPage(
           title: 'Punto de encuentro',
+          countryCode: widget.countryCode,
+          zoneCenter: widget.zoneCenter,
+          zoneRadiusKm: widget.zoneRadiusKm,
           initialLabel: pickup.label,
           initialLatitude: pickup.latitude,
           initialLongitude: pickup.longitude,
@@ -1573,14 +1589,20 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
       ),
     );
     if (result == null || !mounted) return;
-    if (const Distance()(limitCenter, LatLng(result.latitude, result.longitude)) >
-        _pickupLimitMeters) {
-      _showLimitMessage();
-      return;
+    final chosen = LatLng(result.latitude, result.longitude);
+    if (const Distance()(limitCenter, chosen) > _pickupLimitMeters) {
+      if (!widget.searchAnywhere) {
+        _showLimitMessage();
+        return;
+      }
+      limitCenter = chosen;
+      limitFromDevice = false;
+      streetPoints = const [];
     }
     setState(() {
       pickup = result;
-      pickupAnchor = LatLng(result.latitude, result.longitude);
+      pickupAnchor = chosen;
+      selectedPoint = null;
       pickupMapMoving = false;
     });
     mapController.move(pickupAnchor, 17);
@@ -1641,12 +1663,16 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
         dark ? _expressDarkBorder : PassengerPalette.line;
     final textColor = dark ? Colors.white : PassengerPalette.ink;
     final muted = PassengerPalette.muted(context);
+    // Con más contenido la hoja es más alta: el centro del mapa sube para que
+    // no tape el marcador.
+    final mapBottom = widget.extra == null ? 0.0 : 240.0;
 
     return Scaffold(
       backgroundColor: surface,
       body: Stack(
         children: [
           Positioned.fill(
+            bottom: mapBottom,
             child: FlutterMap(
               mapController: mapController,
               options: MapOptions(
@@ -1664,6 +1690,14 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                   ),
                   tileBuilder: dark ? darkModeTileBuilder : null,
                 ),
+                if (widget.nearby != null)
+                  NearbyWatch(
+                    controller: widget.nearby!,
+                    child: NearbyMarkersLayer(
+                      controller: widget.nearby!,
+                      showMe: false,
+                    ),
+                  ),
                 CircleLayer(
                   circles: [
                     CircleMarker(
@@ -1763,6 +1797,7 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
               ),
             ),
           Positioned.fill(
+            bottom: mapBottom,
             child: IgnorePointer(
               child: Stack(
                 alignment: Alignment.center,
@@ -1924,6 +1959,7 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                               ],
                             ),
                           ),
+                          if (widget.extra != null) widget.extra!,
                           const SizedBox(height: 12),
                           SizedBox(
                             width: double.infinity,
@@ -1950,9 +1986,10 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              child: Text(parcel
-                                  ? 'Solicitar envío'
-                                  : 'Confirma el inicio de viaje'),
+                              child: Text(widget.confirmText ??
+                                  (parcel
+                                      ? 'Solicitar envío'
+                                      : 'Confirma el inicio de viaje')),
                             ),
                           ),
                         ],
