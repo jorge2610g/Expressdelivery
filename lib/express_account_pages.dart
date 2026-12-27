@@ -585,10 +585,12 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
                     ],
                   ),
                 ),
-                Text(
-                  pax ? _hubFmt(context, fare, currency) : _hubMoney(fare, currency: currency),
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
-                ),
+                // Sin oferta aceptada no hay precio que mostrar.
+                if (fare != null)
+                  Text(
+                    pax ? _hubFmt(context, fare, currency) : _hubMoney(fare, currency: currency),
+                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+                  ),
               ],
             ),
           ),
@@ -709,15 +711,16 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
                     label: 'Duración estimada',
                     value: duration.toString() + ' min',
                   ),
-                _DetailTableRow(
-                  label: couponCredit > 0 ? 'Tarifa del viaje' : 'Tarifa',
-                  value: pax
-                      ? _hubFmt(context, couponCredit > 0 && originalFare != null ? originalFare : fare, currency)
-                      : _hubMoney(
-                          couponCredit > 0 && originalFare != null ? originalFare : fare,
-                          currency: currency,
-                        ),
-                ),
+                if (fare != null)
+                  _DetailTableRow(
+                    label: couponCredit > 0 ? 'Tarifa del viaje' : 'Tarifa',
+                    value: pax
+                        ? _hubFmt(context, couponCredit > 0 && originalFare != null ? originalFare : fare, currency)
+                        : _hubMoney(
+                            couponCredit > 0 && originalFare != null ? originalFare : fare,
+                            currency: currency,
+                          ),
+                  ),
                 _DetailTableRow(
                   label: 'Método de pago',
                   value: _hubPaymentLabel(paymentMethod),

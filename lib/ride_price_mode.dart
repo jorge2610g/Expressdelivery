@@ -1,20 +1,28 @@
-/// Precio de un viaje cuando el servicio admite oferta y precio fijo.
+/// Cómo se le pone precio a un viaje.
 ///
-/// Los dos precios se muestran juntos, para elegir, solo si el precio fijo es
-/// estrictamente más barato que la oferta mínima (orden del propietario,
-/// 2026-12-26). Si no, se ve una sola fila: la oferta, o el precio fijo mientras
-/// haya un motivo. Los envíos no usan estas reglas.
-bool showBothRidePrices({
-  /// Tarifa fija cotizada.
-  required double? fixedAmount,
+/// «Precio fijo» no sale solo: aparece, y sin las otras filas, cuando hay un
+/// motivo (orden del propietario, 2026-12-27). Sin motivo se ve «Tú eliges tu
+/// precio» y, con [rideRequestModesKey] encendido, «Tarifa propuesta por el
+/// conductor». Los envíos y los servicios con un solo precio no usan estas
+/// reglas.
+library;
 
-  /// Tarifa sugerida de la oferta, nunca el monto que editó el pasajero.
-  required double? offerAmount,
-}) =>
-    fixedAmount != null &&
-    offerAmount != null &&
-    fixedAmount > 0 &&
-    fixedAmount < offerAmount;
+/// Interruptor de las formas nuevas de pedir.
+const rideRequestModesKey = 'ride_request_modes_enabled';
+
+/// `pricing_mode` de un viaje sin precio: lo pone el conductor en su oferta.
+const driverOfferPricingMode = 'driver_offer';
+
+/// Solicitud que todavía no tiene precio.
+bool rideAwaitsDriverPrice(Map<String, dynamic> ride) =>
+    ride['pricing_mode'] == driverOfferPricingMode &&
+    ride['proposed_fare'] == null;
+
+/// Lo que ve el conductor donde iría el monto.
+const driverOwnPriceLabel = 'Pon tu precio';
+
+/// Botón del conductor para una solicitud sin precio.
+const driverOwnPriceButton = 'Ofrecer mi precio';
 
 String ridePriceMode({
   /// Cupón puesto, validándose o guardado para ponerlo al llegar la tarifa.
@@ -28,11 +36,9 @@ String ridePriceMode({
 
   /// Moto Plus solo existe a precio fijo.
   required bool motoPlus,
-
-  /// Fila que tocó el pasajero. Solo se pasa con los dos precios a la vista;
-  /// un motivo para precio fijo manda sobre ella.
-  String? picked,
 }) =>
-    coupon || wallet || scheduledFixed || motoPlus || picked == 'fixed'
-        ? 'fixed'
-        : 'offer';
+    coupon || wallet || scheduledFixed || motoPlus ? 'fixed' : 'offer';
+
+/// Lo más bajo que se puede ofrecer: un paso de la moneda.
+double rideFareStep(String currency) =>
+    currency.toUpperCase() == 'CLP' ? 100.0 : 0.50;

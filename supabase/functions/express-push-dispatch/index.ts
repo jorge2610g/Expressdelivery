@@ -856,11 +856,13 @@ Deno.serve(async (req: Request) => {
       const rideRequestId = String(metadata["ride_request_id"] ?? "");
       const { data: rideRow } = await supabase
         .from("ride_requests")
-        .select("proposed_fare,currency,pickup_address,destination_address,expires_at,service_mode,dispatch_style")
+        .select("proposed_fare,currency,pickup_address,destination_address,expires_at,service_mode,dispatch_style,pricing_mode")
         .eq("id", rideRequestId)
         .maybeSingle();
       const ride = rideRow as Record<string, unknown> | null;
       const fare = Number(ride?.proposed_fare ?? 0);
+      // Sin precio del pasajero: lo pone el conductor en su oferta.
+      const ownPrice = ride?.pricing_mode === "driver_offer" && ride?.proposed_fare == null;
       const currency = String(ride?.currency ?? "BOB").toUpperCase();
       let expiresAt = ride?.expires_at ? Date.parse(String(ride.expires_at)) : 0;
       // Precio fijo uno a uno: la barra cuenta el turno de este conductor, igual
@@ -1021,7 +1023,9 @@ Deno.serve(async (req: Request) => {
           const couponFree = pricingFixed && discount <= 0 && fare > 0 &&
             (extra.benefit_user_coupon_id != null || extra.benefit_coupon_program_id != null);
           const priceOk = Number.isFinite(fare) && fare > 0;
-          cardFields.price_caption = fixedCoupon
+          cardFields.price_caption = ownPrice
+            ? "Solicitud"
+            : fixedCoupon
             ? "Paga el pasajero"
             : couponFree
             ? "Express te paga"
@@ -1093,7 +1097,7 @@ Deno.serve(async (req: Request) => {
         offer_id: rideRequestId,
         service:
           String(ride?.service_mode ?? "taxi") === "parcel" ? "delivery" : "taxi",
-        price_label: formatOfferPrice(fare, currency),
+        price_label: ownPrice ? "Pon tu precio" : formatOfferPrice(fare, currency),
         route_label: [pickupAddress, destinationAddress].filter(Boolean).join(" → ")
           .slice(0, 160) || "Toca para ver los detalles",
         pickup_address: pickupAddress,

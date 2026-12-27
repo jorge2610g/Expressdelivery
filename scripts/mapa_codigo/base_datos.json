@@ -1,5 +1,5 @@
 {
- "huella": "0be66b6411af84648422fa95c157bcf78d6a6b8a95af6fc860a0f9603978a254",
+ "huella": "45948e6da1a5a6104bfed4cae872de3ca974e13d77589ab4d708599f2bddef87",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -5094,6 +5094,9 @@
   ],
   "ride_request_matches_user_scope": [
    "ride_requests"
+  ],
+  "ride_request_modes_guard_v1": [
+   "zone_service_catalog"
   ],
   "ride_request_service_active_guard_v1": [
    "service_zones"

@@ -13,6 +13,7 @@ import '../core/local_cache.dart';
 import '../map_provider.dart';
 import '../whatsapp_ride_intent.dart';
 import '../live_rows.dart';
+import '../ride_price_mode.dart';
 
 Future<String> _requireReadableRouteAddress({
   required String label,
@@ -1913,7 +1914,9 @@ class ExpressService {
     required String category,
     required String pickupAddress,
     required String destinationAddress,
-    required num proposedFare,
+    /// Null solo si el precio lo pone el conductor.
+    required num? proposedFare,
+    bool driverSetsPrice = false,
     String paymentMethod = 'cash',
     double? pickupLatitude,
     double? pickupLongitude,
@@ -1946,11 +1949,22 @@ class ExpressService {
     double? deviceLongitude,
   }) async {
     final passenger = userId;
+    if (driverSetsPrice
+        ? proposedFare != null ||
+            pricingMode != null ||
+            serviceMode != 'taxi' ||
+            useWallet ||
+            paymentMethod == 'wallet' ||
+            benefitCouponCode?.trim().isNotEmpty == true
+        : proposedFare == null) {
+      throw StateError('No pudimos confirmar el precio. Revísalo.');
+    }
     if (previewWhatsAppRequestId != null &&
         (!validWhatsAppRideRequestId(previewWhatsAppRequestId) ||
             runtimeChannel != 'preview' ||
             category != 'motorcycle' ||
             pricingMode != 'fixed' ||
+            proposedFare == null ||
             !proposedFare.isFinite ||
             proposedFare <= 0 ||
             serviceMode != 'taxi' ||
@@ -2135,6 +2149,8 @@ class ExpressService {
       'proposed_fare': proposedFare,
       // El pasajero eligió precio fijo (el servidor recalcula el monto).
       if (pricingMode == 'fixed') 'pricing_mode': 'fixed',
+      // Sin precio: queda nulo hasta que el pasajero acepte una oferta.
+      if (driverSetsPrice) 'pricing_mode': driverOfferPricingMode,
       if (baseFare != null) 'base_fare': baseFare,
       if (demandMultiplier != null) 'demand_multiplier': demandMultiplier,
       if (demandLevel != null) 'demand_level': demandLevel,

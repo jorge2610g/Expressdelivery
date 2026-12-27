@@ -4588,42 +4588,52 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   bool get _offerOnScreen =>
       routeConfirmed && fixedQuote.isNotEmpty && priceChoice == 'offer';
 
-  /// Fila que tocó el pasajero cuando vio los dos precios. Vale durante este
-  /// pedido (también al recotizar) y se olvida al empezar otro.
+  /// Interruptor de las formas nuevas de pedir («Tarifa propuesta por el
+  /// conductor» y ofrecer menos que lo sugerido).
+  bool get _requestModesOn => runtimeSettings[rideRequestModesKey] == true;
+
+  /// Fila que tocó el pasajero ('offer' o 'driver'). Vale durante este pedido
+  /// (también al recotizar) y se olvida al empezar otro.
   String? _pickedPriceMode;
 
-  /// Los dos precios para elegir: solo en viajes y con el fijo más barato. Un
-  /// viaje programado a precio fijo no tiene oferta que elegir.
-  bool get _showBothPrices =>
+  /// Con el interruptor, un viaje puede ofrecer menos que lo sugerido.
+  bool get _lowFareAllowed =>
+      _requestModesOn && serviceType != 'delivery' && !_fixedChosen;
+
+  /// La fila del conductor: solo viajes sin motivo para precio fijo.
+  bool get _driverRowAllowed =>
+      _requestModesOn &&
       serviceType != 'delivery' &&
-      _bothPrices &&
-      !(scheduledFor != null && scheduledFixedPrice) &&
-      showBothRidePrices(
-          fixedAmount: _fixedAmount(), offerAmount: _offerAmount());
+      !_composingExtraTrip &&
+      !_fixedChosen;
 
-  /// El pasajero tocó la oferta: el cupón automático no lo saca de ahí.
-  bool get _offerPicked => _pickedPriceMode == 'offer' && _showBothPrices;
+  /// El pedido va sin precio: lo pone el conductor.
+  bool get _driverPriceChosen =>
+      _pickedPriceMode == 'driver' && _driverRowAllowed;
 
-  /// Tocar la oferta quita los motivos para precio fijo que se pueden quitar.
-  /// Moto Plus lo cambia la tarjeta a moto normal.
+  /// El pasajero tocó una fila sin precio fijo: el cupón automático no lo saca.
+  bool get _offerPicked =>
+      _pickedPriceMode != null && _requestModesOn && serviceType != 'delivery';
+
+  /// Cambiar de fila quita el cupón y la billetera y vuelve a lo sugerido.
   void _choosePriceMode(String mode) {
-    if (!_showBothPrices) return;
+    if (!_driverRowAllowed) return;
     setState(() {
       _pickedPriceMode = mode;
-      if (mode == 'offer') {
-        // La oferta nunca lleva cupón ni billetera (el servidor los rechaza).
-        _pendingCoupon = null;
-        _clearBenefitCoupon();
-        useWalletMixed = false;
-        walletFixedPrice = false;
-        if (payment == 'wallet') payment = 'cash';
-      }
+      // Sin precio fijo no hay cupón ni billetera (el servidor los rechaza).
+      _pendingCoupon = null;
+      _clearBenefitCoupon();
+      useWalletMixed = false;
+      walletFixedPrice = false;
+      if (payment == 'wallet') payment = 'cash';
+      fareManuallyEdited = false;
+      final base = _offerAmount();
+      if (base != null && base > 0) fare = base;
     });
-    if (mode == 'fixed') unawaited(_tryAutoFirstTripCoupon());
   }
 
   /// Los envíos van a precio fijo. En los viajes manda un motivo para precio
-  /// fijo; sin motivo vale la fila elegida o, si no eligió, la oferta.
+  /// fijo; sin motivo vale la oferta.
   /// Corre en cada [setState], así ningún camino (quitar el cupón, apagar la
   /// billetera, quitar la programación, cambiar de vehículo) deja un precio
   /// fijo sin motivo.
@@ -4633,7 +4643,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         ? 'fixed'
         : ridePriceMode(
             coupon: benefitCoupon.text.trim().isNotEmpty ||
-                // Tocar la oferta descarta la validación que venía en camino.
+                // Tocar una fila descarta la validación que venía en camino.
                 (_couponValidations > 0 && !_offerPicked) ||
                 _pendingCoupon != null,
             wallet: payment == 'wallet' ||
@@ -4641,7 +4651,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     (payment == 'cash' || payment == 'driver_qr')),
             scheduledFixed: scheduledFor != null && scheduledFixedPrice,
             motoPlus: category == 'motorcycle_comfort',
-            picked: _showBothPrices ? _pickedPriceMode : null,
           );
     if (mode == priceChoice) return;
     priceChoice = mode;
@@ -4817,7 +4826,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
             oldCurrency != quote['currency']?.toString().toUpperCase()) {
           fareManuallyEdited = false;
         }
-        if (!fareManuallyEdited || fare.toDouble() < recommended) {
+        if (!fareManuallyEdited ||
+            (!_lowFareAllowed && fare.toDouble() < recommended)) {
           fare = recommended;
         }
         if (altQuote.isNotEmpty && _fixedChosen) {
@@ -5487,7 +5497,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       context: context,
       barrierDismissible: false,
       builder: (_) => _SearchRoundDecisionDialog(
-        currentFare: asDouble(ride['proposed_fare']) ?? fare.toDouble(),
+        // Sin precio no hay oferta que mostrar ni subir.
+        currentFare: rideAwaitsDriverPrice(ride)
+            ? null
+            : asDouble(ride['proposed_fare']) ?? fare.toDouble(),
         currency: ride['currency']?.toString() ?? activeZone?['currency_code']?.toString() ?? 'BOB',
         isParcel: ride['service_mode'] == 'parcel',
       ),
@@ -5501,7 +5514,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       try {
         await _searchAgainFor(
           ride,
-          fare: asDouble(ride['proposed_fare']) ?? fare.toDouble(),
+          fare: rideAwaitsDriverPrice(ride)
+              ? null
+              : asDouble(ride['proposed_fare']) ?? fare.toDouble(),
         );
         if (mounted) _refreshHome();
       } catch (e) {
@@ -5553,7 +5568,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   /// conservan la renovación.
   Future<void> _searchAgainFor(
     Map<String, dynamic> ride, {
-    required num fare,
+    required num? fare,
   }) async {
     if (!await ensurePassengerVerified(context)) return;
     if (ride['service_mode'] == 'parcel') {
@@ -5569,6 +5584,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       destinationAddress: ride['destination_address']?.toString() ?? '',
       proposedFare: fare,
       pricingMode: ride['pricing_mode']?.toString() == 'fixed' ? 'fixed' : null,
+      driverSetsPrice: ride['pricing_mode'] == driverOfferPricingMode,
       paymentMethod: ride['payment_method']?.toString() ?? 'cash',
       benefitCouponCode: ride['benefit_coupon_code']?.toString(),
       pickupLatitude: asDouble(ride['pickup_latitude']),
@@ -5640,7 +5656,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     if (!autoAcceptNearest ||
         autoAccepting ||
         openRide == null ||
-        offers.isEmpty) {
+        offers.isEmpty ||
+        // Sin precio propio el pasajero elige entre los precios de cada oferta.
+        openRide['pricing_mode'] == driverOfferPricingMode) {
       return;
     }
 
@@ -5900,7 +5918,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     benefitCouponAuto = false;
     _autoCouponDismissed = false;
     // Poner un cupón manda sobre la oferta que había tocado.
-    if (_pickedPriceMode == 'offer') _pickedPriceMode = null;
+    _pickedPriceMode = null;
     await _validateBenefitCoupon(code, announce: true);
   }
 
@@ -5955,7 +5973,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       setState(() => payment = 'cash');
     }
     // Cargando el regalo el cupón ya cuenta como puesto (precio fijo).
-    if (_pickedPriceMode == 'offer') _pickedPriceMode = null;
+    _pickedPriceMode = null;
     _couponValidations++;
     setState(() {});
     try {
@@ -6100,6 +6118,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final originalPickup = pickup;
     final to = destination;
     final confirmedFixed = _fixedChosen;
+    final confirmedDriverPrice = _driverPriceChosen;
     // If the first quote is still loading (or failed), never submit the
     // original default Bs 5 against a Chilean pickup.
     if (quoting || !passengerRideFareIsReady(fareQuote)) {
@@ -6221,7 +6240,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         final quoteFloor = asDouble(fareQuote['minimum_allowed_fare']) ??
             asDouble(fareQuote['recommended_fare']);
         if (quoteFloor != null &&
-            keptFare.toDouble() >= quoteFloor &&
+            (_lowFareAllowed || keptFare.toDouble() >= quoteFloor) &&
             fare != keptFare) {
           setState(() {
             fare = keptFare;
@@ -6292,7 +6311,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       // retira y la pantalla normal de búsqueda toma el control.
       // Si al actualizar la tarifa el viaje cambió entre oferta y precio
       // fijo, no se publica algo distinto de lo que se confirmó.
-      if (serviceType != 'delivery' && _fixedChosen != confirmedFixed) {
+      if (serviceType != 'delivery' &&
+          (_fixedChosen != confirmedFixed ||
+              _driverPriceChosen != confirmedDriverPrice)) {
         _movePassengerSheet(_rideChooserSheetFraction(context));
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('El precio del viaje cambió. Revísalo y confirma otra vez.'),
@@ -6332,8 +6353,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               ? List<String>.from(parcelPhotoPaths) : const [],
           pickupAddress: resolvedPickupAddress,
           destinationAddress: resolvedDestinationAddress,
-          proposedFare: fare,
+          // Con «Tarifa propuesta por el conductor» no se manda ningún precio.
+          proposedFare: confirmedDriverPrice ? null : fare,
           pricingMode: _fixedChosen ? 'fixed' : null,
+          driverSetsPrice: confirmedDriverPrice,
           paymentMethod: payment,
           useWallet: useWalletMixed &&
               _fixedChosen &&
@@ -6358,7 +6381,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           deviceLongitude: serviceType == 'delivery' || scheduledFor != null
               ? null
               : from.deviceLongitude,
-          baseFare: fareQuote['base_amount'] as num?,
+          baseFare: confirmedDriverPrice
+              ? null
+              : fareQuote['base_amount'] as num?,
           demandMultiplier: fareQuote['demand_multiplier'] as num?,
           demandLevel: fareQuote['demand_level']?.toString(),
           demandRequests: (fareQuote['demand_requests'] as num?)?.toInt(),
@@ -7250,11 +7275,12 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                             selected: priceChoice,
                             fixedAmount: _fixedAmount(),
                             offerAmount: _offerAmount(),
-                            onSelect:
-                                _showBothPrices ? _choosePriceMode : null,
                           )
                         : null,
                     demandQuote: fareQuote,
+                    lowFareAllowed: _lowFareAllowed,
+                    driverPrice: _driverPriceChosen,
+                    onPriceMode: _driverRowAllowed ? _choosePriceMode : null,
                     minimumFare: (_bothPrices && _fixedChosen
                             ? _fixedAmount()
                             : null) ??
@@ -7334,7 +7360,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                             asDouble(fareQuote['minimum_allowed_fare']) ??
                                 asDouble(fareQuote['recommended_fare']) ??
                                 fare.toDouble();
-                        fare = value.toDouble() < floor ? floor : value;
+                        final min = _lowFareAllowed
+                            ? rideFareStep(passengerRideCurrency(
+                                fareQuote: fareQuote,
+                                activeZone: activeZone,
+                                routeConfirmed: routeConfirmed,
+                              ))
+                            : floor;
+                        fare = value.toDouble() < min ? min : value;
                         fareManuallyEdited = true;
                         // El cupón se vuelve a validar con la tarifa nueva.
                         if (benefitCouponFare != fare) {
@@ -8439,6 +8472,9 @@ class _PassengerBottomPanel extends StatelessWidget {
   final Map<String, double> serviceFares;
   final Map<String, dynamic>? demandQuote;
   final RidePriceChoice? priceChoice;
+  final bool lowFareAllowed;
+  final bool driverPrice;
+  final ValueChanged<String>? onPriceMode;
   final DateTime? scheduledFor;
   final PickedLocation? pickup;
   final PickedLocation? destination;
@@ -8519,6 +8555,9 @@ class _PassengerBottomPanel extends StatelessWidget {
     this.serviceFares = const <String, double>{},
     this.demandQuote,
     this.priceChoice,
+    this.lowFareAllowed = false,
+    this.driverPrice = false,
+    this.onPriceMode,
     required this.scheduledFor,
     required this.pickup,
     required this.destination,
@@ -8611,6 +8650,9 @@ class _PassengerBottomPanel extends StatelessWidget {
         fareReady: fareReady,
         fixedPrice: fixedPrice,
         priceChoice: priceChoice,
+        lowFareAllowed: lowFareAllowed,
+        driverPrice: driverPrice,
+        onPriceMode: onPriceMode,
         demandQuote: demandQuote,
         scheduledFor: scheduledFor,
         routeDistanceKm: routeDistanceKm,
@@ -8838,7 +8880,8 @@ class _PassengerBottomPanel extends StatelessWidget {
     double rounded(num value) => double.parse(
       ((value.toDouble() / step).round() * step).toStringAsFixed(2),
     );
-    final floor = minimumFare.toDouble();
+    final suggested = minimumFare.toDouble();
+    final floor = lowFareAllowed ? rideFareStep(currencyCode) : suggested;
     final controller = TextEditingController(
       text: clp
           ? fare.round().toString()
@@ -8858,8 +8901,10 @@ class _PassengerBottomPanel extends StatelessWidget {
             keyboardType: TextInputType.numberWithOptions(decimal: !clp),
             decoration: InputDecoration(
               labelText: clp ? 'Monto en CLP' : 'Monto en Bs',
-              helperText: 'Mínimo recomendado: ' +
-                  _rideMoney(floor, currencyCode) +
+              helperText: (lowFareAllowed
+                      ? 'Sugerido: '
+                      : 'Mínimo recomendado: ') +
+                  _rideMoney(suggested, currencyCode) +
                   (step > 0.01 ? ' · saltos de ${step.toStringAsFixed(2)}' : ''),
               prefixIcon: const Icon(Icons.payments_outlined),
             ),
@@ -13336,12 +13381,26 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
   }
 
+  /// Minutos hasta la recogida que se mandan sin preguntar.
+  int _driverOfferEta(Map<String, dynamic> ride) {
+    final distanceKm = _pickupDistanceKm(
+      current,
+      asDouble(ride['pickup_latitude']),
+      asDouble(ride['pickup_longitude']),
+    );
+    return (((distanceKm ?? 1.5) * 3).ceil()).clamp(2, 30).toInt();
+  }
+
   Future<void> _offerRide(Map<String, dynamic> ride) async {
+    // Sin precio del pasajero solo se escribe la tarifa.
+    final ownPrice = rideAwaitsDriverPrice(ride);
     final input = await showDialog<DriverOfferInput>(
       context: context,
       builder: (_) => DriverOfferDialog(
         title: 'Enviar oferta',
         fareLabel: 'Tu tarifa',
+        askEta: !ownPrice,
+        initialEta: ownPrice ? '${_driverOfferEta(ride)}' : '5',
         initialFare: ride['proposed_fare']?.toString() ?? '',
         summary: Text(
           (isExpressPlaceholderAddress(ride['pickup_address'])
@@ -13360,7 +13419,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final amount = num.tryParse(input.fareText.trim().replaceAll(',', '.'));
     final eta = int.tryParse(input.etaText.trim());
 
-    if (amount == null || eta == null) return;
+    if (amount == null || amount <= 0 || eta == null) return;
 
     try {
       final offer = await runExpressStateTransition<Map<String, dynamic>>(
@@ -13423,13 +13482,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
       await _acceptRideAtPassengerFare(ride);
       return;
     }
-    final distanceKm = _pickupDistanceKm(
-      current,
-      asDouble(ride['pickup_latitude']),
-      asDouble(ride['pickup_longitude']),
-    );
-    final eta =
-        (((distanceKm ?? 1.5) * 3).ceil()).clamp(2, 30).toInt();
+    final eta = _driverOfferEta(ride);
 
     try {
       final offer = await runExpressStateTransition<Map<String, dynamic>>(
@@ -15231,7 +15284,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
       near: distance == null
           ? ''
           : 'A ${driverFloatingPickupLabel(distance)} de ti',
-      price: _rideMoney(asDouble(ride['proposed_fare']) ?? 0, ride['currency']),
+      price: rideAwaitsDriverPrice(ride)
+          ? driverOwnPriceLabel
+          : _rideMoney(
+              asDouble(ride['proposed_fare']) ?? 0, ride['currency']),
       from: _expressDriverRouteLabel(
         ride,
         addressKey: 'pickup_address',
@@ -16497,6 +16553,7 @@ class _DriverRequestPopup extends StatelessWidget {
     final window = automatic && windowDeadline != null;
     final money = this.money;
     final shownFare = money?.value ?? fare;
+    final ownPrice = rideAwaitsDriverPrice(ride);
 
     return DriverRequestView(
       wrapCard: onHeight == null
@@ -16541,15 +16598,20 @@ class _DriverRequestPopup extends StatelessWidget {
               : parcel
                   ? 'Llevar un paquete'
                   : ''),
-      priceLabel: money != null
-          ? 'Viaje'
-          : driverFloatingPriceCaption(counterRules,
-              market: marketplaceOrder, parcel: parcel),
-      price: _rideMoney(
-          rainExtra > 0 && rainExtra < shownFare
-              ? shownFare - rainExtra
-              : shownFare,
-          currency),
+      priceLabel: ownPrice
+          ? ''
+          : money != null
+              ? 'Viaje'
+              : driverFloatingPriceCaption(counterRules,
+                  market: marketplaceOrder, parcel: parcel),
+      price: ownPrice
+          ? driverOwnPriceLabel
+          : _rideMoney(
+              rainExtra > 0 && rainExtra < shownFare
+                  ? shownFare - rainExtra
+                  : shownFare,
+              currency),
+      onOwnPrice: ownPrice ? onOffer : null,
       fixed: fixedCoupon || couponFree || sequentialFixed || marketplaceOrder,
       category: parcel || marketplaceOrder ? null : category,
       headline: money?.couponLine(currency),
@@ -17930,6 +17992,15 @@ class _RideServiceChooserPanel extends StatelessWidget {
   final bool fixedPrice;
   final Map<String, double> serviceFares;
   final RidePriceChoice? priceChoice;
+
+  /// Con las formas nuevas de pedir: se puede ofrecer menos que lo sugerido.
+  final bool lowFareAllowed;
+
+  /// Elegida «Tarifa propuesta por el conductor».
+  final bool driverPrice;
+
+  /// Null si no hay fila del conductor.
+  final ValueChanged<String>? onPriceMode;
   final Map<String, dynamic>? demandQuote;
   final DateTime? scheduledFor;
   final double? routeDistanceKm;
@@ -17988,6 +18059,9 @@ class _RideServiceChooserPanel extends StatelessWidget {
     this.fixedPrice = false,
     this.serviceFares = const <String, double>{},
     this.priceChoice,
+    this.lowFareAllowed = false,
+    this.driverPrice = false,
+    this.onPriceMode,
     this.demandQuote,
     required this.scheduledFor,
     required this.routeDistanceKm,
@@ -18037,11 +18111,15 @@ class _RideServiceChooserPanel extends StatelessWidget {
 
   int get selectedSeats => _rideServiceSeats(selectedService);
 
+  /// Lo más bajo que se puede ofrecer.
+  double get fareFloor => lowFareAllowed
+      ? rideFareStep(currencyCode)
+      : minimumFare.toDouble();
+
   void _changeFare(double delta) {
     if (quoting || !fareReady) return;
     final clp = currencyCode.toUpperCase() == 'CLP';
-    final next = (fare.toDouble() + delta)
-        .clamp(minimumFare.toDouble(), 9999999.0);
+    final next = (fare.toDouble() + delta).clamp(fareFloor, 9999999.0);
     onFare(clp ? next.ceil() : double.parse(next.toStringAsFixed(2)));
   }
 
@@ -19044,7 +19122,8 @@ class _SearchFareDialogState extends State<_SearchFareDialog> {
 }
 
 class _SearchRoundDecisionDialog extends StatefulWidget {
-  final double currentFare;
+  /// Null si el precio lo pone el conductor.
+  final double? currentFare;
   final String currency;
   final bool isParcel;
 
@@ -19101,12 +19180,13 @@ class _SearchRoundDecisionDialogState
       title: '¿Seguimos buscando?',
       subtitle: 'Seguimos buscando un conductor para tu '
           '${widget.isParcel ? 'envío' : 'viaje'}. '
-          'Puedes ampliar la búsqueda por 3 minutos, mejorar tu oferta '
+          'Puedes ampliar la búsqueda por 3 minutos'
+          '${widget.currentFare == null ? ' ' : ', mejorar tu oferta '}'
           'o cancelar.',
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
+          if (widget.currentFare case final current?) Container(
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             decoration: BoxDecoration(
@@ -19131,7 +19211,7 @@ class _SearchRoundDecisionDialogState
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    _rideMoney(widget.currentFare, widget.currency),
+                    _rideMoney(current, widget.currency),
                     style: TextStyle(
                       fontSize: 30,
                       fontWeight: FontWeight.w900,
@@ -19180,7 +19260,7 @@ class _SearchRoundDecisionDialogState
             ),
           ),
         ),
-        OutlinedButton.icon(
+        if (widget.currentFare != null) OutlinedButton.icon(
           onPressed: () => Navigator.pop(context, 'raise'),
           icon: const Icon(Icons.trending_up_rounded),
           label: const Text('Subir mi oferta'),
@@ -19262,7 +19342,11 @@ class _PassengerSearchStatusCardState
     final fixedWithCoupon = widget.ride['pricing_mode']?.toString() == 'fixed' &&
         (widget.ride['benefit_coupon_code']?.toString() ?? '').isNotEmpty;
     if (elapsed < 36) {
-      title = fixedWithCoupon ? 'Buscando conductor' : 'Ofreciendo tu tarifa';
+      // Sin precio propio no hay «Ofreciendo tu tarifa».
+      title = fixedWithCoupon ||
+              widget.ride['pricing_mode'] == driverOfferPricingMode
+          ? 'Buscando conductor'
+          : 'Ofreciendo tu tarifa';
       subtitle = widget.nearbyCount > 0
           ? '${widget.nearbyCount} conductores están cerca'
           : 'Esperando que un conductor responda';
@@ -19395,6 +19479,8 @@ class _PassengerSearchStatusCardState
           ),
         ),
         const SizedBox(height: 8),
+        // Sin precio propio se elige entre los precios de cada oferta.
+        if (widget.ride['pricing_mode'] != driverOfferPricingMode)
         Container(
           padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
           decoration: BoxDecoration(
@@ -19697,7 +19783,11 @@ class _OffersCardState extends State<_OffersCard> {
     final fixedWithCoupon = widget.ride['pricing_mode']?.toString() == 'fixed' &&
         (widget.ride['benefit_coupon_code']?.toString() ?? '').isNotEmpty;
     if (elapsed < 36) {
-      title = fixedWithCoupon ? 'Buscando conductor' : 'Ofreciendo tu tarifa';
+      // Sin precio propio no hay «Ofreciendo tu tarifa».
+      title = fixedWithCoupon ||
+              widget.ride['pricing_mode'] == driverOfferPricingMode
+          ? 'Buscando conductor'
+          : 'Ofreciendo tu tarifa';
       subtitle = widget.nearbyCount > 0
           ? '${widget.nearbyCount} conductores están cerca'
           : 'Esperando que un conductor responda';
@@ -19938,6 +20028,8 @@ class _OffersCardState extends State<_OffersCard> {
           ),
         ),
         const SizedBox(height: 8),
+        // Sin precio propio se elige entre los precios de cada oferta.
+        if (widget.ride['pricing_mode'] != driverOfferPricingMode)
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
           decoration: BoxDecoration(
@@ -23501,21 +23593,17 @@ String _paymentLabel(String value) {
 }
 
 
-/// Elección del pasajero entre precio fijo y ofrecer su precio.
+/// Precio fijo u ofertado de un servicio que admite los dos.
 class RidePriceChoice {
   /// 'fixed' o 'offer'.
   final String selected;
   final double? fixedAmount;
   final double? offerAmount;
 
-  /// Null cuando no hay nada que elegir: la tarjeta muestra una sola fila.
-  final ValueChanged<String>? onSelect;
-
   const RidePriceChoice({
     required this.selected,
     required this.fixedAmount,
     required this.offerAmount,
-    this.onSelect,
   });
 }
 

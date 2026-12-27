@@ -921,7 +921,8 @@ _HistoryRowText _historyRowText(
       title: parcel ? 'Envío' : _hubServiceLabel(route['category']),
       sub: 'A $dest',
       when: passengerHistoryWhen(date, now),
-      price: cancelled ? '' : _hubFmt(context, fare, currency),
+      // Sin oferta aceptada no hay precio.
+      price: cancelled || fare == null ? '' : _hubFmt(context, fare, currency),
       pill: cancelled
           ? 'Cancelado'
           : scheduled

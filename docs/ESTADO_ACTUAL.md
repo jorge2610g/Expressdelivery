@@ -15,6 +15,13 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 | Android del panel `com.expressdelivery.admin` | 1.1.13 (61), desde el 2026-12-27 | Se ofrece dentro de la app. No está en Google Play |
 | Android de comercios «Express Aliados» (antes Express Restaurante) `com.expressdelivery.restaurante` | 2.0.12 (2012), en prueba interna desde el 2026-12-27 | 2.0.7 (2007) en Producción de Google Play, todavía con el nombre anterior bajo el icono |
 
+## Formas nuevas de pedir (sin unir)
+
+- Rama `claude/maqueta-formas-de-pedir` (PR #1264). Fase A programada: «Precio fijo» solo con motivo; con `ride_request_modes_enabled`, ofrecer menos de lo sugerido y «Tarifa propuesta por el conductor» (`pricing_mode = driver_offer`).
+- Falta, con permiso del propietario: aplicar `20270103000000_formas_de_pedir` (antes de publicar la app: sin ella el interruptor no llega y no se puede pedir sin precio), desplegar `express-push-dispatch` y unir. El panel no muestra todavía el interruptor ni se revisó cómo pinta un viaje sin precio.
+- Un conductor con una app anterior ve una solicitud sin precio con monto 0: «Aceptar» falla y sus botones «+ monto» ofrecerían solo ese paso. Publicar la app a los conductores antes de encender el interruptor en Producción.
+- Probado: pruebas de Flutter y SQL en una base local desechable. Sin probar en teléfono ni contra la base real. «Pedir sin destino» (fase B) pendiente.
+
 ## En espera del próximo APK
 
 - **«Nuevo producto» con el editor completo (#1259):** publicado en la web de comercios y en Express Aliados 2.0.12. Sin probar en teléfono.

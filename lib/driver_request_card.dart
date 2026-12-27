@@ -9,6 +9,7 @@ import 'design/passenger_palette.dart';
 import 'driver_home_pieces.dart';
 import 'driver_request_passenger.dart';
 import 'map_vehicle_marker.dart';
+import 'ride_price_mode.dart';
 
 // Solicitudes del conductor (docs/maquetas/flujo-conductor, pantallas 2).
 // Aquí solo se dibuja: los datos y las reglas llegan ya resueltos.
@@ -292,6 +293,9 @@ class DriverRequestView extends StatefulWidget {
   final VoidCallback onClose;
   final VoidCallback onAccept;
   final ValueChanged<num> onQuickOffer;
+
+  /// Solicitud sin precio: no hay nada que aceptar, el conductor pone el suyo.
+  final VoidCallback? onOwnPrice;
   final Widget Function(Widget card)? wrapCard;
 
   const DriverRequestView({
@@ -323,6 +327,7 @@ class DriverRequestView extends StatefulWidget {
     required this.onClose,
     required this.onAccept,
     required this.onQuickOffer,
+    this.onOwnPrice,
     this.wrapCard,
   });
 
@@ -431,22 +436,25 @@ class _DriverRequestViewState extends State<DriverRequestView> {
       style: TextStyle(
           color: muted, fontSize: 12, fontWeight: FontWeight.w700),
     );
-    final price = FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Text(
+    final ownPrice = w.onOwnPrice != null;
+    final priceText = Text(
         w.price,
+        textAlign: ownPrice ? TextAlign.right : null,
         style: TextStyle(
           color: w.fixed
               ? (PassengerPalette.isDark(context)
                   ? const Color(0xFF7CE3A1)
                   : _okGreen)
               : PassengerPalette.accent(context),
-          fontSize: 26,
+          fontSize: ownPrice ? 17 : 26,
           height: 1.1,
           fontWeight: FontWeight.w900,
         ),
-      ),
     );
+    // «Pon tu precio» parte en dos líneas; un monto se achica.
+    final price = ownPrice
+        ? priceText
+        : FittedBox(fit: BoxFit.scaleDown, child: priceText);
     final who = Row(
       children: [
         w.ring,
@@ -496,7 +504,7 @@ class _DriverRequestViewState extends State<DriverRequestView> {
         if (!large) ...[
           const SizedBox(width: 8),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 130),
+            constraints: BoxConstraints(maxWidth: ownPrice ? 76 : 130),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [label, const SizedBox(height: 1), price],
@@ -591,7 +599,7 @@ class _DriverRequestViewState extends State<DriverRequestView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!w.fixed) ...[
+        if (!w.fixed && w.onOwnPrice == null) ...[
           Semantics(
             container: true,
             label: 'Pedir más por este viaje',
@@ -661,8 +669,8 @@ class _DriverRequestViewState extends State<DriverRequestView> {
             const SizedBox(width: 10),
             Expanded(
               child: FilledButton(
-                onPressed:
-                    step == null ? w.onAccept : () => w.onQuickOffer(target),
+                onPressed: w.onOwnPrice ??
+                    (step == null ? w.onAccept : () => w.onQuickOffer(target)),
                 style: FilledButton.styleFrom(
                   backgroundColor: PassengerPalette.blue,
                   foregroundColor: Colors.white,
@@ -672,11 +680,13 @@ class _DriverRequestViewState extends State<DriverRequestView> {
                   shape: const StadiumBorder(),
                 ),
                 child: Text(
-                  (step == null ? 'Aceptar · ' : 'Contraofertar · ') +
-                      w.money(target) +
-                      (w.scheduleLabel != null && step == null
-                          ? ' · ${w.scheduleLabel}'
-                          : ''),
+                  w.onOwnPrice != null
+                      ? driverOwnPriceButton
+                      : (step == null ? 'Aceptar · ' : 'Contraofertar · ') +
+                          w.money(target) +
+                          (w.scheduleLabel != null && step == null
+                              ? ' · ${w.scheduleLabel}'
+                              : ''),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 17,

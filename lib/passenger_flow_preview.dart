@@ -39,11 +39,15 @@ class PassengerFlowPreview {
     ],
     String priceChoice = 'offer',
     bool offerOnly = false,
-    // Cotizaciones de cada precio; iguales = una sola fila.
+    // Cotizaciones de cada precio.
     double fixedQuoteAmount = 2500,
     double offerQuoteAmount = 2500,
     String category = 'motorcycle',
-    ValueChanged<String>? onPrice,
+    // Formas nuevas de pedir; sin esto la tarjeta es la de siempre.
+    bool lowFareAllowed = false,
+    bool driverPrice = false,
+    ValueChanged<String>? onPriceMode,
+    num fare = 2500,
     ValueChanged<String>? onCategory,
     // Cómo cotiza el envío: 'fixed', 'both' u 'offer' (ciudad sin cambiar).
     String parcelMode = 'fixed',
@@ -83,8 +87,11 @@ class PassengerFlowPreview {
           currencyCode: 'CLP',
           category: category,
           payment: payment,
-          fare: 2500,
+          fare: fare,
           minimumFare: 2000,
+          lowFareAllowed: lowFareAllowed,
+          driverPrice: driverPrice,
+          onPriceMode: onPriceMode,
           fareReady: true,
           serviceFares: const {'motorcycle': 2500, 'economy': 3400},
           couponsAllowed: !offerOnly,
@@ -97,7 +104,6 @@ class PassengerFlowPreview {
                       serviceType == 'delivery' ? 'fixed' : priceChoice,
                   fixedAmount: fixedQuoteAmount,
                   offerAmount: offerQuoteAmount,
-                  onSelect: onPrice ?? (_) {},
                 ),
           demandQuote: const {
             'dynamic_pricing_enabled': true,
