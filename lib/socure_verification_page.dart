@@ -142,6 +142,7 @@ bool socureNeedsManual(SocureState? state, {bool fallback = false}) =>
     !(state.status == null || state.status!.isEmpty || state.status == 'pending');
 
 /// Al tocar «Documento de identidad»: con Socure activo y sin resultado se abre Socure, sin pantallas en medio.
+/// Mientras Socure da su enlace el conductor sigue donde estaba, con una barra fina arriba.
 /// Devuelve `true` si toca abrir el formulario (Socure apagado, ya terminado, o fotos a mano) y `false` si el
 /// conductor volvió atrás.
 Future<bool> socureFirst(
@@ -157,11 +158,36 @@ Future<bool> socureFirst(
       state.status == 'review') {
     return true;
   }
-  return await Navigator.of(context).push<bool>(MaterialPageRoute(
-        builder: (_) => SocureVerificationPage(zoneId: zoneId, load: load, start: start),
+  final navigator = Navigator.of(context);
+  final waiting = OverlayEntry(
+    builder: (_) => const Stack(children: [
+      ModalBarrier(dismissible: false),
+      Align(
+        alignment: Alignment.topCenter,
+        child: SafeArea(child: LinearProgressIndicator(minHeight: 3)),
+      ),
+    ]),
+  );
+  Overlay.of(context).insert(waiting);
+  SocureStart? first;
+  try {
+    final now = await load(zoneId);
+    if (now == null) return true; // se apagó o ya no hay crédito: camino de siempre
+    // Tras un rechazo lo decide el conductor en la página: cada verificación se paga.
+    if (_socureStartsAlone(now.status)) first = await start(zoneId);
+  } finally {
+    waiting.remove();
+  }
+  if (!context.mounted) return false;
+  return await navigator.push<bool>(MaterialPageRoute(
+        builder: (_) =>
+            SocureVerificationPage(zoneId: zoneId, load: load, start: start, first: first),
       )) ??
       false;
 }
+
+bool _socureStartsAlone(String? status) =>
+    status == null || status.isEmpty || status == 'pending' || status == 'error';
 
 /// Entrada en el registro del conductor. Si no está disponible, solo muestra `manual`.
 class SocureVerificationEntry extends StatefulWidget {
@@ -281,6 +307,9 @@ class SocureVerificationPage extends StatefulWidget {
   final Future<SocureState?> Function(String? zoneId) load;
   final Future<SocureStart> Function(String? zoneId) start;
 
+  /// Socure ya iniciado antes de abrir la página (`socureFirst`).
+  final SocureStart? first;
+
   /// Socure no se pudo iniciar o no respondió: quien abre muestra las fotos a mano.
   final VoidCallback? onFallback;
 
@@ -293,6 +322,7 @@ class SocureVerificationPage extends StatefulWidget {
     required this.zoneId,
     this.load = loadSocureState,
     this.start = startSocure,
+    this.first,
     this.onFallback,
     this.frame = socureFrame,
     this.openTab = openPaymentTab,
@@ -320,7 +350,8 @@ class _SocureVerificationPageState extends State<SocureVerificationPage> {
   @override
   void initState() {
     super.initState();
-    _begin();
+    final first = widget.first;
+    first == null ? _begin() : _show(first);
   }
 
   @override
@@ -342,7 +373,7 @@ class _SocureVerificationPageState extends State<SocureVerificationPage> {
     }
     final status = state.status;
     _status = status;
-    if (_open(status) || status == 'error') {
+    if (_socureStartsAlone(status)) {
       await _start();
     } else {
       setState(() => _busy = false);
@@ -357,7 +388,11 @@ class _SocureVerificationPageState extends State<SocureVerificationPage> {
       _waitingSince = null;
     });
     final result = await widget.start(widget.zoneId);
-    if (!mounted) return;
+    if (mounted) await _show(result);
+  }
+
+  /// Con marco (web) se ve desde el primer cuadro.
+  Future<void> _show(SocureStart result) async {
     final url = result.url;
     if (url == null) return _fail(result.error ?? socureMessage(null));
     final frame = widget.frame(url, _wait);

@@ -1,6 +1,7 @@
 # Registro de cambios de Express
 
 - (PR pendiente) **«Pedir sin destino» muestra los puntos de la calle.** Usa la misma pantalla del viaje normal («Confirma el punto de partida»): esquinas y mitades de cuadra hasta 200 m, y el servidor comprueba la distancia. Conserva las motos en el mapa, los servicios, la nota y «Pedir ahora»; con la lupa se puede elegir otra dirección de la zona.
+- (PR pendiente) **Socure se abre sin la pantalla «Abriendo la cámara…».** El enlace se pide desde la lista, con una barra fina arriba, y la página ya sale con Socure dentro.
 - (PR pendiente) **Socure dentro de Express y sin pantalla previa.** «Documento de identidad» va directo a Socure si está activo, sin formulario ni pantallas en medio, y al volver atrás queda en la lista; con Socure apagado sigue el formulario de siempre. Socure se abre dentro de Express (marco en la web, ventana integrada en el teléfono), y vuelve solo al registro cuando hay resultado. Tras un rechazo no se abre solo: cada verificación se paga. Nueva página `socure-listo.html`, a la que vuelve Socure.
 - (PR pendiente) **Probar Socure de Producción solo con cuentas elegidas.** La tabla privada `socure_docv_production_testers` dice qué cuentas de Prueba usan las claves de Producción (gastan el crédito real). Producción sigue apagada para todos los demás. Migración `20270110000000_socure_probar_con_produccion`.
 - (PR pendiente) **Licencia de Chile: el campo dice «Número de la licencia (RUT)».** Antes decía «Número del documento» y se podía escribir otro número. En Bolivia no cambia.
