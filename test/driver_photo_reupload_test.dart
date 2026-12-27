@@ -57,7 +57,7 @@ void main() {
     expect(DriverPhotoRequest.listFrom(null), isEmpty);
   });
 
-  testWidgets('sale la ventana, queda la tarjeta y «Subir foto» va a la primera; al mandarla avisa',
+  testWidgets('sale la ventana sin tarjeta fija y «Subir foto» va a la primera; al mandarla avisa',
       (tester) async {
     var pending = <DriverPhotoRequest>[profile, vehicle];
     final opened = <String>[];
@@ -74,16 +74,26 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Tienes algo pendiente'), findsNWidgets(2)); // ventana y tarjeta
-    await tester.tap(find.text('Ahora no'));
-    await tester.pumpAndSettle();
-    expect(find.text('Tienes algo pendiente'), findsOneWidget);
-
+    expect(find.text('Tienes algo pendiente'), findsOneWidget); // solo la ventana
     await tester.tap(find.text('Subir foto'));
     await tester.pumpAndSettle();
     expect(opened, ['profile']);
     expect(find.text('Tienes algo pendiente'), findsNothing);
     expect(find.text('Foto enviada. Ya puedes conectarte.'), findsOneWidget);
+  });
+
+  testWidgets('«Ahora no» cierra la ventana y no queda ninguna tarjeta', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: DriverPhotoReuploadBanner(
+            load: () async => const [profile], approved: () async => false, open: (_) async {}),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ahora no'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tienes algo pendiente'), findsNothing);
+    expect(find.text('Subir foto'), findsNothing);
   });
 
   testWidgets('si la foto queda en revisión de una persona no promete conectarse', (tester) async {
@@ -97,8 +107,6 @@ void main() {
         ),
       ),
     ));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ahora no'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Subir foto'));
     await tester.pumpAndSettle();
