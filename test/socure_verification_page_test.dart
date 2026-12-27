@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:expressdelivery/socure_verification_page.dart';
@@ -215,6 +217,54 @@ void main() {
     await tester.tap(find.text('Subir fotos a mano'));
     await tester.pumpAndSettle();
     expect(form, isTrue);
+  });
+
+  testWidgets('mientras Socure responde sigue en la lista, sin pantalla de Express', (tester) async {
+    final answer = Completer<SocureStart>();
+    var starts = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => socureFirst(context, const SocureState(null),
+              load: (_) async => const SocureState(null),
+              start: (_) {
+                starts++;
+                return answer.future;
+              }),
+          child: const Text('Documento de identidad'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Documento de identidad'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Documento de identidad'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(SocureVerificationPage), findsNothing);
+    // Otro toque mientras espera no inicia (ni paga) otra verificación.
+    await tester.tap(find.text('Documento de identidad'), warnIfMissed: false);
+    await tester.pump();
+    expect(starts, 1);
+
+    answer.complete(const SocureStart.failed('Sin conexión'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Sin conexión'), findsOneWidget);
+    expect(starts, 1);
+  });
+
+  testWidgets('con Socure ya iniciado se ve desde el primer cuadro', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: SocureVerificationPage(
+        zoneId: 'zona',
+        load: (_) async => const SocureState('pending'),
+        first: SocureStart(Uri.parse('https://verify.socure.com/#/dv/x')),
+        frame: (_, __) => const Text('Socure dentro'),
+      ),
+    ));
+    expect(find.text('Socure dentro'), findsOneWidget);
+    expect(find.textContaining('Abriendo'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('si Socure se apaga justo al tocar, sigue el camino de siempre', (tester) async {
