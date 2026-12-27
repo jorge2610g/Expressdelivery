@@ -55,13 +55,25 @@ void main() {
     expect(fn.indexOf("didit_month_usage_v1"), lessThan(fn.indexOf('await fetch(DIDIT_URL')));
   });
 
-  test('carnet con aspecto raro: lo ve una persona, no se aprueba ni se vuelve a pedir', () {
+  test('carnet con aspecto raro: no se aprueba y se le pide otra vez al conductor', () {
     final look = File('supabase/migrations/20270124000000_carnet_aspecto_raro.sql').readAsStringSync();
     // Si no se pudo mirar el aspecto, no se da por bueno.
     expect(fn, contains("look ??= { odd: true, reasons: ['sin_comprobar'] };"));
     expect(fn, contains('look_odd: odd,'));
     expect(look, contains("array_append(v_reasons, 'odd_look')"));
     expect(look, contains("v_pref || '_odd_look'"));
-    expect(look, contains("'photo_quality', 'identity_odd_look')"));
+    expect(fn, contains("return await fail('look_unavailable', calls);"));
+    final fix = File('supabase/migrations/20270125000000_conductor_corrige_antes_que_revision.sql').readAsStringSync();
+    expect(fix, contains(r"b$, 'photo_quality')$b$"));
+    expect(fix, contains("when r ~ '_odd_look\$' then 'No se ve como un carnet oficial."));
+  });
+
+  test('número mal escrito: el conductor lo corrige sin otra foto y se vuelve a leer', () {
+    final fix = File('supabase/migrations/20270125000000_conductor_corrige_antes_que_revision.sql').readAsStringSync();
+    expect(fix, contains('{"fix":"number"}'));
+    expect(fix, contains('before update on public.driver_documents'));
+    expect(fix, contains("= 'BO')) then return 0; end if;")); // Producción en Bolivia
+    // La duplicada y la imagen repetida siguen yendo a una persona.
+    expect(fix, isNot(contains('_number_duplicate')));
   });
 }

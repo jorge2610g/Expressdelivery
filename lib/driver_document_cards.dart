@@ -88,6 +88,10 @@ DriverDocState driverRequirementState(Map<String, dynamic>? document) {
   };
 }
 
+/// La foto sirve y solo falta escribir bien el número.
+bool driverNumberFix(dynamic part) =>
+    part is Map && part['fix'] == 'number' && _s(part['status']) == 'rejected';
+
 /// Fila de foto del formulario de un documento.
 class DriverDocumentFormSlot {
   const DriverDocumentFormSlot({
@@ -142,6 +146,7 @@ class DriverDocumentForm extends StatelessWidget {
     this.numberController,
     this.numberLabel = 'Número del documento',
     this.numberReadOnly = false,
+    this.numberError,
     this.onNumberChanged,
     this.showExpiry = false,
     this.expiry,
@@ -164,6 +169,9 @@ class DriverDocumentForm extends StatelessWidget {
   final TextEditingController? numberController;
   final String numberLabel;
   final bool numberReadOnly;
+
+  /// El número no coincide con el documento: se corrige aquí, sin otra foto.
+  final String? numberError;
   final ValueChanged<String>? onNumberChanged;
   final bool showExpiry;
   final DateTime? expiry;
@@ -269,6 +277,8 @@ class DriverDocumentForm extends StatelessWidget {
               decoration: InputDecoration(
                 labelText: numberLabel,
                 helperText: numberReadOnly ? 'Aprobado · solo lectura' : null,
+                errorText: numberError,
+                errorMaxLines: 4,
               ),
             ),
           ],

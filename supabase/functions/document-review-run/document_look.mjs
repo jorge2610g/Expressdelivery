@@ -1,6 +1,6 @@
 // ASPECTO del carnet de Bolivia: ¿tiene la presencia de uno oficial? (disposición, letra, escudo, banderas, fondo).
 // NO comprueba si la persona o el número existen (eso solo lo sabe el SEGIP) y un falso bien copiado puede pasar.
-// Nunca rechaza: un aspecto raro lo mira Didit y, si Didit no lo aprueba, una persona.
+// Un aspecto raro lo mira Didit; si no lo aprueba, se le pide al conductor otra foto (3 veces) y después lo ve una persona.
 // Gemini dice lo que VE con preguntas concretas y aquí se decide: preguntando solo «¿parece falso?» se le escapaban
 // la foto pegada y la foto al otro lado.
 const YES_NO = ['si', 'no'];
@@ -87,7 +87,7 @@ export const needsLook = (d) => d?.is_identity_document === true && d.country !=
   && (d.document_type === 'cedula_identidad' || d.document_type === 'cedula_extranjero');
 
 // Junta el aspecto con lo que dijo Didit. look: { odd, reasons } o null si no se miró. second: { data, approved, fraud } o
-// null si Didit no respondió. Con aspecto raro, solo la aprobación de Didit lo despeja; si no, queda lo leído y lo ve una persona.
+// null si Didit no respondió. Con aspecto raro, solo la aprobación de Didit lo despeja; si no, queda como raro.
 export function settleLook(d, look, second) {
   const fraud = second?.fraud ?? [];
   const odd = look?.odd === true || fraud.length > 0;

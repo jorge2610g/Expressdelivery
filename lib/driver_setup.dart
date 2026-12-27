@@ -306,6 +306,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
           () => _DocumentDraft(requirementId),
         );
         draft.number.text = _text(row['document_number']);
+        draft.originalNumber = draft.number.text.trim();
         draft.frontPath = row['front_object_path']?.toString();
         draft.backPath = row['back_object_path']?.toString();
         draft.selfiePath = row['selfie_object_path']?.toString();
@@ -2147,7 +2148,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   /// facial y la foto de perfil.
   String _slotState(
       Map<String, dynamic> requirement, _DocumentDraft draft, String slot) {
-    final base = draft.slotStatus(slot);
+    final base = draft.numberFix(slot) ? 'pending' : draft.slotStatus(slot);
     if (slot != 'selfie' || !_identityRequirement(requirement)) return base;
     if (base == 'missing' || base == 'ready') return base;
     return switch (driverFaceReviewState(
@@ -2164,6 +2165,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
 
   String _slotReason(
       Map<String, dynamic> requirement, _DocumentDraft draft, String slot) {
+    if (draft.numberFix(slot)) return ''; // sale junto al número
     if (draft.slotStatus(slot) != 'rejected' &&
         _slotState(requirement, draft, slot) != 'rejected') {
       return '';
@@ -2345,7 +2347,8 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
             primaryAction: !has || rejected,
             onAction: !has
                 ? (saving ? null : () => _pickDocument(requirement, spec.$1))
-                : _slotReplaceBlocked(draft, state)
+                : _slotReplaceBlocked(draft, state) &&
+                        !(draft.numberFix(spec.$1) && !saving)
                     ? null
                     : onlyPhoto && spec.$1 == 'selfie'
                         ? _openProfilePhoto
@@ -2373,6 +2376,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
           requirement['require_number'] == true ? draft.number : null,
       numberLabel: driverDocNumberLabel(_text(requirement['code']), countryCode),
       numberReadOnly: locked,
+      numberError: draft.numberError,
       onNumberChanged: (_) {
         setState(() => draft.dirty = true);
         _persistDraftSoon();
@@ -2382,7 +2386,9 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       expiryRequired: _needsExpiry(requirement),
       onPickExpiry:
           saving || locked ? null : () => _chooseDocumentExpiry(draft),
-      docReason: draft.rejected && !perSlotReason ? draft.rejectionReason : null,
+      docReason: draft.rejected && !perSlotReason && !specs.any((s) => draft.numberFix(s.$1))
+          ? draft.rejectionReason
+          : null,
       lockedNote: locked
           ? 'Este documento ya fue aprobado. No necesitas volver a cargarlo.'
           : null,
@@ -2703,6 +2709,12 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
 
       // Approved documents are immutable from the driver's correction flow.
       if (draft.approved && !draft.renewalRequested) continue;
+
+      if (draft.numberError != null &&
+          draft.frontPath == draft.originalFrontPath) {
+        _snack('Escribe el número tal como sale en $label.');
+        return;
+      }
 
       if (draft.rejected && !draft.dirty) {
         _snack('Corrige únicamente $label. Los documentos aprobados no se vuelven a cargar.');
@@ -3185,6 +3197,7 @@ class _DocumentDraft {
   Map<String, dynamic> reviewParts = <String, dynamic>{};
   bool dirty = false;
   bool renewalRequested = false;
+  String originalNumber = '';
   String? originalFrontPath;
   String? originalBackPath;
   String? originalSelfiePath;
@@ -3221,6 +3234,20 @@ class _DocumentDraft {
 
   bool get approved => status == 'verified' || status == 'approved';
   bool get rejected => status == 'rejected';
+
+  // Solo falta corregir el número: las fotos ya subidas sirven.
+  bool numberFix(String slot) {
+    final part = reviewParts[slot];
+    return driverNumberFix(part) && slotStatus(slot) == 'rejected';
+  }
+
+  String? get numberError {
+    if (number.text.trim() != originalNumber) return null;
+    for (final slot in const ['front', 'back']) {
+      if (numberFix(slot)) return (reviewParts[slot] as Map)['reason']?.toString();
+    }
+    return null;
+  }
   bool get pending => status == 'pending';
 
   _DocumentDraft(this.requirementId);

@@ -56,7 +56,8 @@ bool isDriverIdentityRequirement(Map<String, dynamic> requirement) {
     currentProfilePath: profilePhotoPath,
   );
   final rejected = [
-    if (part('front') == 'rejected') 'frente',
+    if (part('front') == 'rejected')
+      driverNumberFix(reviewParts['front']) ? 'número' : 'frente',
     if (part('back') == 'rejected') 'reverso',
     if (face == DriverDocState.rejected) 'foto de perfil',
   ];
@@ -132,11 +133,17 @@ class DriverZoneDocumentRows extends StatelessWidget {
         ? ''
         : '${'${last.day}'.padLeft(2, '0')}/'
             '${'${last.month}'.padLeft(2, '0')}/${last.year}';
-    final reason = _s(doc?['rejection_reason']);
+    final front = _map(doc?['review_parts'])['front'];
+    final number = driverNumberFix(front);
+    final reason =
+        _s(number ? (front as Map)['reason'] : doc?['rejection_reason']);
     final expired = notice?['expired'] == true;
     final (chip, tone) = switch (state) {
       DriverDocState.missing => ('Subir', DriverTone.blue),
-      DriverDocState.rejected => ('Subir de nuevo', DriverTone.bad),
+      DriverDocState.rejected => (
+          number ? 'Corregir' : 'Subir de nuevo',
+          DriverTone.bad
+        ),
       DriverDocState.pending => ('En revisión', DriverTone.wait),
       DriverDocState.approved => expired
           ? ('Vencido', DriverTone.bad)
@@ -146,7 +153,7 @@ class DriverZoneDocumentRows extends StatelessWidget {
     };
     final description = _s(requirement['description']);
     final text = state == DriverDocState.rejected && reason.isNotEmpty
-        ? 'Rechazado: $reason'
+        ? (number ? reason : 'Rechazado: $reason')
         : state == DriverDocState.missing || date.isEmpty
             ? description
             : expired
@@ -291,7 +298,9 @@ List<Widget> driverDocumentsContent(
               ? photos.any((photo) => photo.kind == 'profile')
                   ? 'Frente y reverso'
                   : 'Frente, reverso y foto de perfil'
-              : 'Rechazado: ${rejected.join(', ')}',
+              : rejected.length == 1 && rejected.first == 'número'
+                  ? 'El número no coincide con el del carnet. Escríbelo de nuevo.'
+                  : 'Rechazado: ${rejected.join(', ')}',
           chip: switch (identity) {
             DriverDocState.missing => 'Subir',
             DriverDocState.rejected => 'Corregir',

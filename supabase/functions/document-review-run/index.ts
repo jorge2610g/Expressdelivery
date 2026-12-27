@@ -249,6 +249,8 @@ async function processJob(admin: any, job: any, geminiKey: string, pepper: strin
         calls += 1;
       }
       ({ d, odd, reasons: oddReasons } = settleLook(d, look, second));
+      // Nadie pudo mirar el aspecto (falla técnica): se reintenta, no se culpa al carnet del conductor.
+      if (!second && look?.reasons[0] === 'sin_comprobar') return await fail('look_unavailable', calls);
     }
     if (!d) return await fail(geminiError ?? 'bad_model_output', calls);
     if (readerModel === MODEL) {
