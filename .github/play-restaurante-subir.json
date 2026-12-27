@@ -1,8 +1,8 @@
 {
-  "version": "2.0.11",
-  "codigo": 2011,
-  "ejecucion": 52040320929,
-  "sha256": "e90f71fc9f0b33ae0d254439104aa42dc36c58136a87819bf670fdc24a942c6c",
-  "notas": "Al cancelar un pedido pagado por Mercado Pago se muestra la devolución automática. Aviso más claro si no se puede comprobar la devolución. El día de corte lo elige Express.",
+  "version": "2.0.12",
+  "codigo": 2012,
+  "ejecucion": 52051180594,
+  "sha256": "1dcf74ed8aacfa4eaaf8ee2c765b2fdb2fd11bdc6ac72cf5bdba43721d6133a3",
+  "notas": "Crea productos completos de una vez: foto, descuento, variantes y extras. Ya puedes poner cierre a las 00:00 o de madrugada en Horarios.",
   "publicar": true
 }
