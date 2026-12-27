@@ -32,7 +32,7 @@ void main() {
   testWidgets('disponible: abre la pantalla y muestra el error sin bloquear',
       (tester) async {
     String? zone;
-    await pump(tester, (status: null), start: (z) async {
+    await pump(tester, const SocureState(null), start: (z) async {
       zone = z;
       return socureMessage('monthly_cap');
     });
@@ -51,15 +51,38 @@ void main() {
 
   testWidgets('aceptado: identidad verificada y sin volver a empezar',
       (tester) async {
-    await pump(tester, (status: 'accepted'));
+    await pump(tester, const SocureState('accepted'));
     await tester.tap(find.text('Identidad verificada'));
     await tester.pumpAndSettle();
     expect(find.text('Empezar verificación'), findsNothing);
   });
 
+  testWidgets('las fotos de Socure rellenan el formulario', (tester) async {
+    SocurePhotos? got;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SocureVerificationEntry(
+          zoneId: 'zona',
+          load: (_) async => const SocureState('accepted', SocurePhotos('f', 'r', 's')),
+          manual: const Text('Fotos a mano'),
+          onPhotos: (photos) => got = photos,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect([got?.front, got?.back, got?.selfie], ['f', 'r', 's']);
+    expect(find.textContaining('ya están cargadas'), findsOneWidget);
+    expect(manual, findsOneWidget);
+    expect(SocurePhotos.from({'front': 'f', 'back': 'r'}), isNull);
+    expect(
+        SocurePhotos.from({'front': 'f', 'back': 'r', 'selfie': 's', 'expires_on': '2030-05-01'})
+            ?.expiresOn,
+        DateTime(2030, 5));
+  });
+
   testWidgets('sin respuesta de Socure: al revisar salen las fotos a mano',
       (tester) async {
-    await pump(tester, (status: 'pending'));
+    await pump(tester, const SocureState('pending'));
     expect(manual, findsNothing);
     await tester.tap(find.text('Verifica tu identidad'));
     await tester.pumpAndSettle();
@@ -73,7 +96,7 @@ void main() {
 
   testWidgets('«Corregir» abre Socure directo; apagado, las fotos a mano',
       (tester) async {
-    await pump(tester, (status: null), openNow: true);
+    await pump(tester, const SocureState(null), openNow: true);
     expect(find.text('Empezar verificación'), findsOneWidget);
     await tester.tap(find.text('Volver a mi registro'));
     await tester.pumpAndSettle();
@@ -88,11 +111,11 @@ void main() {
 
   test('cuándo salen las fotos a mano', () {
     expect(socureNeedsManual(null), isTrue);
-    expect(socureNeedsManual((status: null)), isFalse);
-    expect(socureNeedsManual((status: 'pending')), isFalse);
-    expect(socureNeedsManual((status: null), fallback: true), isTrue);
+    expect(socureNeedsManual(const SocureState(null)), isFalse);
+    expect(socureNeedsManual(const SocureState('pending')), isFalse);
+    expect(socureNeedsManual(const SocureState(null), fallback: true), isTrue);
     for (final status in ['accepted', 'rejected', 'review', 'error']) {
-      expect(socureNeedsManual((status: status)), isTrue, reason: status);
+      expect(socureNeedsManual(SocureState(status)), isTrue, reason: status);
     }
   });
 }

@@ -78,14 +78,16 @@ const isoDay = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? String(v) :
 // Resultado final de una evaluación ya terminada.
 // status: accepted | rejected | review | error (error = no llegó a verificar nada: se puede repetir).
 export function readEvaluation(evaluation, { environment, accountName, today }) {
-  const out = { status: 'review', reason: null, name: null, number: null, expiresOn: null };
+  const out = { status: 'review', reason: null, name: null, number: null, numbers: [], expiresOn: null };
   const decision = String(evaluation?.decision ?? '').toUpperCase();
   const dv = documentVerification(evaluation);
   const data = dv?.documentData ?? null;
   const module = String(dv?.decision?.value ?? '').toLowerCase();
   if (data) {
     out.name = `${data.firstName ?? ''} ${data.surName ?? ''}`.trim() || String(data.fullName ?? '').trim() || null;
-    out.number = String(data.documentNumber ?? '').trim() || null;
+    // En Chile «documentNumber» puede ser el número de serie; el RUT vendría en «personalNumber».
+    out.numbers = [data.personalNumber, data.documentNumber].map((v) => String(v ?? '').trim()).filter(Boolean);
+    out.number = out.numbers.at(-1) ?? null;
     out.expiresOn = isoDay(data.expirationDate);
   }
   // Un resultado del otro entorno nunca sirve.
@@ -104,4 +106,39 @@ export function readEvaluation(evaluation, { environment, accountName, today }) 
   if (out.expiresOn && today && out.expiresOn < today) return { ...out, reason: 'expired' };
   if (nameContradicts(out.name, accountName)) return { ...out, reason: 'name' };
   return { ...out, status: 'accepted' };
+}
+
+// El primer número que es un RUT válido; si ninguno lo es, el del documento (irá a revisión al no coincidir).
+export function pickRut(numbers, isRut) {
+  return numbers.find((n) => isRut(n)) ?? numbers.at(-1) ?? null;
+}
+
+export const PHOTO_SLOTS = ['front', 'back', 'selfie'];
+export const MAX_ZIP_BYTES = 40 * 1024 * 1024;
+export const MAX_PHOTO_BYTES = 12 * 1024 * 1024;
+
+const slotOf = (name) => {
+  const match = /^user_uploaded\/document_verification\/([^/]+)$/.exec(name);
+  if (!match) return null;
+  return /selfie/i.test(match[1]) ? 'selfie' : /front/i.test(match[1]) ? 'front' : /back/i.test(match[1]) ? 'back' : null;
+};
+
+// ¿Merece la pena descomprimir este archivo del ZIP de Socure? (`GET /api/evaluation/{eval_id}/documents`)
+export const wantedPhoto = (file) => slotOf(file.name) !== null && file.originalSize <= MAX_PHOTO_BYTES;
+
+export function imageType(bytes) {
+  if (bytes?.[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  if (bytes?.[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'image/png';
+  return null;
+}
+
+// Fotos del ZIP ya descomprimido: hacen falta las tres; si falta alguna, null (fotos a mano).
+export function pickPhotos(files) {
+  const out = {};
+  for (const name of Object.keys(files).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))) {
+    const slot = slotOf(name);
+    const type = slot && files[name].length <= MAX_PHOTO_BYTES ? imageType(files[name]) : null;
+    if (type) out[slot] = { bytes: files[name], type }; // la última captura gana
+  }
+  return PHOTO_SLOTS.every((slot) => out[slot]) ? out : null;
 }

@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractCaptureUrl, nameContradicts, readEvaluation, socureConfig, webhookEnvironments } from './socure.mjs';
+import {
+  extractCaptureUrl, nameContradicts, pickPhotos, pickRut, readEvaluation, socureConfig, wantedPhoto, webhookEnvironments,
+} from './socure.mjs';
+import { validateRut } from '../document-review-run/document_logic.mjs';
 
 const env = (values) => (name) => values[name];
 const sandbox = { SOCURE_API_KEY: 'k', SOCURE_WORKFLOW_NAME: 'w', SOCURE_WEBHOOK_TOKEN: 'tok-prueba' };
@@ -72,4 +75,31 @@ test('un resultado del otro entorno nunca acepta', () => {
 test('dirección de captura', () => {
   assert.equal(extractCaptureUrl(evaluation('REVIEW')), 'https://verify.socure.com/#/dv/t');
   assert.equal(extractCaptureUrl({}), null);
+});
+
+test('RUT: se prefiere el número que es un RUT válido', () => {
+  const numbers = (data) => read(evaluation('ACCEPT', { data })).numbers;
+  assert.equal(pickRut(numbers({ documentNumber: 'A012345678', personalNumber: '12.345.678-5' }), validateRut), '12.345.678-5');
+  assert.equal(pickRut(numbers({}), validateRut), '12345678-5');
+  assert.equal(pickRut(numbers({ documentNumber: '512345678', personalNumber: '12345678-9' }), validateRut), '512345678');
+  assert.equal(pickRut([], validateRut), null);
+});
+
+test('fotos del ZIP: hacen falta las tres y solo valen imágenes de la carpeta del conductor', () => {
+  const dir = 'user_uploaded/document_verification/';
+  const jpg = (n) => new Uint8Array([0xff, 0xd8, 0xff, n]);
+  const all = {
+    [`${dir}documentfrontDoc_Front_1_blob.jpg`]: jpg(1),
+    [`${dir}documentfrontDoc_Front_2_blob.jpg`]: jpg(2),
+    [`${dir}documentbackDoc_Back_1_blob.jpg`]: jpg(3),
+    [`${dir}Doc_Selfie_1_blob.jpg`]: jpg(4),
+    'case_attachments/front.jpg': jpg(9),
+  };
+  const photos = pickPhotos(all);
+  assert.deepEqual([photos.front.bytes[3], photos.back.bytes[3], photos.selfie.bytes[3]], [2, 3, 4]);
+  assert.equal(photos.front.type, 'image/jpeg');
+  assert.equal(pickPhotos({ ...all, [`${dir}Doc_Selfie_1_blob.jpg`]: new Uint8Array([1, 2, 3, 4]) }), null);
+  assert.equal(wantedPhoto({ name: `${dir}Doc_Selfie_1_blob.jpg`, originalSize: 1000 }), true);
+  assert.equal(wantedPhoto({ name: `${dir}Doc_Selfie_1_blob.jpg`, originalSize: 1e9 }), false);
+  assert.equal(wantedPhoto({ name: 'case_attachments/front.jpg', originalSize: 1000 }), false);
 });

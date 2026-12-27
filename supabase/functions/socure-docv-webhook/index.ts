@@ -1,14 +1,62 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { nameFingerprints, nameTokens, normalizeReadNumber, numberFingerprint } from '../document-review-run/document_logic.mjs';
-import { readEvaluation, socureConfig, webhookEnvironments } from '../_shared/socure.mjs';
+import { unzipSync } from 'https://esm.sh/fflate@0.8.2';
+import { nameFingerprints, nameTokens, normalizeReadNumber, numberFingerprint, validateRut } from '../document-review-run/document_logic.mjs';
+import {
+  MAX_ZIP_BYTES, PHOTO_SLOTS, pickPhotos, pickRut, readEvaluation, socureConfig, wantedPhoto, webhookEnvironments,
+} from '../_shared/socure.mjs';
 
 // Webhook de Socure RiskOS para sandbox y producción (se despliega con --no-verify-jwt; la autenticación
 // es «Bearer Auth» o `?token=`, igual a SOCURE_WEBHOOK_TOKEN o SOCURE_WEBHOOK_TOKEN_PROD).
 // El token dice el entorno y solo puede tocar verificaciones creadas en ese entorno. No confía en la
 // notificación: vuelve a consultar GET /api/evaluation/{eval_id} con la clave de ese entorno.
-// No guarda fotos, nombres ni números: huellas HMAC (DOCUMENT_HASH_PEPPER), vencimiento y decisión.
+// No guarda nombres ni números: huellas HMAC (DOCUMENT_HASH_PEPPER), vencimiento y decisión. Las fotos (frente,
+// reverso y selfie) van a la carpeta privada del conductor: Luxand compara su cara con la del carnet y así no las
+// sube otra vez. Necesita el paso «Socure Image Request» en el flujo de Socure; sin él, el conductor las sube a mano.
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+const PHOTOS_TIMEOUT_MS = 20000;
+
+// Rutas guardadas, o null si Socure no entrega las tres fotos. Nunca impide guardar el resultado.
+async function savePhotos(admin: any, config: any, evalId: string, row: any): Promise<Record<string, string> | null> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), PHOTOS_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${config.baseUrl}/api/evaluation/${encodeURIComponent(evalId)}/documents`, {
+      headers: { Authorization: `Bearer ${config.apiKey}` },
+      signal: ctrl.signal,
+    });
+    if (!res.ok || Number(res.headers.get('content-length') ?? 0) > MAX_ZIP_BYTES) {
+      console.error('socure photos unavailable', row.environment, res.status);
+      await res.body?.cancel();
+      return null;
+    }
+    const zip = new Uint8Array(await res.arrayBuffer());
+    if (zip.length > MAX_ZIP_BYTES) return null;
+    const photos: any = pickPhotos(unzipSync(zip, { filter: wantedPhoto }));
+    if (!photos) {
+      console.error('socure photos incomplete', row.environment);
+      return null;
+    }
+    const paths: Record<string, string> = {};
+    for (const slot of PHOTO_SLOTS) {
+      const { bytes, type } = photos[slot];
+      const path = `${row.user_id}/documents/socure-${row.id}/${slot}.${type === 'image/png' ? 'png' : 'jpg'}`;
+      const { error } = await admin.storage.from('driver-onboarding').upload(path, bytes, { contentType: type, upsert: true });
+      if (error) {
+        console.error('socure photo save failed', slot);
+        return null;
+      }
+      paths[`photo_${slot}_path`] = path;
+    }
+    return paths;
+  } catch (e) {
+    console.error('socure photos error', e instanceof Error ? e.name : 'unknown');
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 Deno.serve(async (request) => {
   if (request.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
@@ -35,7 +83,7 @@ Deno.serve(async (request) => {
   const admin = createClient(url, service);
   const { data: row } = await admin
     .from('socure_docv_checks')
-    .select('id, user_id, environment')
+    .select('id, user_id, environment, photo_front_path')
     .eq('eval_id', evalId)
     .maybeSingle();
   // Si los dos tokens son iguales, decide el entorno guardado de la evaluación.
@@ -69,7 +117,10 @@ Deno.serve(async (request) => {
     today: stamp.slice(0, 10),
   });
   const pepper = Deno.env.get('DOCUMENT_HASH_PEPPER') ?? '';
-  const number = result.number ? normalizeReadNumber(result.number, null, 'CL') : null;
+  const rut = pickRut(result.numbers, validateRut);
+  const number = rut ? normalizeReadNumber(rut, null, 'CL') : null;
+  // Antes de guardar el resultado: cuando la app lo vea, las fotos ya están.
+  const photos = result.status === 'error' || row.photo_front_path ? null : await savePhotos(admin, config, evalId, row);
   const { error } = await admin
     .from('socure_docv_checks')
     .update({
@@ -79,6 +130,7 @@ Deno.serve(async (request) => {
       number_hmac: number?.core ? await numberFingerprint(number.core, 'CL', pepper) : null,
       name_token_hashes: result.name ? await nameFingerprints(nameTokens(result.name, ''), pepper) : null,
       document_expires_on: result.expiresOn,
+      ...(photos ?? {}),
       number_match: null,
       number_match_sig: null,
       completed_at: stamp,

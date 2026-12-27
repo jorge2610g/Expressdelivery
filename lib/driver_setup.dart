@@ -1457,6 +1457,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
               zoneId: zoneId,
               manual: manual,
               openNow: openNow,
+              onPhotos: _useSocurePhotos,
               onManual: (shown) {
                 if (mounted && shown != _manualIdentityShown) {
                   setState(() => _manualIdentityShown = shown);
@@ -1464,6 +1465,25 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
               },
             )
           : manual;
+
+  /// Las fotos que tomó en Socure quedan como si las hubiera subido: solo falta revisar el RUT y guardar.
+  void _useSocurePhotos(SocurePhotos photos) {
+    final identity = requirements.where(_identityRequirement).toList();
+    final id = identity.isEmpty ? '' : _text(identity.first['id']);
+    if (!mounted || id.isEmpty) return;
+    final draft = _documents.putIfAbsent(id, () => _DocumentDraft(id));
+    if (draft.approved || draft.frontPath == photos.front) return;
+    setState(() {
+      draft.frontPath = photos.front;
+      draft.backPath = photos.back;
+      draft.selfiePath = photos.selfie;
+      final expires = photos.expiresOn;
+      if (expires != null && expires.isAfter(DateTime.now())) draft.expiryDate = expires;
+      draft.dirty = true;
+      if (profilePhotoPath?.isNotEmpty != true) profilePhotoPath = photos.selfie;
+    });
+    _persistDraftSoon();
+  }
 
   Widget _profileStep() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,

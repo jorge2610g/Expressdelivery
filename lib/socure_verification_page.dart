@@ -9,8 +9,31 @@ import 'design/express_tokens.dart';
 /// La base decide si está disponible (interruptor por alcance `socure_docv_enabled`, solo Chile);
 /// si no lo está, o algo falla, el registro sigue igual que siempre.
 
+/// Fotos tomadas en Socure y guardadas en la carpeta privada del conductor.
+class SocurePhotos {
+  final String front, back, selfie;
+  final DateTime? expiresOn;
+
+  const SocurePhotos(this.front, this.back, this.selfie, [this.expiresOn]);
+
+  static SocurePhotos? from(Object? raw) {
+    if (raw is! Map) return null;
+    final paths = [
+      for (final slot in ['front', 'back', 'selfie']) raw[slot]?.toString() ?? ''
+    ];
+    if (paths.any((path) => path.isEmpty)) return null;
+    return SocurePhotos(paths[0], paths[1], paths[2],
+        DateTime.tryParse(raw['expires_on']?.toString() ?? ''));
+  }
+}
+
 /// `null` = no disponible. Con disponibilidad, `status` puede venir vacío (sin intentos).
-typedef SocureState = ({String? status});
+class SocureState {
+  final String? status;
+  final SocurePhotos? photos;
+
+  const SocureState(this.status, [this.photos]);
+}
 
 Future<SocureState?> loadSocureState(String? zoneId) async {
   try {
@@ -18,7 +41,7 @@ Future<SocureState?> loadSocureState(String? zoneId) async {
         .rpc('my_socure_docv_state_v1', params: {'p_zone': zoneId})
         .timeout(const Duration(seconds: 10));
     if (data is! Map || data['available'] != true) return null;
-    return (status: data['status']?.toString());
+    return SocureState(data['status']?.toString(), SocurePhotos.from(data['photos']));
   } catch (_) {
     return null;
   }
@@ -96,13 +119,13 @@ String socureMessage(String? code) {
       return (
         icon: Icons.badge_outlined,
         color: ExpressColors.blue,
-        text: 'Toma una foto de tu carnet y una selfie en la página de Socure. Express no guarda esas fotos.',
+        text: 'Toma una foto de tu carnet y una selfie en la página de Socure. Express las guarda en privado para comparar tu cara con la del carnet.',
       );
   }
 }
 
 /// Las fotos a mano (`manual`) solo salen si Socure no está disponible o falla, si no responde, si se acabó
-/// el límite, o cuando ya terminó (la comparación de la cara todavía necesita la foto del carnet).
+/// el límite, o cuando ya terminó: ahí el conductor revisa su RUT con las fotos de Socure ya cargadas.
 bool socureNeedsManual(SocureState? state, {bool fallback = false}) =>
     state == null ||
     fallback ||
@@ -118,6 +141,9 @@ class SocureVerificationEntry extends StatefulWidget {
   /// Avisa si las fotos a mano están a la vista.
   final ValueChanged<bool>? onManual;
 
+  /// Fotos de Socure para rellenar el formulario.
+  final ValueChanged<SocurePhotos>? onPhotos;
+
   /// Al tocar «Corregir» o «Subir foto»: abre Socure directamente, sin pasar por la tarjeta.
   final bool openNow;
 
@@ -126,6 +152,7 @@ class SocureVerificationEntry extends StatefulWidget {
     required this.zoneId,
     required this.manual,
     this.onManual,
+    this.onPhotos,
     this.openNow = false,
     this.load = loadSocureState,
     this.start = startSocure,
@@ -161,6 +188,8 @@ class _SocureVerificationEntryState extends State<SocureVerificationEntry> {
       _state = state;
       _loaded = true;
     });
+    final photos = state?.photos;
+    if (photos != null) widget.onPhotos?.call(photos);
     _notify();
     if (widget.openNow && !_opened && !_manual) await _open();
   }
@@ -201,9 +230,11 @@ class _SocureVerificationEntryState extends State<SocureVerificationEntry> {
               leading: Icon(v.icon, color: v.color),
               title: Text(accepted ? 'Identidad verificada' : 'Verifica tu identidad',
                   style: const TextStyle(fontWeight: FontWeight.w900)),
-              subtitle: Text(accepted
-                  ? 'Falta la foto de tu carnet para compararla con tu cara.'
-                  : v.text),
+              subtitle: Text(state.photos != null
+                  ? 'Las fotos de tu carnet ya están cargadas. Revisa tu RUT y guarda.'
+                  : accepted
+                      ? 'Revisa abajo que tu RUT y las fotos de tu carnet estén completos.'
+                      : v.text),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: _open,
             ),

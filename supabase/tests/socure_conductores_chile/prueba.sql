@@ -147,3 +147,16 @@ select t.ok(not has_table_privilege('authenticated', 'public.socure_docv_checks'
   and has_column_privilege('authenticated', 'public.socure_docv_checks', 'status', 'select')
   and not has_column_privilege('authenticated', 'public.socure_docv_checks', 'number_hmac', 'select'),
   'el conductor no ve las huellas');
+
+-- 10. Fotos de Socure: se ofrecen hasta que envía su carnet, solo con las tres y solo a su dueño.
+select t.alta('21'); select t.socure('21', 'accepted'); select set_config('test.uid', t.uid('21')::text, false);
+select t.ok(not public.my_socure_docv_state_v1() ? 'photos', 'sin fotos guardadas');
+update public.socure_docv_checks set photo_front_path = 'f', photo_back_path = 'r' where user_id = t.uid('21');
+select t.ok(not public.my_socure_docv_state_v1() ? 'photos', 'faltando una no se ofrecen');
+update public.socure_docv_checks set photo_selfie_path = 's', completed_at = now() - interval '1 minute' where user_id = t.uid('21');
+select t.ok(public.my_socure_docv_state_v1()->'photos' @> '{"front":"f","back":"r","selfie":"s"}', 'fotos listas');
+select t.ok(public.my_socure_docv_state_v1()->>'status' = 'accepted', 'con fotos sigue el estado');
+select t.carnet('21', '21212121-2');
+update public.driver_documents set updated_at = now() where driver_id = t.uid('21');
+select t.ok(not public.my_socure_docv_state_v1() ? 'photos', 'ya enviado: no se ofrecen otra vez');
+select t.ok(not has_column_privilege('authenticated', 'public.socure_docv_checks', 'photo_front_path', 'select'), 'rutas privadas');

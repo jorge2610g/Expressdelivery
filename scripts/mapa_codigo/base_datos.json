@@ -1,5 +1,5 @@
 {
- "huella": "a1074629e9db03232f4139594758166883a427354c18a32f305fb0b31d96ae2c",
+ "huella": "5567221840ba9e2a9e1eba0c307ce5d4fd10a1d50dbef527708900f7c59c6b61",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -4482,6 +4482,8 @@
    "trips"
   ],
   "my_socure_docv_state_v1": [
+   "driver_document_requirements",
+   "driver_documents",
    "socure_docv_checks"
   ],
   "nearby_online_driver_markers": [
