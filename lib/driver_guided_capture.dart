@@ -449,8 +449,9 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
             (Icons.person_outline_rounded, 'De frente, que se vean tus hombros'),
             (
               Icons.face_retouching_off_outlined,
-              'Sin lentes de sol, gorra ni mascarilla',
+              'Sin audífonos, lentes, gorra ni mascarilla',
             ),
+            (Icons.back_hand_outlined, 'Sin objetos en las manos ni delante'),
           ]
         : const [
             (Icons.wb_sunny_outlined, 'Busca un lugar con buena luz'),
@@ -826,9 +827,14 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
           spacing: 18,
           runSpacing: 4,
           alignment: WrapAlignment.center,
-          children: const [
-            _Tip(Icons.wb_sunny_outlined, 'Buena luz'),
-            _Tip(Icons.face_retouching_off_outlined, 'Sin gafas ni gorra'),
+          children: [
+            const _Tip(Icons.wb_sunny_outlined, 'Buena luz'),
+            _Tip(
+              Icons.face_retouching_off_outlined,
+              widget.check != null
+                  ? 'Sin audífonos, lentes ni gorra'
+                  : 'Sin gafas ni gorra',
+            ),
           ],
         ),
       );

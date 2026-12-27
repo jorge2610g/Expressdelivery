@@ -776,7 +776,7 @@ List<Widget> _driverPhotoIntro(BuildContext context, [String? problem]) => [
           icon: Icons.face_rounded,
           plain: true,
           title: 'Cara descubierta y de frente',
-          subtitle: 'Sin lentes de sol, gorra ni mascarilla',
+          subtitle: 'Sin audífonos, lentes, gorra, mascarilla ni objetos',
         ),
         DriverRow(
             icon: Icons.person_outline_rounded,
