@@ -676,9 +676,9 @@ class Component extends DCLogic {{
     const SV = (delivery ? EVS : SVCS)[SI];
     const fare = st.fare || SV.base;
     const offerOnly = !!st.offerOnly && !delivery;
-    // Viajes: el precio fijo es un poco más barato (montos de ejemplo) y se ven las dos filas.
+    // Viajes: fijo y oferta cuestan lo mismo en el ejemplo; el precio fijo solo sale con cupón, billetera o viaje gratis.
     const both = !delivery && !offerOnly;
-    const FIXED = both ? SV.base - (SI ? 300 : 200) : SV.base;
+    const FIXED = SV.base;
     const CD = !st.coupon || delivery ? 0 : st.coupon === 'free' ? Math.min(3000, FIXED) : st.coupon === 'first' ? Math.round(FIXED * 0.3) : 1000;
     // Los envíos van a precio fijo. En los viajes manda un motivo para precio fijo (cupón,
     // billetera); sin motivo vale la fila que tocó el pasajero o, si no tocó, la oferta.

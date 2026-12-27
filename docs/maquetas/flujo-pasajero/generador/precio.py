@@ -36,15 +36,15 @@ JS = r"""
     const lowPrice = !delivery && !fixedMode && !driverMode && fare < SV.base;
     const toOffer = () => set({ pm: 'offer', coupon: false, mixW: false, pay: pay === 'wallet' ? 'cash' : pay, fare: null, fareTyping: false });
     const toDriver = () => set({ pm: 'driver', coupon: false, mixW: false, pay: pay === 'wallet' ? 'cash' : pay, fare: null, fareTyping: false });
-    const toFixed = () => set({ pm: 'fixed', fare: null, fareTyping: false });
     Object.assign(v, {
-      showOfferRow: ((!fixedMode && !driverMode) || (!delivery && open && (both || offerOnly))),
-      showDriverRow: !delivery && (driverMode || (open && (both || offerOnly))),
-      showFixedRow: (fixedMode || (both && open)),
+      // el precio fijo no sale solo: aparece, y sin las otras filas, con cupón, billetera o viaje gratis
+      showOfferRow: !fixedMode && (!driverMode || open),
+      showDriverRow: !delivery && !fixedMode && (driverMode || open),
+      showFixedRow: fixedMode,
       offerOn: !fixedMode && !driverMode, offerOff: fixedMode || driverMode,
       pickOffer: () => { if ((both && fixedMode) || driverMode) toOffer(); },
       pickDriver: () => { if (!driverMode) toDriver(); },
-      pickFixed: () => { if (both && !fixedMode) toFixed(); },
+      pickFixed: () => {},
       rowOffer: rowSt(!fixedMode && !driverMode), tileOffer: tileSt(!fixedMode && !driverMode), rowDriver: rowSt(driverMode), tileDriver: tileSt(driverMode),
       // el «−» ya no para en el mínimo: solo en un paso ($ 100)
       fareDown: () => set({ fare: Math.max(100, fare - 100), fareTyping: false }), fareUp: () => set({ fare: fare + 100, fareTyping: false }),
