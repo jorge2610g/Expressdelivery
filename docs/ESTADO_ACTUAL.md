@@ -15,14 +15,13 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 | Android del panel `com.expressdelivery.admin` | 1.1.13 (61), desde el 2026-12-27 | Se ofrece dentro de la app. No está en Google Play |
 | Android de comercios «Express Aliados» (antes Express Restaurante) `com.expressdelivery.restaurante` | 2.0.12 (2012), en prueba interna desde el 2026-12-27 | 2.0.7 (2007) en Producción de Google Play, todavía con el nombre anterior bajo el icono |
 
-## Formas nuevas de pedir (sin unir)
+## Formas nuevas de pedir
 
-- Rama `claude/maqueta-formas-de-pedir` (PR #1264). Fase A programada: «Precio fijo» solo con motivo; con `ride_request_modes_enabled`, ofrecer menos de lo sugerido y «Tarifa propuesta por el conductor» (`pricing_mode = driver_offer`).
-- Falta, con permiso del propietario: aplicar `20270103000000_formas_de_pedir` (antes de publicar la app: sin ella el interruptor no llega y no se puede pedir sin precio), aplicar después `20270104000000_pedir_sin_destino`, desplegar `express-push-dispatch` y unir. El panel no muestra todavía el interruptor ni se revisó cómo pinta un viaje sin precio.
-- Un conductor con una app anterior ve una solicitud sin precio con monto 0: «Aceptar» falla y sus botones «+ monto» ofrecerían solo ese paso. Publicar la app a los conductores antes de encender el interruptor en Producción.
-- Fase B programada en la misma rama: «Pedir sin destino» (`pricing_mode = agreed`), mismo interruptor. Aceptar asigna el viaje y exige plan vigente; no cuenta para metas, retos, referidos, campeonato ni ingresos del día.
-- Antes de aplicar, comparar con la base real las definiciones que parchea la migración de la fase B. El panel mostraría «$ 0» y «Destino» en un viaje sin destino.
-- Probado: pruebas de Flutter y SQL en una base local desechable. Sin probar en teléfono ni contra la base real; la función de avisos sin comprobar tipos.
+- Interruptor `ride_request_modes_enabled`: encendido en Prueba, apagado en Producción. Permite ofrecer menos de lo sugerido, «Tarifa propuesta por el conductor» (`pricing_mode = driver_offer`) y «Pedir sin destino» (`agreed`). «Precio fijo» solo con motivo vale para todos, sin interruptor.
+- Aplicadas el 2026-12-27 `20270103000000_formas_de_pedir` y `20270104000000_pedir_sin_destino` (en la base, `20261227072721` y `20261227072836`) y desplegada `express-push-dispatch` v141. Ensayo con rollback en la base real: los tres viajes completos. Falta probar en teléfono; en Android llega con el próximo APK.
+- «Pedir sin destino»: aceptar asigna el viaje y exige plan vigente; no cuenta para viaje gratis, metas, retos, referidos, nivel, campeonato ni ingresos del día.
+- No encender en Producción hasta que los conductores tengan la app nueva: en una anterior la solicitud sale con monto 0 y «Aceptar» falla.
+- Panel pendiente: interruptor y viajes sin precio ni destino (rama `claude/panel-formas-de-pedir` de Adminexpress y migración `20270106000000_panel_formas_de_pedir`).
 
 ## En espera del próximo APK
 
