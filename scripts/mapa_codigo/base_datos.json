@@ -1,5 +1,5 @@
 {
- "huella": "eeda6689c8e92673708a8f83e502d55c618f236193f6738468131688685b784c",
+ "huella": "02eb26856aec1784d28afd640374bc13cc3a8d2126ca3ae849ca737c404f0ddc",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -2667,6 +2667,12 @@
    "driver_documents",
    "driver_expiration_channel_settings",
    "driver_profiles"
+  ],
+  "driver_has_open_rejection_v1": [
+   "driver_document_requirements",
+   "driver_documents",
+   "driver_profiles",
+   "driver_vehicle_photo_reviews"
   ],
   "driver_integrity_apply": [
    "admin_users",
@@ -5627,6 +5633,9 @@
   ],
   "trg_driver_renewal_close": [
    "driver_renewals"
+  ],
+  "trg_driver_vehicle_photo_answered_v1": [
+   "driver_profiles"
   ],
   "trip_auto_chat_message_v1": [
    "app_settings",
