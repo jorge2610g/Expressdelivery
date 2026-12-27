@@ -1,3 +1,4 @@
+import 'ride_price_mode.dart';
 import 'design/express_skeleton.dart';
 import 'view_request.dart';
 import 'package:flutter/material.dart';
@@ -504,7 +505,10 @@ class _RatingsTab extends StatelessWidget {
               context,
               icon: Icons.local_taxi_rounded,
               title: 'Viaje completado',
-              amount: driverMoney(trip['final_fare'], expressTripCurrency(trip)),
+              // Un viaje sin destino no tiene monto.
+              amount: tripIsAgreed(trip)
+                  ? ''
+                  : driverMoney(trip['final_fare'], expressTripCurrency(trip)),
               rated: _ratedTrip(data, trip['id'].toString()),
               onRate: () => _rate(
                 context,

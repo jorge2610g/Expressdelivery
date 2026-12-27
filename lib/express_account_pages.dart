@@ -3,6 +3,7 @@ import 'dart:math' show max, min;
 import 'design/express_skeleton.dart';
 import 'driver_photo_reupload_banner.dart';
 import 'delivery_photo_card.dart';
+import 'ride_price_mode.dart';
 import 'driver_service_sheets.dart';
 import 'driver_work_permissions_page.dart';
 import 'friendly_app_error.dart';
@@ -138,6 +139,10 @@ String _hubRouteAddress(
   required String addressKey,
   required String fallback,
 }) {
+  // «Pedir sin destino» no tiene destino que resolver.
+  if (addressKey == 'destination_address' && rideIsAgreed(route)) {
+    return agreedDestinationLabel;
+  }
   final text = route[addressKey]?.toString().trim() ?? '';
   return _hubIsGenericAddress(text) ? fallback : text;
 }
@@ -585,10 +590,12 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
                     ],
                   ),
                 ),
-                Text(
-                  pax ? _hubFmt(context, fare, currency) : _hubMoney(fare, currency: currency),
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
-                ),
+                // Sin oferta aceptada no hay precio que mostrar.
+                if (fare != null)
+                  Text(
+                    pax ? _hubFmt(context, fare, currency) : _hubMoney(fare, currency: currency),
+                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+                  ),
               ],
             ),
           ),
@@ -709,15 +716,17 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
                     label: 'Duración estimada',
                     value: duration.toString() + ' min',
                   ),
-                _DetailTableRow(
-                  label: couponCredit > 0 ? 'Tarifa del viaje' : 'Tarifa',
-                  value: pax
-                      ? _hubFmt(context, couponCredit > 0 && originalFare != null ? originalFare : fare, currency)
-                      : _hubMoney(
-                          couponCredit > 0 && originalFare != null ? originalFare : fare,
-                          currency: currency,
-                        ),
-                ),
+                if (fare != null)
+                  _DetailTableRow(
+                    label: couponCredit > 0 ? 'Tarifa del viaje' : 'Tarifa',
+                    value: pax
+                        ? _hubFmt(context, couponCredit > 0 && originalFare != null ? originalFare : fare, currency)
+                        : _hubMoney(
+                            couponCredit > 0 && originalFare != null ? originalFare : fare,
+                            currency: currency,
+                          ),
+                  ),
+                if (!rideIsAgreed(route))
                 _DetailTableRow(
                   label: 'Método de pago',
                   value: _hubPaymentLabel(paymentMethod),
@@ -759,7 +768,8 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
             ),
           ),
           const SizedBox(height: 18),
-          if (!widget.driver && entry.trip && status == 'completed') ...[
+          if (!widget.driver && entry.trip && status == 'completed' &&
+              !rideIsAgreed(route)) ...[
             _TripDetailActions(
               onReceipt: () => _showReceipt(
                 code: code,

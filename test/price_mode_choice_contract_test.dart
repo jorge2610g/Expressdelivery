@@ -7,42 +7,34 @@ void main() {
   final card = File('lib/passenger_route_card.dart').readAsStringSync();
   final service = File('lib/services/express_service.dart').readAsStringSync();
 
-  test('con ambos precios se cotizan los dos; dos filas solo si el fijo es más barato', () {
+  test('con ambos precios se cotizan los dos y el fijo no sale solo', () {
     expect(home, contains("quote['price_mode']?.toString() == 'both'"));
     expect(home, contains("priceMode: 'fixed'"));
     expect(card, contains("ValueKey('route-card-offer')"));
     expect(card, contains("ValueKey('route-card-fixed')"));
     expect(card, contains("'Tú eliges tu precio'"));
     expect(card, contains("'Precio fijo'"));
-    expect(card, contains('showBothRidePrices('));
+    // Sin motivo, ofertar (o la fila del conductor); con motivo, solo el fijo.
+    expect(card, contains('else if (!open)\n        fixedRow'));
     expect(card, contains('offerSelected ? offerRow : _whenOpen(offerRow),'));
-    expect(card, contains('offerSelected ? _whenOpen(fixedRow) : fixedRow,'));
-    expect(card, contains('offerSelected ? offerRow : fixedRow,'));
-    // Se compara con la tarifa cotizada, no con el monto editado.
-    expect(
-        home,
-        contains(
-            'fixedAmount: _fixedAmount(), offerAmount: _offerAmount());'));
+    expect(card,
+        contains('driverSelected ? driverRow : _whenOpen(driverRow),'));
+    expect(card, isNot(contains('showBothRidePrices')));
   });
 
-  test('en viajes mandan el motivo y la fila elegida, en cada setState', () {
+  test('en viajes manda el motivo, en cada setState', () {
     expect(home, contains('void _applyRidePriceMode() {'));
     expect(
         home,
         contains('void setState(VoidCallback fn) => super.setState(() {\n'
             '        fn();\n'
             '        _applyRidePriceMode();'));
-    expect(home,
-        contains('picked: _showBothPrices ? _pickedPriceMode : null,'));
-    // Los envíos van siempre a precio fijo y no tienen dos filas.
-    expect(
-        home,
-        contains("serviceType != 'delivery' &&\n      _bothPrices &&"));
+    // Los envíos van siempre a precio fijo.
     expect(home,
         contains("final mode = serviceType == 'delivery'\n        ? 'fixed'"));
   });
 
-  test('tocar la oferta quita cupón y billetera y el automático no vuelve', () {
+  test('cambiar de fila quita cupón y billetera y el automático no vuelve', () {
     final start = home.indexOf('void _choosePriceMode(String mode) {');
     final body = home.substring(start, home.indexOf('@override', start));
     expect(body, contains('_pendingCoupon = null;'));
@@ -52,7 +44,6 @@ void main() {
     expect(home,
         contains('benefitCoupon.text.trim().isNotEmpty || _offerPicked'));
     expect(home, contains('_couponValidations > 0 || _offerPicked'));
-    expect(card, contains("p.onCategory('motorcycle');"));
   });
 
   test('la fila elegida se olvida al empezar otro pedido', () {

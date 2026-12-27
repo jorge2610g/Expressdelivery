@@ -4,6 +4,9 @@ part of 'video_style_home.dart';
 class PassengerArrivalSummary {
   final String destination;
   final bool parcel;
+
+  /// «Pedir sin destino»: no hay lugar ni montos, solo se califica.
+  final bool agreed;
   final num fare;
   final num couponDiscount;
   final num walletPaid;
@@ -18,6 +21,7 @@ class PassengerArrivalSummary {
     required this.walletPaid,
     required this.total,
     required this.currency,
+    this.agreed = false,
   });
 
   /// [trip] es la fila del viaje con `ride_requests`; si falta, se usa solo lo
@@ -42,6 +46,7 @@ class PassengerArrivalSummary {
           .toString()
           .trim(),
       parcel: (ride['service_mode'] ?? pending['service_mode']) == 'parcel',
+      agreed: rideIsAgreed(ride),
       fare: fare,
       couponDiscount: coupon,
       walletPaid: wallet,
@@ -230,9 +235,11 @@ class _PassengerArrivedPageState extends State<PassengerArrivedPage> {
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      s.parcel
-                          ? 'Paquete entregado en $place'
-                          : 'Llegaste a $place',
+                      s.agreed
+                          ? 'Viaje finalizado'
+                          : s.parcel
+                              ? 'Paquete entregado en $place'
+                              : 'Llegaste a $place',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 24,
@@ -249,56 +256,58 @@ class _PassengerArrivedPageState extends State<PassengerArrivedPage> {
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 14, color: muted),
                     ),
-                    const SizedBox(height: 18),
-                    _box(
-                      Column(
-                        children: [
-                          _line('Tarifa', _rideMoney(s.fare, s.currency)),
-                          if (s.couponDiscount > 0)
-                            _line(
-                              s.total <= 0 && s.walletPaid <= 0
-                                  ? 'Viaje gratis'
-                                  : 'Cupón',
-                              '− ${_rideMoney(s.couponDiscount, s.currency)}',
-                              green: true,
-                            ),
-                          if (s.walletPaid > 0)
-                            _line(
-                              'Billetera',
-                              '− ${_rideMoney(s.walletPaid, s.currency)}',
-                              green: true,
-                            ),
-                          Divider(
-                              height: 18,
-                              color: PassengerPalette.border(context)),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  s.parcel
-                                      ? 'Total del envío'
-                                      : 'Total del viaje',
+                    if (!s.agreed) ...[
+                      const SizedBox(height: 18),
+                      _box(
+                        Column(
+                          children: [
+                            _line('Tarifa', _rideMoney(s.fare, s.currency)),
+                            if (s.couponDiscount > 0)
+                              _line(
+                                s.total <= 0 && s.walletPaid <= 0
+                                    ? 'Viaje gratis'
+                                    : 'Cupón',
+                                '− ${_rideMoney(s.couponDiscount, s.currency)}',
+                                green: true,
+                              ),
+                            if (s.walletPaid > 0)
+                              _line(
+                                'Billetera',
+                                '− ${_rideMoney(s.walletPaid, s.currency)}',
+                                green: true,
+                              ),
+                            Divider(
+                                height: 18,
+                                color: PassengerPalette.border(context)),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    s.parcel
+                                        ? 'Total del envío'
+                                        : 'Total del viaje',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
+                                      color: text,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  _rideMoney(s.total, s.currency),
+                                  key: const ValueKey('arrived-total'),
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w800,
                                     color: text,
                                   ),
                                 ),
-                              ),
-                              Text(
-                                _rideMoney(s.total, s.currency),
-                                key: const ValueKey('arrived-total'),
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  color: text,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
                     if (s.parcel && widget.deliveryPhoto != null)
                       widget.deliveryPhoto!,
                     const SizedBox(height: 22),

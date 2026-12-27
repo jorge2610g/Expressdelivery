@@ -9,6 +9,7 @@ import 'design/passenger_palette.dart';
 import 'driver_home_pieces.dart';
 import 'driver_request_passenger.dart';
 import 'map_vehicle_marker.dart';
+import 'ride_price_mode.dart';
 
 // Solicitudes del conductor (docs/maquetas/flujo-conductor, pantallas 2).
 // Aquí solo se dibuja: los datos y las reglas llegan ya resueltos.
@@ -292,6 +293,12 @@ class DriverRequestView extends StatefulWidget {
   final VoidCallback onClose;
   final VoidCallback onAccept;
   final ValueChanged<num> onQuickOffer;
+
+  /// Solicitud sin precio: no hay nada que aceptar, el conductor pone el suyo.
+  final VoidCallback? onOwnPrice;
+
+  /// «Pedir sin destino»: sin destino ni montos; aceptar asigna el viaje.
+  final bool agreed;
   final Widget Function(Widget card)? wrapCard;
 
   const DriverRequestView({
@@ -323,6 +330,8 @@ class DriverRequestView extends StatefulWidget {
     required this.onClose,
     required this.onAccept,
     required this.onQuickOffer,
+    this.onOwnPrice,
+    this.agreed = false,
     this.wrapCard,
   });
 
@@ -431,22 +440,27 @@ class _DriverRequestViewState extends State<DriverRequestView> {
       style: TextStyle(
           color: muted, fontSize: 12, fontWeight: FontWeight.w700),
     );
-    final price = FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Text(
+    final ownPrice = w.onOwnPrice != null;
+    // Texto en vez de un monto: parte en dos líneas y va a la derecha.
+    final words = ownPrice || w.agreed;
+    final priceText = Text(
         w.price,
+        textAlign: words ? TextAlign.right : null,
         style: TextStyle(
           color: w.fixed
               ? (PassengerPalette.isDark(context)
                   ? const Color(0xFF7CE3A1)
                   : _okGreen)
               : PassengerPalette.accent(context),
-          fontSize: 26,
+          fontSize: w.agreed ? 12.5 : (ownPrice ? 17 : 26),
           height: 1.1,
           fontWeight: FontWeight.w900,
         ),
-      ),
     );
+    // «Pon tu precio» parte en dos líneas; un monto se achica.
+    final price = words
+        ? priceText
+        : FittedBox(fit: BoxFit.scaleDown, child: priceText);
     final who = Row(
       children: [
         w.ring,
@@ -496,7 +510,8 @@ class _DriverRequestViewState extends State<DriverRequestView> {
         if (!large) ...[
           const SizedBox(width: 8),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 130),
+            constraints: BoxConstraints(
+                maxWidth: w.agreed ? 82 : (ownPrice ? 76 : 130)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [label, const SizedBox(height: 1), price],
@@ -571,10 +586,12 @@ class _DriverRequestViewState extends State<DriverRequestView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _Tile('A recoger', w.pickupDistance),
-              const SizedBox(width: 8),
-              _Tile('Viaje', w.tripDistance),
-              const SizedBox(width: 8),
-              _Tile('Pago', w.payment),
+              if (!w.agreed) ...[
+                const SizedBox(width: 8),
+                _Tile('Viaje', w.tripDistance),
+                const SizedBox(width: 8),
+                _Tile('Pago', w.payment),
+              ],
             ],
           ),
         ),
@@ -591,7 +608,7 @@ class _DriverRequestViewState extends State<DriverRequestView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!w.fixed) ...[
+        if (!w.fixed && !w.agreed && w.onOwnPrice == null) ...[
           Semantics(
             container: true,
             label: 'Pedir más por este viaje',
@@ -647,7 +664,9 @@ class _DriverRequestViewState extends State<DriverRequestView> {
                   dark ? const Color(0xFF3A1512) : PassengerPalette.redLight,
               shape: const CircleBorder(),
               child: IconButton(
-                tooltip: w.fixed ? 'Rechazar' : 'Ignorar oferta',
+                tooltip: w.agreed
+                    ? 'Rechazar'
+                    : w.fixed ? 'Rechazar' : 'Ignorar oferta',
                 constraints:
                     const BoxConstraints.tightFor(width: 56, height: 56),
                 onPressed: w.onClose,
@@ -661,8 +680,8 @@ class _DriverRequestViewState extends State<DriverRequestView> {
             const SizedBox(width: 10),
             Expanded(
               child: FilledButton(
-                onPressed:
-                    step == null ? w.onAccept : () => w.onQuickOffer(target),
+                onPressed: w.onOwnPrice ??
+                    (step == null ? w.onAccept : () => w.onQuickOffer(target)),
                 style: FilledButton.styleFrom(
                   backgroundColor: PassengerPalette.blue,
                   foregroundColor: Colors.white,
@@ -672,11 +691,15 @@ class _DriverRequestViewState extends State<DriverRequestView> {
                   shape: const StadiumBorder(),
                 ),
                 child: Text(
-                  (step == null ? 'Aceptar · ' : 'Contraofertar · ') +
-                      w.money(target) +
-                      (w.scheduleLabel != null && step == null
-                          ? ' · ${w.scheduleLabel}'
-                          : ''),
+                  w.onOwnPrice != null
+                      ? driverOwnPriceButton
+                      : w.agreed
+                          ? 'Aceptar'
+                          : (step == null ? 'Aceptar · ' : 'Contraofertar · ') +
+                          w.money(target) +
+                          (w.scheduleLabel != null && step == null
+                              ? ' · ${w.scheduleLabel}'
+                              : ''),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 17,

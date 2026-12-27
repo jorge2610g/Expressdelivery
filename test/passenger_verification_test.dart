@@ -139,7 +139,7 @@ void main() {
     expect(
       home,
       contains(
-        "    required num fare,\n  }) async {\n"
+        "    required num? fare,\n  }) async {\n"
         "    if (!await ensurePassengerVerified(context)) return;",
       ),
     );

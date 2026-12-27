@@ -15,9 +15,20 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 | Android del panel `com.expressdelivery.admin` | 1.1.13 (61), desde el 2026-12-27 | Se ofrece dentro de la app. No está en Google Play |
 | Android de comercios «Express Aliados» (antes Express Restaurante) `com.expressdelivery.restaurante` | 2.0.12 (2012), en prueba interna desde el 2026-12-27 | 2.0.7 (2007) en Producción de Google Play, todavía con el nombre anterior bajo el icono |
 
+## Formas nuevas de pedir
+
+- Interruptor `ride_request_modes_enabled`: encendido en Prueba, apagado en Producción. Permite ofrecer menos de lo sugerido, «Tarifa propuesta por el conductor» (`pricing_mode = driver_offer`) y «Pedir sin destino» (`agreed`). «Precio fijo» solo con motivo vale para todos, sin interruptor.
+- Aplicadas el 2026-12-27 `20270103000000_formas_de_pedir` y `20270104000000_pedir_sin_destino` (en la base, `20261227072721` y `20261227072836`) y desplegada `express-push-dispatch` v141. Ensayo con rollback en la base real: los tres viajes completos. Falta probar en teléfono; en Android llega con el próximo APK.
+- «Pedir sin destino»: aceptar asigna el viaje y exige plan vigente; no cuenta para viaje gratis, metas, retos, referidos, nivel, campeonato ni ingresos del día.
+- No encender en Producción hasta que los conductores tengan la app nueva: en una anterior la solicitud sale con monto 0 y «Aceptar» falla.
+- Panel pendiente: interruptor y viajes sin precio ni destino (rama `claude/panel-formas-de-pedir` de Adminexpress y migración `20270106000000_panel_formas_de_pedir`).
+
 ## En espera del próximo APK
 
-- **Socure para conductores de Chile (PR pendiente), sin desplegar.** Orden: migración `20270105000000_socure_conductores_chile.sql`; funciones `socure-docv-start` (con JWT), `socure-docv-webhook` (`--no-verify-jwt`) y `driver-auto-approval-run`; después la web. La pantalla en Android llega con el próximo APK. Falta probar con un carnet chileno en el sandbox (qué número devuelve Socure), confirmar precio (tope: US$ 9 al mes, US$ 1 estimado por verificación) y los secretos y el webhook. Producción sigue apagada; en Iquique además está apagada la aprobación automática.
+- **Socure para conductores de Chile, sin aplicar ni desplegar (falta permiso del propietario).** Orden: migración `20270105000000_socure_conductores_chile.sql`; funciones `socure-docv-start` (con JWT), `socure-docv-webhook` (`--no-verify-jwt`) y `driver-auto-approval-run` (hoy con JWT); después la web. La pantalla en Android llega con el próximo APK. Producción sigue apagada; en Iquique además está apagada la aprobación automática.
+  - Comprobado el 2026-12-27: los tres textos que cambia la migración están una vez en la base real; ensayo con rollback correcto (aceptada, rechazada y Bolivia sin cambios); `driver-auto-approval-run` desplegada es igual a la de `main`. El consentimiento lo pide la propia página de Socure antes de la captura y no se puede quitar.
+  - El webhook desplegado respondió 200 el 2026-12-27, pero es la versión anterior y solo conoce el token de sandbox: no prueba los secretos `*_PROD`.
+  - Falta: confirmar los secretos, probar con un carnet chileno en el sandbox (si Socure devuelve el RUT o el número de serie; con el de serie todo iría a revisión manual), y que el propietario confirme precio y tope (hoy US$ 1 estimado y US$ 9 al mes) y si Luxand sigue comparando la foto de perfil con el carnet.
 - **«Nuevo producto» con el editor completo (#1259):** publicado en la web de comercios y en Express Aliados 2.0.12. Sin probar en teléfono.
 - **Horarios que pasan la medianoche:** publicado en la web de comercios, en Express Aliados 2.0.12 y en el panel 1.1.13 (61). Sin probar en teléfono.
 - **Express Aliados 2.0.12 (2012), en prueba interna de Google Play desde el 2026-12-27; reemplaza a la 2.0.11.** Lleva «Nuevo producto» completo y los horarios que pasan la medianoche. Falta la prueba en teléfono.
@@ -83,6 +94,8 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 - **Portal de comercios:** sin registro; las cuentas se crean en el panel. Se entra con correo o Google. No comparte sesión ni avisos con la web principal.
 
 ## Maquetas
+
+**Formas de pedir nuevas (2026-12-27):** aprobadas y programadas; ver «Formas nuevas de pedir».
 
 Las cuatro están completas en el repositorio: pasajero, conductor y restaurante en `docs/maquetas/`, y administrador en `Adminexpress/docs/maquetas/flujo-panel/`. Enlaces y forma de usarlas en `docs/maquetas/LEEME.md`. El **rediseño completo del panel** (grupo R) está terminado y en la web (Adminexpress #382, #383 y #385).
 

@@ -22,6 +22,7 @@ class DriverOfferDialog extends StatefulWidget {
     this.summary,
     this.initialEta = '5',
     this.confirmLabel = 'Enviar',
+    this.askEta = true,
   });
 
   final String title;
@@ -30,6 +31,9 @@ class DriverOfferDialog extends StatefulWidget {
   final Widget? summary;
   final String initialEta;
   final String confirmLabel;
+
+  /// Falso cuando los minutos se calculan solos ([initialEta]).
+  final bool askEta;
 
   @override
   State<DriverOfferDialog> createState() => _DriverOfferDialogState();
@@ -65,14 +69,16 @@ class _DriverOfferDialogState extends State<DriverOfferDialog> {
                 const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(labelText: widget.fareLabel),
           ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _eta,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Llegas en (minutos)',
+          if (widget.askEta) ...[
+            const SizedBox(height: 10),
+            TextField(
+              controller: _eta,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Llegas en (minutos)',
+              ),
             ),
-          ),
+          ],
         ],
       ),
       actions: [

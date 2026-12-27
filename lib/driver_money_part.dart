@@ -594,9 +594,11 @@ class _DriverRecordRowState extends State<DriverRecordRow> {
       icon: r.icon,
       tone: r.cancelled ? DriverTone.off : DriverTone.blue,
       title: r.title,
-      subtitle: 'A $to',
+      subtitle: rideIsAgreed(r.route) ? to : 'A $to',
       subtitle2: driverHistoryWhen(r.when, widget.now),
-      value: r.cancelled ? null : driverMoney(r.amount, r.currency),
+      value: r.cancelled || rideIsAgreed(r.route)
+          ? null
+          : driverMoney(r.amount, r.currency),
       chip: !widget.chips
           ? null
           : r.cancelled
@@ -921,14 +923,17 @@ class _DriverRecordDetailPageState extends State<DriverRecordDetailPage> {
             title: address('pickup_address'),
             subtitle: 'Origen',
           ),
-          DriverRow(
-            icon: Icons.location_on_rounded,
-            plain: true,
-            title: address('destination_address'),
-            subtitle: 'Destino',
-          ),
+          if (!rideIsAgreed(r.route))
+            DriverRow(
+              icon: Icons.location_on_rounded,
+              plain: true,
+              title: address('destination_address'),
+              subtitle: 'Destino',
+            ),
         ]),
-        DriverValues(_charged ? _chargedRows() : _moneyRows()),
+        // «Pedir sin destino»: no hay montos que mostrar.
+        if (!rideIsAgreed(r.route))
+          DriverValues(_charged ? _chargedRows() : _moneyRows()),
         if (widget.finished)
           DriverSheetButton(
             label: 'Ver mi billetera',

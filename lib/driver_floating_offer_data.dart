@@ -2,6 +2,7 @@ import 'driver_floating_offer_policy.dart';
 import 'driver_floating_offers.dart';
 import 'driver_request_passenger.dart';
 import 'map_provider.dart';
+import 'ride_price_mode.dart';
 
 double? _floatingNumber(Object? value) {
   if (value == null) return null;
@@ -140,16 +141,24 @@ FloatingOfferCard? driverFloatingCardFromRow(
   }
 
   final pickup = label(row['pickup_address']) ?? 'Ubicación de recogida';
-  final destination = label(
-      service != FloatingOfferService.taxi
-          ? (row['dropoff_address'] ?? row['destination_address'])
-          : row['destination_address']) ?? 'Ubicación de destino';
+  final agreed = rideIsAgreed(row);
+  final destination = agreed
+      ? agreedDestinationLabel
+      : label(service != FloatingOfferService.taxi
+              ? (row['dropoff_address'] ?? row['destination_address'])
+              : row['destination_address']) ??
+          'Ubicación de destino';
   final currency = label(row['currency']);
   final amount = row['proposed_fare'];
   // La moneda ISO-4217 de la solicitud manda, no la ubicación del teléfono.
   // El texto es el mismo formateador de la oferta dentro de la app (Bs 15,
   // $ 2.570), para que la barra y la app digan lo mismo.
-  String priceLabel = 'Precio no disponible';
+  final ownPrice = rideAwaitsDriverPrice(row);
+  String priceLabel = agreed
+      ? agreedPriceLabel
+      : ownPrice
+          ? driverOwnPriceLabel
+          : 'Precio no disponible';
   final isoCurrency = currency?.toUpperCase();
   if (isoCurrency != null &&
       isoCurrency.length == 3 &&
@@ -174,7 +183,8 @@ FloatingOfferCard? driverFloatingCardFromRow(
   // válido actúan desde la tarjeta; envíos de delivery_requests solo abren.
   final fixedPrice = row['dispatch_style'] == 'sequential';
   final rules = driverCounterOfferRules(row);
-  final priceValid = priceLabel != 'Precio no disponible';
+  final priceValid =
+      !ownPrice && !agreed && priceLabel != 'Precio no disponible';
   // rideTable: la fila viene de ride_requests (taxi o envío tipo parcel).
   // Un pedido (market) también: se toma con el mismo botón de la app.
   final fromRides = (rideTable ?? service == FloatingOfferService.taxi) &&
@@ -220,7 +230,7 @@ FloatingOfferCard? driverFloatingCardFromRow(
     pickupDistanceLabel: pickupDistanceKm == null
         ? null
         : driverFloatingPickupLabel(pickupDistanceKm),
-    paymentLabel: payment == null || payment.isEmpty
+    paymentLabel: agreed || payment == null || payment.isEmpty
         ? null
         : (paymentLabel ?? (value) => value)(payment),
     fareAmount: amount?.toString(),
@@ -238,7 +248,12 @@ FloatingOfferCard? driverFloatingCardFromRow(
         ? 'Recoger un pedido'
         : passenger?.shortRatingLabel ?? (parcel ? 'Llevar un paquete' : null),
     personVerified: passenger?.verified == true,
-    priceCaption: driverFloatingPriceCaption(rules, market: market, parcel: parcel),
+    // Sin precio del pasajero no «ofrece» nada.
+    priceCaption: agreed
+        ? 'Precio:'
+        : ownPrice
+        ? 'Solicitud'
+        : driverFloatingPriceCaption(rules, market: market, parcel: parcel),
     serviceTag: market
         ? (row['merchant_category'] == 'markets' ? 'Supermercado' : 'Restaurante')
         : parcel || category.isEmpty

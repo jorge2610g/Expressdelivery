@@ -346,12 +346,6 @@ class _RouteCardState extends State<_RouteCard>
     // La billetera o un viaje programado pueden obligar al precio fijo.
     final forcedFixed = p.fixedPrice && choice?.selected != 'fixed';
     final priced = choice != null && !forcedFixed;
-    // Las dos filas para elegir: solo viajes con el fijo más barato.
-    final both = priced &&
-        !parcel &&
-        choice.onSelect != null &&
-        showBothRidePrices(
-            fixedAmount: choice.fixedAmount, offerAmount: choice.offerAmount);
     final couponApplied = !parcel &&
         p.couponsAllowed &&
         !busy &&
@@ -359,9 +353,14 @@ class _RouteCardState extends State<_RouteCard>
         p.benefitCouponCode.isNotEmpty;
     // El precio ofertado nunca lleva cupón: con cupón el viaje es de precio fijo.
     final offerOnly = choice == null && !p.fixedPrice && !busy;
-    final offerSelected = priced ? choice.selected == 'offer' : offerOnly;
+    // Sin motivo para precio fijo se ofrece: con el precio propio o, si hay
+    // fila del conductor y la tocó, con el que ponga él.
+    final open = priced ? choice.selected == 'offer' : offerOnly;
     final modeUnknown = choice == null && !p.fixedPrice && busy;
-    final fixedBase = both ? (choice.fixedAmount ?? p.fare) : p.fare;
+    final driverAllowed = open && p.onPriceMode != null;
+    final driverSelected = driverAllowed && p.driverPrice;
+    final offerSelected = open && !driverSelected;
+    final fixedBase = p.fare;
     final fixedTotal =
         couponApplied ? fixedBase - p.benefitCouponDiscount : fixedBase;
 
@@ -369,6 +368,7 @@ class _RouteCardState extends State<_RouteCard>
     final walletPart = parcel || busy ? 0.0 : _walletPart(p);
     final mixable = !parcel &&
         !offerOnly &&
+        !driverSelected &&
         !busy &&
         _mixablePayment(p) &&
         p.onUseWalletMixed != null &&
@@ -376,7 +376,7 @@ class _RouteCardState extends State<_RouteCard>
     final fullWallet = !parcel && !busy && p.payment == 'wallet' && _walletKnown;
     final walletShort =
         fullWallet && !_walletMixed && _walletFree < _fixedAfterCoupon(p);
-    final walletDiscount = offerSelected || walletShort
+    final walletDiscount = open || walletShort
         ? 0.0
         : (mixable && p.useWalletMixed) || fullWallet
             ? walletPart
@@ -393,14 +393,6 @@ class _RouteCardState extends State<_RouteCard>
         ? null
         : DateTime.now().add(Duration(minutes: p.routeDurationMinutes!));
 
-    void chooseMode(String mode) {
-      choice!.onSelect!(mode);
-      // La oferta de moto es una sola: Moto Plus solo existe a precio fijo.
-      if (mode == 'offer' && p.category == 'motorcycle_comfort') {
-        p.onCategory('motorcycle');
-      }
-    }
-
     final offerRow = _PriceRow(
       key: const ValueKey('route-card-offer'),
       service: current,
@@ -408,10 +400,20 @@ class _RouteCardState extends State<_RouteCard>
       parcel: parcel,
       subtitle: 'Tú eliges tu precio',
       selected: offerSelected,
-      onTap: offerSelected || busy || !both ? null : () => chooseMode('offer'),
+      onTap: driverSelected && !busy ? () => p.onPriceMode!('offer') : null,
       trailing: offerSelected
           ? _stepper(context, p, busy)
-          : _plainPrice(context, choice?.offerAmount ?? p.fare, busy),
+          : _plainPrice(context, choice?.offerAmount ?? p.minimumFare, busy),
+    );
+    final driverRow = _PriceRow(
+      key: const ValueKey('route-card-driver'),
+      service: current,
+      name: name,
+      parcel: parcel,
+      subtitle: 'Tarifa propuesta por el conductor',
+      selected: driverSelected,
+      onTap: driverSelected || busy ? null : () => p.onPriceMode?.call('driver'),
+      trailing: const SizedBox.shrink(),
     );
     final fixedRow = _PriceRow(
       key: const ValueKey('route-card-fixed'),
@@ -419,13 +421,13 @@ class _RouteCardState extends State<_RouteCard>
       name: name,
       parcel: parcel,
       subtitle: 'Precio fijo',
-      selected: !offerSelected,
-      onTap: !offerSelected || busy || !both ? null : () => chooseMode('fixed'),
+      selected: true,
+      onTap: null,
       trailing: _fixedPrice(
         context,
         p,
         busy: busy,
-        selected: !offerSelected,
+        selected: true,
         total: toPay,
         base: fixedBase,
         discount: discount,
@@ -433,24 +435,33 @@ class _RouteCardState extends State<_RouteCard>
       ),
     );
 
+    // Debajo de lo sugerido se avisa, sin bloquear.
+    final lowPrice = p.lowFareAllowed &&
+        offerSelected &&
+        !busy &&
+        !parcel &&
+        p.fare.toDouble() < p.minimumFare.toDouble() - .001;
+
     final rows = <Widget>[
       if (modeUnknown)
         const Padding(
           padding: EdgeInsets.only(bottom: 6),
           child: _RideShimmer(height: 64, radius: 18),
         )
-      // Con la tarjeta cerrada solo se ve la fila elegida.
-      else if (both) ...[
+      else if (!open)
+        fixedRow
+      else ...[
+        // Con la tarjeta cerrada solo se ve la fila elegida.
         offerSelected ? offerRow : _whenOpen(offerRow),
-        offerSelected ? _whenOpen(fixedRow) : fixedRow,
-      ] else
-        offerSelected ? offerRow : fixedRow,
+        if (lowPrice) _lowPriceNotice(context, p),
+        if (driverAllowed) driverSelected ? driverRow : _whenOpen(driverRow),
+      ],
     ];
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (p.fareReady && !parcel)
+        if (p.fareReady && !parcel && !driverSelected)
           RainSurchargeNotice(
             latitude: p.pickup?.latitude,
             longitude: p.pickup?.longitude,
@@ -474,7 +485,8 @@ class _RouteCardState extends State<_RouteCard>
                         ),
                 ),
               ),
-              if (p.demandQuote?['dynamic_pricing_enabled'] == true) ...[
+              if (!driverSelected &&
+                  p.demandQuote?['dynamic_pricing_enabled'] == true) ...[
                 const SizedBox(width: 8),
                 _DemandMeter(
                   quote: p.demandQuote!,
@@ -517,7 +529,8 @@ class _RouteCardState extends State<_RouteCard>
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (!parcel && p.couponsAllowed)
+                        if (!driverSelected)
+                          if (!parcel && p.couponsAllowed)
                           Padding(
                             padding: const EdgeInsets.only(top: 2),
                             child: _couponBar(
@@ -532,7 +545,7 @@ class _RouteCardState extends State<_RouteCard>
                           Padding(
                             padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
                             child: Text(
-                              '$name · mínimo '
+                              '$name · ${p.lowFareAllowed ? 'sugerido' : 'mínimo'} '
                               '${_rideMoney(p.minimumFare, p.currencyCode)}',
                               style: TextStyle(
                                 fontSize: 11.5,
@@ -593,6 +606,7 @@ class _RouteCardState extends State<_RouteCard>
                           : Text(
                               _buttonText(p,
                                   parcel: parcel,
+                                  driver: driverSelected,
                                   offer: offerSelected || modeUnknown,
                                   coupon: discount > 0,
                                   fixedTotal: toPay),
@@ -625,12 +639,14 @@ class _RouteCardState extends State<_RouteCard>
   String _buttonText(
     _RideServiceChooserPanel p, {
     required bool parcel,
+    required bool driver,
     required bool offer,
     required bool coupon,
     required num fixedTotal,
   }) {
     if (!p.selectedAvailable) return 'Servicio no disponible';
     if (parcel) return 'Ingresar detalles';
+    if (driver) return 'Pedir viaje';
     if (offer) {
       return 'Confirmar · ofreces ${_rideMoney(p.fare, p.currencyCode)}';
     }
@@ -745,60 +761,13 @@ class _RouteCardState extends State<_RouteCard>
   ) {
     final key = service['service_key']?.toString() ?? '';
     final on = parcel ? key == (p.parcelKind ?? 'moto') : key == p.category;
-    final name = passengerServiceName(service);
-    final color = on
-        ? PassengerPalette.accent(context)
-        : PassengerPalette.muted(context);
-    return Semantics(
-      button: true,
-      selected: on,
-      child: Material(
-        color: on
-            ? PassengerPalette.accentSoft(context)
-            : PassengerPalette.soft(context),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: on ? PassengerPalette.accent(context) : Colors.transparent,
-            width: 1.5,
-          ),
-        ),
-        child: InkWell(
-          key: ValueKey('route-card-service-$key'),
-          borderRadius: BorderRadius.circular(14),
-          onTap: on || service['enabled'] == false
-              ? null
-              : () => parcel ? p.onParcelKind(key) : p.onCategory(key),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 64, minHeight: 52),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    height: 27,
-                    child: Center(
-                        child: _VehicleArt(service: service, active: on)),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    name,
-                    softWrap: false,
-                    style: TextStyle(
-                      fontSize: 11,
-                      height: 1.15,
-                      fontWeight: FontWeight.w800,
-                      color: color,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+    return _ServiceTile(
+      key: ValueKey('route-card-service-$key'),
+      service: service,
+      on: on,
+      onTap: on || service['enabled'] == false
+          ? null
+          : () => parcel ? p.onParcelKind(key) : p.onCategory(key),
     );
   }
 
@@ -809,7 +778,7 @@ class _RouteCardState extends State<_RouteCard>
   ) {
     if (busy) return const _RideShimmer(width: 110, height: 22);
     final step = p.currencyCode.toUpperCase() == 'CLP' ? 100.0 : 0.50;
-    final atMinimum = p.fare.toDouble() <= p.minimumFare.toDouble() + .001;
+    final atMinimum = p.fare.toDouble() <= p.fareFloor + .001;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -843,6 +812,65 @@ class _RouteCardState extends State<_RouteCard>
           onTap: () => p._changeFare(step),
         ),
       ],
+    );
+  }
+
+  /// «Usar …» vuelve a lo sugerido.
+  Widget _lowPriceNotice(BuildContext context, _RideServiceChooserPanel p) {
+    final ink = PassengerPalette.isDark(context)
+        ? const Color(0xFFFCD9A0)
+        : const Color(0xFFB54708);
+    final line = const Color(0xFFF79009).withValues(alpha: .45);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Container(
+        key: const ValueKey('route-card-low-price'),
+        padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF79009).withValues(alpha: .10),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: line),
+        ),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 10,
+          runSpacing: 6,
+          children: [
+            Text(
+              'Está por debajo de lo sugerido. Súbelo si quieres que más '
+              'conductores se animen.',
+              style: TextStyle(
+                color: ink,
+                fontSize: 12,
+                height: 1.35,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            OutlinedButton(
+              key: const ValueKey('route-card-use-suggested'),
+              onPressed: () => p.onFare(p.minimumFare),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: ink,
+                backgroundColor: PassengerPalette.surface(context),
+                minimumSize: const Size(0, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                side: BorderSide(color: line),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: Text(
+                'Usar ${_rideMoney(p.minimumFare, p.currencyCode)}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1534,5 +1562,141 @@ class _DemandBadge extends StatelessWidget {
             Icon(Icons.bolt_rounded, color: Colors.white, size: size * .42),
           ],
         ),
+      );
+}
+
+/// Casilla de un servicio: la del carrusel de la tarjeta de ruta y la de
+/// «Pedir sin destino».
+class _ServiceTile extends StatelessWidget {
+  final Map<String, dynamic> service;
+  final bool on;
+  final VoidCallback? onTap;
+
+  const _ServiceTile({
+    super.key,
+    required this.service,
+    required this.on,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final name = passengerServiceName(service);
+    final color = on
+        ? PassengerPalette.accent(context)
+        : PassengerPalette.muted(context);
+    return Semantics(
+      button: true,
+      selected: on,
+      child: Material(
+        color: on
+            ? PassengerPalette.accentSoft(context)
+            : PassengerPalette.soft(context),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: on ? PassengerPalette.accent(context) : Colors.transparent,
+            width: 1.5,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 64, minHeight: 52),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    height: 27,
+                    child: Center(
+                        child: _VehicleArt(service: service, active: on)),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    name,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1.15,
+                      fontWeight: FontWeight.w800,
+                      color: color,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// «Pedir sin destino», bajo la dirección del punto de encuentro: los servicios
+/// (solo si hay más de uno) y quién pone el destino y el precio.
+class _AgreedPickupExtra extends StatefulWidget {
+  final List<Map<String, dynamic>> services;
+  final String category;
+  final ValueChanged<String> onCategory;
+
+  const _AgreedPickupExtra({
+    required this.services,
+    required this.category,
+    required this.onCategory,
+  });
+
+  @override
+  State<_AgreedPickupExtra> createState() => _AgreedPickupExtraState();
+}
+
+class _AgreedPickupExtraState extends State<_AgreedPickupExtra> {
+  late String category = widget.category;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.services.length > 1) ...[
+            const SizedBox(height: 12),
+            SingleChildScrollView(
+              key: const ValueKey('agreed-pickup-carousel'),
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var i = 0; i < widget.services.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    _ServiceTile(
+                      key: ValueKey(
+                          'agreed-service-${widget.services[i]['service_key']}'),
+                      service: widget.services[i],
+                      on: widget.services[i]['service_key'] == category,
+                      onTap: () {
+                        final key =
+                            widget.services[i]['service_key'].toString();
+                        setState(() => category = key);
+                        widget.onCategory(key);
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Text(
+            'Destino y precio: los acuerdas con el conductor. Le pagas directo.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: PassengerPalette.muted(context),
+              fontSize: 13,
+              height: 1.4,
+            ),
+          ),
+        ],
       );
 }
