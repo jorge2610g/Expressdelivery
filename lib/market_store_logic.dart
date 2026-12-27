@@ -194,6 +194,8 @@ String? marketOpenUntil(Object? businessHours, {DateTime? now}) {
   final at = now ?? DateTime.now();
   final hours = parseBusinessHours(businessHours);
   final today = hours[businessHourDayKeys[at.weekday - 1]] ?? const [];
+  final yesterday =
+      hours[businessHourDayKeys[(at.weekday + 5) % 7]] ?? const [];
   final minutes = at.hour * 60 + at.minute;
   int? toMinutes(String s) {
     final parts = s.split(':');
@@ -204,11 +206,18 @@ String? marketOpenUntil(Object? businessHours, {DateTime? now}) {
     return h * 60 + m;
   }
 
+  // De madrugada puede seguir abierto el tramo que empezó ayer.
+  for (final r in yesterday) {
+    final from = toMinutes(r.from);
+    final to = toMinutes(r.to);
+    if (from == null || to == null) continue;
+    if (to < from && minutes < to) return r.to;
+  }
   for (final r in today) {
     final from = toMinutes(r.from);
     final to = toMinutes(r.to);
     if (from == null || to == null) continue;
-    final overnight = to <= from;
+    final overnight = to < from;
     if (minutes >= from && (overnight || minutes < to)) return r.to;
   }
   return null;

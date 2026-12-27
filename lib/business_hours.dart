@@ -22,6 +22,13 @@ const Map<String, String> _short = {
   'sun': 'Dom',
 };
 
+/// Un cierre menor o igual que la apertura significa que cierra al día
+/// siguiente (18:00–00:00, 18:00–02:00). Las horas van como «HH:MM».
+bool businessRangeOvernight(String from, String to) => to.compareTo(from) <= 0;
+
+/// Solo se rechaza un tramo que abre y cierra a la misma hora.
+bool businessRangeValid(String from, String to) => from != to;
+
 /// Tramos de cada día; siempre devuelve los siete días.
 Map<String, List<({String from, String to})>> parseBusinessHours(Object? raw) {
   final out = <String, List<({String from, String to})>>{};
