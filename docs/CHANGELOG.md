@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1263) **El mapa del código se mantiene al día en cada cambio.** Regla nueva en los tres repositorios: lo que se agrega, mejora o quita queda reflejado en el mapa en el mismo PR. `mapa.py revisar` avisa si faltan migraciones por guardar y la búsqueda entiende más palabras en español, como «horarios». Se corrige el estado de las versiones: Express Aliados 2.0.12 y panel 1.1.13 (61). No cambia la app, la web ni la base de datos.
 - (PR #1262) **Mapa del código de los tres repositorios.** Adminexpress y Express_Restaurante tienen el mismo mapa y, con `--todos`, se ve qué afecta un cambio en la app, el panel y Express Aliados a la vez. No cambia la app, la web ni la base de datos.
 - (PR #1261) **Mapa del código para todas las sesiones.** `scripts/mapa_codigo/mapa.py` dice en qué archivo está algo, quién lo usa, qué tablas toca y qué puede afectar un cambio. Cada sesión en la nube instala sola Graphify 0.9.134 y trae la skill `mapa-codigo`. No cambia la app, la web ni la base de datos.
 - (PR #1259) **Portal de comercios: «Nuevo producto» abre el editor completo.** Foto, precio y descuento, opciones, disponibilidad y recomendados se crean de una vez; la web de comercios lo recibe al unir y Express Aliados con la próxima APK.
