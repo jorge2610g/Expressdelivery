@@ -1,5 +1,5 @@
 {
- "huella": "23e5535b95d214f8aae0baed5dc86acdd4708cd25745e537f548bdef4603cd9a",
+ "huella": "aa9947f533cf03f93b615892fe29aaaf2c75e05ccace2d6644a3cfad4bee0648",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -2892,6 +2892,9 @@
   ],
   "driver_ride_block_v1": [
    "driver_trip_commissions"
+  ],
+  "driver_ride_counts_v1": [
+   "ride_requests"
   ],
   "driver_ride_money_v1": [
    "benefit_coupon_reservations",
