@@ -176,3 +176,14 @@ select set_config('test.uid', t.uid('22')::text, false);
 select t.ok(public.my_socure_docv_state_v1()->>'status' = 'accepted', 'la app ve ese resultado');
 select t.ok(not has_table_privilege('authenticated', 'public.socure_docv_production_testers', 'select')
   and not has_function_privilege('authenticated', 'public.socure_docv_env_v1(uuid)', 'execute'), 'lista privada');
+
+-- 12. Corrigió la licencia con el carnet rechazado: se verifica con Socure, pero lo aprueba una persona.
+select t.alta('25'); select t.alta('26'); select t.alta('27');
+update public.driver_profiles set manual_review_required = true where id = t.uid('25');
+select t.ok(public.socure_docv_access_v1(t.uid('25')) is null, 'en manos de una persona también va a Socure');
+select t.socure('25', 'accepted'); select t.carnet('25', '25252525-2');
+select t.ok(coalesce(t.evalua('25')->>'decision', '') not in ('approved', 'would_approve'), 'y no se aprueba solo');
+update public.driver_profiles set approval_status = 'approved' where id = t.uid('26');
+update public.driver_profiles set approval_status = 'suspended' where id = t.uid('27');
+select t.ok(public.socure_docv_access_v1(t.uid('26')) = 'not_allowed' and public.socure_docv_access_v1(t.uid('27')) = 'not_allowed',
+  'aprobado y suspendido siguen sin Socure');
