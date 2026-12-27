@@ -40,3 +40,9 @@ Todo se escribe en español, incluidos los PRs, los commits y los informes.
 
 - Vigente: `docs/START_HERE.md`, `docs/ESTADO_ACTUAL.md`, `docs/CHANGELOG.md`, `docs/DOCUMENTATION_POLICY.md` y `docs/modulos/`.
 - Histórica: `docs/historico/`. No da instrucciones. Allí quedan revocadas las ideas de apps o webs de Preview separadas, Shorebird y «Express_Repartidor».
+
+## «Genera APK» es un solo paso (propietario, 2026-12-27)
+Se genera el APK de cada app que toca el cambio, sin que tenga que nombrarlas, y cada una llega sola a su destino:
+- Express (pasajeros y conductores) y Express Aliados (restaurantes): Prueba interna de Google Play.
+- Express Admin (Adminexpress): se ofrece como actualización dentro de la propia app, con `accion: "apk"` y novedades; no va a Google Play.
+- Producción, actualización crítica y avisos siguen exigiendo una orden aparte.
