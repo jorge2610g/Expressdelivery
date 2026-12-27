@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { cropToFace, findDocumentFace, loadCascade, prepareForDetection } from './face_crop.ts';
+import { normalizeReadNumber, numberFingerprint, validateRut } from '../document-review-run/document_logic.mjs';
 
 // APROBACIÓN AUTOMÁTICA de conductores. Evalúa si la documentación coincide en todo y, si hace falta, hace la
 // verificación facial (vida de la foto de perfil + parecido con la foto del carné, recortada en local).
@@ -160,9 +161,24 @@ async function faceCheck(admin: any, token: string | undefined, driverId: string
   }
 }
 
+// Verificación de Socure (conductores de Chile): el número tecleado se compara por huella con el que leyó
+// Socure. La base no tiene el secreto de las huellas, por eso se hace aquí, antes de evaluar.
+async function socureNumber(admin: any, driverId: string): Promise<void> {
+  const { data } = await admin.rpc('socure_docv_number_pending_v1', { p_driver: driverId });
+  if (!data?.check_id) return;
+  const typed = String(data.number);
+  const core = normalizeReadNumber(typed, null, 'CL').core;
+  const hmac = await numberFingerprint(core, 'CL', Deno.env.get('DOCUMENT_HASH_PEPPER') ?? '');
+  await admin.rpc('socure_docv_number_result_v1', {
+    p_check: data.check_id, p_number: typed,
+    p_match: !!hmac && hmac === data.number_hmac && validateRut(typed) !== false,
+  });
+}
+
 // Evalúa y, si hace falta, hace la verificación facial y vuelve a evaluar. Nunca lanza.
 async function run(admin: any, token: string | undefined, driverId: string): Promise<any> {
   try {
+    await socureNumber(admin, driverId);
     let { data: ev } = await admin.rpc('driver_auto_approval_evaluate_v1', { p_driver: driverId });
     if (ev?.status === 'needs_face') {
       const ok = await faceCheck(admin, token, driverId);

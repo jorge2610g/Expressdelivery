@@ -17,6 +17,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## En espera del próximo APK
 
+- **Socure para conductores de Chile (PR pendiente), sin desplegar.** Orden: migración `20270105000000_socure_conductores_chile.sql`; funciones `socure-docv-start` (con JWT), `socure-docv-webhook` (`--no-verify-jwt`) y `driver-auto-approval-run`; después la web. La pantalla en Android llega con el próximo APK. Falta probar con un carnet chileno en el sandbox (qué número devuelve Socure), confirmar precio (tope: US$ 9 al mes, US$ 1 estimado por verificación) y los secretos y el webhook. Producción sigue apagada; en Iquique además está apagada la aprobación automática.
 - **«Nuevo producto» con el editor completo (#1259):** publicado en la web de comercios y en Express Aliados 2.0.12. Sin probar en teléfono.
 - **Horarios que pasan la medianoche:** publicado en la web de comercios, en Express Aliados 2.0.12 y en el panel 1.1.13 (61). Sin probar en teléfono.
 - **Express Aliados 2.0.12 (2012), en prueba interna de Google Play desde el 2026-12-27; reemplaza a la 2.0.11.** Lleva «Nuevo producto» completo y los horarios que pasan la medianoche. Falta la prueba en teléfono.
