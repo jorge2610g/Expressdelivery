@@ -24,6 +24,29 @@ void main() {
     expect(both, contains('• Foto del vehículo'));
   });
 
+  test('una línea por documento y el motivo no se repite', () {
+    DriverPhotoRequest doc(String label, String reason) =>
+        DriverPhotoRequest(kind: 'document', label: label, reason: reason);
+    expect(
+        driverPhotoRequestText([
+          doc('Carnet, frente', 'Borrosa'),
+          doc('Carnet, reverso', 'Borrosa'),
+          doc('Carnet, selfie', 'Borrosa'),
+          doc('Licencia, frente', 'Borrosa'),
+        ]),
+        'Necesitamos que vuelvas a subir: \n'
+        '• Carnet: frente, reverso y selfie\n'
+        '• Licencia: frente\n'
+        'Motivo: Borrosa\n'
+        'Mientras tanto no puedes recibir solicitudes.');
+    final distinct = driverPhotoRequestText([
+      doc('Carnet, frente', 'Borrosa'),
+      doc('Carnet, reverso', 'Cortada'),
+    ]);
+    expect(distinct, contains('• Carnet: frente (Borrosa)'));
+    expect(distinct, contains('• Carnet: reverso (Cortada)'));
+  });
+
   test('lee la respuesta del servidor y reconoce el documento de identidad', () {
     final items = DriverPhotoRequest.listFrom([
       {'kind': 'document', 'label': 'Carnet, frente', 'slot': 'front',

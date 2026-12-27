@@ -1447,12 +1447,16 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     }
   }
 
+  /// Solo conductores de Chile sin aprobar y con la función activa; si no, no ocupa nada.
+  List<Widget> _socureEntry() => [
+        if (countryCode?.toUpperCase() == 'CL' && approval != 'approved')
+          SocureVerificationEntry(zoneId: zoneId),
+      ];
+
   Widget _profileStep() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      // Solo conductores de Chile con la función activa; si no, no ocupa nada.
-      if (countryCode?.toUpperCase() == 'CL' && approval != 'approved')
-        SocureVerificationEntry(zoneId: zoneId),
+      ..._socureEntry(),
       _UploadTile(
         icon: Icons.badge_outlined,
         title: 'Carga tu documento',
@@ -1469,7 +1473,14 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   Widget _focusedIdentityStep() {
     final targets = _focusedTargets();
     if (targets.isEmpty) return _profileStep();
-    return _documentsStep(only: targets, focused: true);
+    // Al corregir un carnet rechazado también se ofrece Socure.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ..._socureEntry(),
+        _documentsStep(only: targets, focused: true),
+      ],
+    );
   }
 
   // Profile photographs have their own upload and save flow. They must not

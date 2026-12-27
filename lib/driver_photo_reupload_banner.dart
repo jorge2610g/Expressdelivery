@@ -46,6 +46,11 @@ class DriverPhotoRequest {
               ),
       ];
 
+  /// «Carnet, frente» → documento «Carnet» y parte «frente».
+  int get _cut => kind == 'document' ? label.lastIndexOf(', ') : -1;
+  String get _document => _cut < 0 ? label : label.substring(0, _cut);
+  String get _part => _cut < 0 ? '' : label.substring(_cut + 2);
+
   /// El documento de identidad se sube en su propio paso.
   bool get identity => const {
         'identity_card',
@@ -74,16 +79,32 @@ const String driverPhotoBlockedText =
     'Mientras tanto no puedes recibir solicitudes.';
 const String driverPhotoSentText = 'Foto enviada. Ya puedes conectarte.';
 
-String driverPhotoRequestText(List<DriverPhotoRequest> items) => [
-      'Necesitamos que vuelvas a subir: '
-          '${items.length == 1 ? items.first.label : ''}',
-      if (items.length == 1 && items.first.reason.isNotEmpty)
-        'Motivo: ${items.first.reason}',
-      if (items.length > 1)
-        for (final item in items)
-          '• ${item.label}${item.reason.isEmpty ? '' : ' (${item.reason})'}',
-      driverPhotoBlockedText,
-    ].join('\n');
+/// Una línea por documento («Carnet: frente y reverso») y el motivo una sola vez.
+String driverPhotoRequestText(List<DriverPhotoRequest> items) {
+  String line(DriverPhotoRequest first, List<String> parts) => parts.isEmpty
+      ? first.label
+      : '${first._document}: ${parts.length == 1 ? parts.first : '${parts.sublist(0, parts.length - 1).join(', ')} y ${parts.last}'}';
+
+  final reasons = {for (final item in items) item.reason};
+  final shared = reasons.length == 1 ? reasons.first : '';
+  final groups = <(String, String), List<DriverPhotoRequest>>{};
+  for (final item in items) {
+    groups.putIfAbsent((item._document, item.reason), () => []).add(item);
+  }
+  return [
+    'Necesitamos que vuelvas a subir: '
+        '${items.length == 1 ? items.first.label : ''}',
+    if (items.length > 1)
+      for (final group in groups.values)
+        '• ${line(group.first, [
+              for (final item in group)
+                if (item._part.isNotEmpty) item._part,
+            ])}'
+            '${shared.isNotEmpty || group.first.reason.isEmpty ? '' : ' (${group.first.reason})'}',
+    if (shared.isNotEmpty) 'Motivo: $shared',
+    driverPhotoBlockedText,
+  ].join('\n');
+}
 
 /// Va directo a la pantalla donde se sube esa foto.
 Future<void> openDriverPhotoRequest(

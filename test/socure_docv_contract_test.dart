@@ -54,6 +54,14 @@ void main() {
     expect(chile, isNot(contains('feature_switch_scoped_keys_v1')));
   });
 
+  test('Socure sale en el registro y también al corregir el carnet', () {
+    final setup = read('lib/driver_setup.dart');
+    expect(RegExp(r'\.\.\._socureEntry\(\)').allMatches(setup).length, 2);
+    final focused = setup.substring(setup.indexOf('Widget _focusedIdentityStep()'),
+        setup.indexOf('Widget _focusedProfilePhotoStep()'));
+    expect(focused, contains('..._socureEntry()'));
+  });
+
   test('start: la base decide quién puede y no filtra la respuesta', () {
     expect(start, contains("'socure_docv_access_v1'"));
     expect(start, contains("'socure_docv_reserve_v1'"));
