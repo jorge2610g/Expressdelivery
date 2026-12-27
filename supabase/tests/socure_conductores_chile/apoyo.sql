@@ -18,6 +18,7 @@ create table public.app_settings(id boolean primary key default true,
 insert into public.app_settings default values;
 create table public.driver_profiles(id uuid primary key, approval_status text default 'pending', zone_id uuid,
   country_code text, profile_photo_path text, manual_review_required boolean default false,
+  profile_photo_reupload_required boolean default false, profile_photo_reupload_reason text,
   renewal_requested_at timestamptz, updated_at timestamptz default now());
 create table public.driver_document_requirements(id uuid primary key, code text, active boolean default true,
   required boolean default true, country_code text, zone_id uuid, require_number boolean default true,

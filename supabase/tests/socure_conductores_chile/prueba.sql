@@ -207,7 +207,9 @@ select t.rechaza('31', 'driver_license', 'pending');
 select t.ok(not public.driver_renewal_started_v1(t.uid('31')) and not t.marca('31'), 'licencia primero: no marca la cuenta');
 select t.ok(t.espera('31'), 'espera el carnet sin decidir');
 select t.ok(not t.uid('31') = any(public.driver_auto_approval_candidates_v1(10)), 'mientras espera no ocupa la cola');
+select t.socure('31', 'accepted'); -- el carnet rechazado se verifica otra vez
 select t.rechaza('31', 'identity_card', 'pending');
+select t.numero('31', true);
 select t.ok(public.driver_renewal_started_v1(t.uid('31')), 'con todo corregido corre sola');
 select t.ok(t.uid('31') = any(public.driver_auto_approval_candidates_v1(10)), 'y entra en la cola');
 select t.ok(t.evalua('31')->>'decision' = 'approved', 'licencia y luego carnet: aprobado');
@@ -270,3 +272,55 @@ select t.ok(not t.termina('46', p_rut => 'falla'), 'fallo al guardar: no rompe n
 select t.ok((select status = 'accepted' and number_hmac = 'hm46'
   from public.socure_docv_checks where user_id = t.uid('46')), 'si no se puede guardar, el resultado queda');
 select t.ok(not has_function_privilege('authenticated', 'public.socure_docv_finish_v1(uuid, jsonb, text)', 'execute'), 'solo el servidor');
+
+-- 15. Rechazan un carnet ya aprobado con Socure: vuelve a Socure y la aprobación anterior no cuenta.
+select set_config('test.uid', t.uid('41')::text, false);
+select t.ok((public.socure_docv_current_v1(t.uid('41'))).status = 'accepted', 'antes del rechazo vale');
+select t.rechaza('41', 'driver_license');
+select t.ok(public.my_socure_docv_state_v1()->>'status' = 'accepted', 'rechazar la licencia no la toca');
+select t.rechaza('41', 'identity_card');
+select t.ok(public.my_socure_docv_state_v1() = '{"available": true, "status": "error"}', 'se repite Socure, sin fotos ni guardado');
+select t.rechaza('41', 'identity_card', 'pending');
+select t.ok((public.socure_docv_current_v1(t.uid('41'))).id is null, 'la aprobación anterior ya no cuenta');
+
+-- 16. Foto de perfil bien sacada.
+create function t.foto(n text, p_name text, p_status text) returns jsonb language plpgsql as $$
+declare v_path text := t.uid(n) || '/' || p_name;
+begin
+  insert into storage.objects select 'driver-onboarding', v_path, jsonb_build_object('eTag', 'e' || v_path)
+    where not exists (select 1 from storage.objects where name = v_path);
+  return public.driver_photo_check_save_v1(t.uid(n), v_path, p_status, case p_status when 'rejected' then array['dark'] else '{}' end);
+end $$;
+create function t.usa(n text, p_path text) returns void language sql as $$
+  update public.driver_profiles set profile_photo_path = p_path where id = t.uid(n) $$;
+select t.alta('50'); select t.carnet('50', '50505050'); select t.licencia('50'); select t.socure('50', 'accepted'); select t.numero('50', true);
+select t.ok(t.foto('50', 'profile/a.jpg', 'rejected') = '{"accepted": false, "last": false}', 'primera foto mala: otra');
+select t.ok((t.foto('50', 'profile/b.jpg', 'rejected')->>'last') = 'false', 'segunda foto mala: otra');
+select t.ok((t.foto('50', 'profile/c.jpg', 'rejected')->>'last') = 'true', 'tercera foto mala: sigue');
+select t.usa('50', t.uid('50') || '/profile/c.jpg'); select t.cara('50');
+select t.ok(t.evalua('50')->>'decision' = 'manual_review', 'foto mala: la mira una persona, no se pide el documento');
+select t.ok((select reasons from public.driver_auto_approval_decisions where driver_id = t.uid('50') order by created_at desc limit 1)
+  = array['photo_quality'], 'con su motivo');
+select t.ok((t.foto('50', 'profile/d.jpg', 'accepted')->>'accepted') = 'true', 'foto buena');
+select t.usa('50', t.uid('50') || '/profile/d.jpg'); select t.cara('50');
+select t.ok(t.evalua('50')->>'decision' = 'approved', 'con la foto buena se aprueba sola');
+select t.ok((t.foto('50', 'profile/e.jpg', 'rejected')->>'last') = 'false', 'tras una buena, la cuenta empieza de nuevo');
+select t.ok(t.foto('50', 'profile/f.jpg', 'error')->>'accepted' = 'true', 'si Gemini no responde, sigue');
+-- La misma imagen copiada a otra carpeta conserva su resultado.
+insert into storage.objects values ('driver-onboarding', t.uid('50') || '/documents/x/selfie.jpg',
+  jsonb_build_object('eTag', 'e' || t.uid('50') || '/profile/e.jpg'));
+select t.ok(public.driver_photo_check_status_v1(t.uid('50'), t.uid('50') || '/documents/x/selfie.jpg') = 'rejected', 'copia: mismo resultado');
+select t.ok(public.driver_photo_check_begin_v1(t.uid('50'), t.uid('51') || '/profile/a.jpg')->>'reason' = 'bad_path', 'foto ajena: no');
+-- Socure: selfie mala, se pide solo la foto y se espera; selfie buena, queda como perfil.
+select t.alta('51'); select t.carnet('51', '51515151'); select t.licencia('51'); select t.socure('51', 'accepted'); select t.numero('51', true);
+select t.ok(public.socure_selfie_profile_v1((public.socure_docv_current_v1(t.uid('51'))).id, null, 'Muy oscura') = 'requested', 'selfie mala: pide la foto');
+select t.ok(t.evalua('51')->>'status' = 'waiting_corrections', 'y espera sin decidir');
+select t.ok(public.socure_selfie_profile_v1((public.socure_docv_current_v1(t.uid('51'))).id, t.uid('51') || '/profile/s.jpg', null) = 'used'
+  , 'selfie buena: se usa');
+select t.ok((select profile_photo_path from public.driver_profiles where id = t.uid('51')) = t.uid('51') || '/profile/s.jpg', 'es la foto de perfil');
+select t.foto('51', 'profile/s.jpg', 'accepted') is not null;
+select t.ok(public.socure_selfie_profile_v1((public.socure_docv_current_v1(t.uid('51'))).id, null, 'x') = 'kept', 'si la que tiene está bien, no pide otra');
+-- Producción: nada cambia.
+select t.alta('52', 'production');
+insert into storage.objects values ('driver-onboarding', t.uid('52') || '/profile/a.jpg', '{}');
+select t.ok(public.driver_photo_check_begin_v1(t.uid('52'), t.uid('52') || '/profile/a.jpg')->>'reason' = 'disabled', 'Producción: apagado');

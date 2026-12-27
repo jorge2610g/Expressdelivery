@@ -1,5 +1,5 @@
 {
- "huella": "858c5e451ba80733aeba3792a1b9d08395b64c6bf879d98e32d3f2e15f648486",
+ "huella": "ec3554ec328a8ddcf61939cd6133df594e4c4c1977302d9d8dee31ed176b9f3c",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -2796,6 +2796,15 @@
    "driver_profiles",
    "notifications"
   ],
+  "driver_photo_check_begin_v1": [
+   "driver_photo_checks"
+  ],
+  "driver_photo_check_save_v1": [
+   "driver_photo_checks"
+  ],
+  "driver_photo_check_status_v1": [
+   "driver_photo_checks"
+  ],
   "driver_photo_disconnect_v1": [
    "driver_profiles"
   ],
@@ -5510,6 +5519,11 @@
    "app_settings",
    "socure_docv_checks"
   ],
+  "socure_selfie_profile_v1": [
+   "driver_profiles",
+   "notifications",
+   "socure_docv_checks"
+  ],
   "special_fare_for_my_route": [
    "account_runtime_bindings",
    "service_zones"
@@ -5642,6 +5656,9 @@
   ],
   "trg_driver_vehicle_photo_answered_v1": [
    "driver_profiles"
+  ],
+  "trg_socure_docv_document_rejected": [
+   "socure_docv_checks"
   ],
   "trip_auto_chat_message_v1": [
    "app_settings",

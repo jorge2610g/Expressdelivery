@@ -16,6 +16,7 @@ import 'design/passenger_palette.dart';
 import 'driver_document_cards.dart';
 import 'driver_documents_view.dart';
 import 'socure_verification_page.dart';
+import 'driver_photo_check.dart';
 import 'driver_photo_reupload_banner.dart';
 import 'driver_notice_sheet.dart';
 import 'driver_photo_verification.dart';
@@ -600,10 +601,19 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     String? mirrorSlot,
     void Function(String path)? onMirror,
   }) {
+    final checked = _checkedPhoto;
+    // La foto de la cara ya se subió para revisarla: no se sube otra vez.
+    final ready = checked != null &&
+            identical(checked.$1, image) &&
+            checked.$2.startsWith('${widget.service.userId}/$folder/$slot-')
+        ? checked.$2
+        : null;
+    if (ready != null) _checkedPhoto = null;
     return _uploads.run<String?>(() async {
       final format = driverPhotoFormat(image.name);
       final stamp = DateTime.now().millisecondsSinceEpoch.toString();
-      final path = '${widget.service.userId}/$folder/$slot-$stamp.${format.ext}';
+      final path = ready ??
+          '${widget.service.userId}/$folder/$slot-$stamp.${format.ext}';
       final storage = supabase.storage.from('driver-onboarding');
       final options = FileOptions(
         upsert: true,
@@ -612,7 +622,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       );
 
       // Los bytes (ya reducidos) viven solo dentro de este bloque.
-      {
+      if (ready == null) {
         final bytes = await image.readAsBytes();
         if (driverPhotoTooLarge(bytes.length)) {
           _snack('La imagen es demasiado grande.');
@@ -774,11 +784,40 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   // Los documentos y la foto de perfil se toman en el momento con la cámara; no se sube desde la galería.
   Future<ImageSource?> _sourceSheet(String title) async => ImageSource.camera;
 
+  /// Foto de la cara ya subida y revisada, con su ruta.
+  (XFile, String)? _checkedPhoto;
+
+  /// La selfie de Socure no sirvió como foto de perfil: por qué se pide otra.
+  String? _profilePhotoProblem;
+
+  /// Sube la foto de la cara y pregunta si está bien sacada.
+  Future<DriverPhotoVerdict> _checkFacePhoto(
+      XFile photo, String folder, String slot) async {
+    final path = await _uploadPicked(photo, folder: folder, slot: slot);
+    if (path == null) return const DriverPhotoVerdict.accepted();
+    final verdict = await checkDriverPhoto(path);
+    if (verdict.usable) _checkedPhoto = (photo, path);
+    return verdict;
+  }
+
+  /// Registro nuevo: la selfie de Socure queda como foto de perfil solo si
+  /// está bien sacada; si no, se pide esa foto aparte.
+  Future<void> _checkSocureSelfie(String path) async {
+    final verdict = await checkDriverPhoto(path);
+    if (!mounted || verdict.usable || profilePhotoPath != path) return;
+    setState(() {
+      profilePhotoPath = null;
+      _profilePhotoProblem = verdict.message;
+    });
+    _flushDraft();
+  }
+
   Future<void> _pickProfilePhoto() async {
     // La foto se toma con la captura guiada (cámara con marco y revisión), en
     // la web y en la app.
     final guidedPhoto = await _guidedCaptureFor(
       slot: 'profile',
+      folder: 'profile',
       label: 'Foto de perfil',
       identity: true,
       hasBack: false,
@@ -840,6 +879,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     final path = _slotPath(draft, slot);
     return _guidedCaptureFor(
       slot: slot,
+      folder: 'documents/${requirement['id']}',
       label: _text(requirement['label'], 'Documento'),
       identity: _identityRequirement(requirement),
       hasBack: requirement['require_back'] == true,
@@ -849,6 +889,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
 
   Future<XFile?> _guidedCaptureFor({
     required String slot,
+    required String folder,
     required String label,
     required bool identity,
     required bool hasBack,
@@ -877,6 +918,9 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       title: title,
       subject: label,
       showPrep: showPrep,
+      check: kind == DriverCaptureKind.face && identity
+          ? (photo) => _checkFacePhoto(photo, folder, slot)
+          : null,
       pickFallback: (source) => _pickFallbackPhoto(
         source: source,
         frontCamera: slot == 'selfie' || slot == 'profile',
@@ -1381,6 +1425,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
                   : draft.selfiePath;
           final photo = await _guidedCaptureFor(
             slot: slot,
+            folder: 'documents/$id',
             label: _text(identity.first['label'], 'Documento de identidad'),
             identity: true,
             hasBack: true,
@@ -1480,7 +1525,10 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       final expires = photos.expiresOn;
       if (expires != null && expires.isAfter(DateTime.now())) draft.expiryDate = expires;
       draft.dirty = true;
-      if (profilePhotoPath?.isNotEmpty != true) profilePhotoPath = photos.selfie;
+      if (profilePhotoPath?.isNotEmpty != true && _profilePhotoProblem == null) {
+        profilePhotoPath = photos.selfie;
+        _checkSocureSelfie(photos.selfie);
+      }
     });
     _persistDraftSoon();
   }
@@ -1495,6 +1543,16 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         complete: profilePhotoPath?.isNotEmpty == true,
         onTap: saving ? null : _captureManualIdentity,
       )),
+      if (_profilePhotoProblem != null) ...[
+        const SizedBox(height: 12),
+        _UploadTile(
+          icon: Icons.account_circle_outlined,
+          title: 'Foto de perfil',
+          subtitle: _profilePhotoProblem!,
+          complete: profilePhotoPath?.isNotEmpty == true,
+          onTap: saving ? null : _pickProfilePhoto,
+        ),
+      ],
       const SizedBox(height: 12),
       if (countryCode != null && zoneId != null)
         _InfoLine(icon: Icons.pin_drop_outlined,

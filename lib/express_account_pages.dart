@@ -1,6 +1,7 @@
 import 'dart:math' show max, min;
 
 import 'design/express_skeleton.dart';
+import 'driver_photo_check.dart';
 import 'driver_photo_reupload_banner.dart';
 import 'delivery_photo_card.dart';
 import 'ride_price_mode.dart';
@@ -2608,8 +2609,9 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
     ));
   }
 
-  Future<void> _changePhoto() async {
-    final confirm = await showDriverSheet<bool>(context, builder: _driverPhotoIntro);
+  Future<void> _changePhoto([String? problem]) async {
+    final confirm = await showDriverSheet<bool>(context,
+        builder: (context) => _driverPhotoIntro(context, problem));
     if (confirm != true || !mounted) return;
     final file = await ImagePicker().pickImage(
       source: ImageSource.camera,
@@ -2647,6 +2649,8 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('Foto enviada a revisión. Te avisaremos cuando la revisen.'),
       ));
+    } on DriverPhotoRejected catch (e) {
+      if (mounted) await _changePhoto(e.message);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
