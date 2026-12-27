@@ -211,6 +211,20 @@ export function parseDocumentJson(text) {
   };
 }
 
+// ¿El carnet que leyó Gemini necesita un segundo lector? Sí si no se pudo leer, no es un carnet, falta un dato que
+// la aprobación automática exige, hay poca confianza (mismo mínimo de la aprobación, 0,8) o el número no coincide
+// con el tecleado. El nombre distinto NO cuenta: la aprobación pone en la cuenta el nombre del carnet.
+export function needsSecondReader(d, typedNumber) {
+  if (!d || !d.is_identity_document) return true;
+  if (d.country !== 'BO' && d.country !== 'CL') return true;
+  if (d.document_type !== 'cedula_identidad' && d.document_type !== 'cedula_extranjero') return true;
+  if (!d.number || !d.surnames || !d.given_names || !d.expiry_date) return true;
+  const keys = ['number', 'surnames', 'given_names', 'expiry_date', 'document_type'];
+  if (keys.some((k) => !(d.confidence?.[k] >= 0.8))) return true;
+  const typed = compareNumber(normalizeReadNumber(d.number, d.complement, d.country), typedNumber, d.country);
+  return typed === 'no_coincide' || typed === 'revisar';
+}
+
 // Costo estimado en dólares con los tokens que informa Gemini (los de «pensar» cuentan como salida).
 export function estimateCostUsd(usage, model) {
   const p = PRICES[model] ?? PRICES['gemini-3.1-flash-lite'];

@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { MAX_BYTES, sniffImage, toBase64 } from './reader_images.ts';
 import {
   compareName, compareNumber, displayName, estimateCostUsd, nameFingerprints, nameTokens, normalizeReadNumber, numberFingerprint,
-  parseGeminiResponse, PROMPT, readNumberDisplay, RESPONSE_SCHEMA,
+  needsSecondReader, parseGeminiResponse, PROMPT, readNumberDisplay, RESPONSE_SCHEMA,
 } from './document_logic.mjs';
 
 // REVISIÓN de carnets y licencias de conductores (Fase 2). Procesa la cola document_review_jobs:
@@ -85,9 +85,10 @@ async function callGemini(key: string, images: { mime: string; b64: string }[], 
 }
 
 
-// Lector alternativo de carnets: Didit (ID Verification API, unos $0.20 por carnet). Solo si el interruptor
-// «didit_id_reader_enabled» está encendido para esa cuenta y hay secreto DIDIT_API_KEY. Devuelve los mismos
-// datos que el lector de Gemini, o null si Didit no está disponible o falla (entonces lee Gemini).
+// Segundo lector de carnets: Didit (ID Verification API, unos $0.20 por carnet). Gemini lee primero; Didit solo
+// entra si Gemini falla o su lectura es dudosa (needsSecondReader), si el interruptor «didit_id_reader_enabled»
+// está encendido para esa cuenta y si hay secreto DIDIT_API_KEY. Devuelve los mismos datos que el lector de
+// Gemini, o null si Didit no está disponible o falla (entonces queda lo que leyó Gemini).
 const DIDIT_URL = 'https://verification.didit.me/v3/id-verification/';
 const DIDIT_COST_USD = 0.2;
 const isoDate = (v: unknown): string | null => {
@@ -134,8 +135,8 @@ async function readWithDidit(admin: any, job: any, front: Uint8Array, back: Uint
   try {
     const { data: on } = await admin.rpc('feature_switch_enabled_v1', { p_key: 'didit_id_reader_enabled', p_user: job.driver_id });
     if (on !== true) return null;
-    // Tope mensual: al llegar a «didit_monthly_cap_usd» (por defecto US$9) lee Gemini hasta el mes siguiente.
-    // Si no se puede comprobar el gasto, también lee Gemini (nunca se arriesga el tope).
+    // Tope mensual: al llegar a «didit_monthly_cap_usd» (por defecto US$9) queda solo Gemini hasta el mes siguiente.
+    // Si no se puede comprobar el gasto, también queda solo Gemini (nunca se arriesga el tope).
     const { data: usage, error: usageError } = await admin.rpc('didit_month_usage_v1');
     if (usageError || usage?.within_budget !== true) return null;
     const form = new FormData();
@@ -190,29 +191,44 @@ async function processJob(admin: any, job: any, geminiKey: string, pepper: strin
       : job.kind === 'identity_card' && (job.card_type === 'old' || job.card_type === 'new') ? job.card_type : null;
 
     const started = Date.now();
-    let d: any = await readWithDidit(admin, job, bytes, backBytes);
-    let readerModel = 'didit-id-verification';
-    let cost = DIDIT_COST_USD;
+    let readerModel = MODEL;
+    let cost = 0;
     let inTok = 0;
     let outTok = 0;
-    let calls = 1;
-    if (!d) {
-      readerModel = MODEL;
-      let g = await callGemini(geminiKey, images, cardType, true);
-      if (g.status === 400) g = await callGemini(geminiKey, images, cardType, false);
-      const spent = g.status === 200 || g.timedOut ? 1 : 0;
-      if (g.status !== 200) return await fail(g.timedOut ? 'reader_timeout' : `reader_http_${g.status}`, spent);
-      const parsed = parseGeminiResponse(g.body);
+    let calls = 0;
+    let d: any = null;
+    let g = await callGemini(geminiKey, images, cardType, true);
+    if (g.status === 400) g = await callGemini(geminiKey, images, cardType, false);
+    let geminiError: string | null = null;
+    if (g.status === 200) {
+      calls = 1;
       const usage = g.body?.usageMetadata ?? {};
       cost = estimateCostUsd(usage, MODEL);
       inTok = Number(usage.promptTokenCount) || 0;
       outTok = (Number(usage.candidatesTokenCount) || 0) + (Number(usage.thoughtsTokenCount) || 0);
-      if (!parsed.ok) return await fail(parsed.error, 1);
-      d = parsed.data;
+      const parsed = parseGeminiResponse(g.body);
+      if (parsed.ok) d = parsed.data;
+      else geminiError = parsed.error;
+    } else {
+      calls = g.timedOut ? 1 : 0;
+      geminiError = g.timedOut ? 'reader_timeout' : `reader_http_${g.status}`;
+    }
+    // Carnet que Gemini no pudo leer o leyó con dudas: lo lee Didit (si puede). Si no, sigue lo de Gemini.
+    if (job.kind === 'identity_card' && needsSecondReader(d, job.typed_number ?? null)) {
+      const second = await readWithDidit(admin, job, bytes, backBytes);
+      if (second) {
+        d = second;
+        readerModel = 'didit-id-verification';
+        cost += DIDIT_COST_USD;
+        calls += 1;
+      }
+    }
+    if (!d) return await fail(geminiError ?? 'bad_model_output', calls);
+    if (readerModel === MODEL) {
       // Licencia de Chile sin vencimiento en el frente: se lee otra vez con el reverso y solo se toman las fechas.
       if (cardType === 'license' && d.is_identity_document && d.country === 'CL' && !d.expiry_date && await readBack()) {
         const g2 = await callGemini(geminiKey, images, cardType, true);
-        if (g2.status === 200 || g2.timedOut) calls = 2;
+        if (g2.status === 200 || g2.timedOut) calls += 1;
         const both = g2.status === 200 ? parseGeminiResponse(g2.body) : null;
         const used = g2.body?.usageMetadata ?? {};
         cost += g2.status === 200 ? estimateCostUsd(used, MODEL) : 0;
