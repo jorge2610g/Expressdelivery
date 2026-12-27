@@ -24,7 +24,7 @@ Todo se escribe en español, incluidos los PRs, los commits y los informes.
 2. Correr `flutter analyze`, `flutter test` y el CI. Nunca saltar una prueba.
 3. Para la base de datos, crear una migración nueva y probarla antes con rollback. Las migraciones aplicadas no se editan ni se borran.
 4. Unir en `main`. La web se publica sola. Después, comprobar `version.json`.
-5. Android solo cuando el propietario escribe «genera APK». Se sube la versión en `pubspec.yaml` y en `.github/build-requests/android-internal.json` y se usa el workflow oficial `build-android.yml`.
+5. Android solo cuando el propietario escribe «genera APK». Se sube la versión en `pubspec.yaml` y en `.github/build-requests/android-internal.json` y se usa el workflow oficial `build-android.yml`. Todo APK que se genere, de Express o de Express Aliados, se sube siempre a la Prueba interna de Google Play (propietario, 2026-12-27).
 6. Pasar a Producción o Play, marcar una actualización como obligatoria o enviar avisos requiere una orden aparte.
 7. Ningún cambio puede cortar Taxi ni Envíos en Producción.
 8. Actualizar `docs/CHANGELOG.md` y `docs/ESTADO_ACTUAL.md` en el mismo PR.

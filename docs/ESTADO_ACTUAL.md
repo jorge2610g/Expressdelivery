@@ -8,7 +8,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 | Qué | Versión | Cómo llega |
 |---|---|---|
-| Web de pasajeros y conductores `https://expressviajes.online/` | 1.6.26+215, con todo lo de `main` | Sola, al unir en `main` |
+| Web de pasajeros y conductores `https://expressviajes.online/` | 1.6.27+216, con todo lo de `main` | Sola, al unir en `main` |
 | Portal de comercios `https://expressviajes.online/restaurantes/` y menú propio `/local/<nombre>` | El mismo despliegue de la web | Sola, al unir en `main` |
 | Panel `https://admin.expressviajes.online/` | 1.1.11+59 | Al unir en Adminexpress con `[deploy-admin-central]` |
 | Android Express `com.express.usuario1` | 1.6.26 (215), en Google Play Producción al 100 %, marcada crítica y avisada el 2026-12-26 (290 destinatarios) | Solo si el propietario escribe «genera APK» |
@@ -17,7 +17,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## En espera del próximo APK
 
-- **Sin compilar todavía (#1246):** el mapa ya no queda en blanco al volver al Inicio (Android). Llega con la próxima APK, la 216; falta probarlo en teléfono.
+- **Express 1.6.27 (216), pedida el 2026-12-27 para Prueba interna.** Lleva a los teléfonos: #1246 (el mapa ya no queda en blanco al volver al Inicio), #1253 (errores de red) y el texto de #1251 que ve el cliente cuando el local cancela un pedido pagado. Falta la prueba en teléfono; no se promueve a Producción sin orden del propietario.
 - **Express 1.6.26 (215), en Producción de Google Play al 100 % desde el 2026-12-26, obligatoria y avisada.** Release `single-app-android-qa-v1.6.26-build215-sha3cc2b508f416-job2e9103cf`. Falta la prueba en teléfono. «Llamadas con Stream» quedó encendido en Producción el 2026-12-26 por orden del propietario; quien siga en la 208 no puede llamar por internet hasta actualizar. Lleva a los teléfonos: #1213 (sesión cerrada), #1215 (mapa sin saltos), #1216 y #1220 (adicionales por barrio), #1219 y #1232 (ofertar o precio fijo), #1221 (sin cobertura), #1226, #1229 y #1233 a #1237 (qué viajes recibe el conductor), #1239 (llamadas) y #1240 (el calor normal no sale antes que los barrios). Necesaria antes de encender en Producción los adicionales o «ofertado y precio fijo».
 - **Express Aliados 2.0.10 (2010), en prueba interna de Google Play desde el 2026-12-26; reemplaza a la 2.0.9.** Falta la prueba en teléfono con Google real. «Ingresar con Google» vuelve a la app. Hasta la 2.0.9 termina en la web de pasajeros: el enlace de regreso tenía «_», que Supabase rechaza y Dart no puede leer. Ahora pasa por `/aliados/entrar/` (web, sin tocar Supabase) y abre `com.expressdelivery.restaurante`.
 - **Express Aliados 2.0.9 (2009), en prueba interna de Google Play desde el 2026-12-26.** Falta la prueba en teléfono. Lleva la salida automática cuando se cierra la sesión desde el servidor.
@@ -67,7 +67,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## Lo último
 
-- **Errores de red y mensaje al cancelar (27 de diciembre, PR #1253 sin unir):** los errores de red al refrescar configuración y catálogo ya no quedan sueltos; Restaurante/Súper no hace `setState` con la pantalla cerrada; si falla la consulta de la devolución, «Cancelar pedido» ya no pide devolver a mano. El cambio del monitor está en el código, pero la función `express-qa-monitor` **no está desplegada**.
+- **Errores de red y mensaje al cancelar (27 de diciembre, #1253 unido y publicado en la web, `6dfc50f4`):** los errores de red al refrescar configuración y catálogo ya no quedan sueltos; Restaurante/Súper no hace `setState` con la pantalla cerrada; si falla la consulta de la devolución, «Cancelar pedido» ya no pide devolver a mano. El cambio del monitor está en el código, pero la función `express-qa-monitor` **no está desplegada**.
 - **Fase 3 de pasajeros y conductores (24 de diciembre, #1177):** compra mínima, cancelar pedido, cobro por cancelar solo después de 5 minutos, contactos de confianza, punto de recogida comprobado, renovaciones del conductor sin salir de línea y llamadas que conectan solo con un servicio en curso. Las renovaciones automáticas funcionan donde la aprobación automática real está encendida (Prueba y Trinidad Producción); en Iquique Producción siguen manuales. Sin probar en teléfono.
 - **Acceso temporal del panel a un local (24 de diciembre, #1166 y Adminexpress #378):** abre el entorno elegido en el panel con una cuenta temporal de Express y se cierra siempre a los 30 minutos. Las dos cuentas (Producción y Prueba) se crean solas la primera vez; están marcadas `restaurant_panel_access` en `account_runtime_bindings.source`. No borrarlas.
 - **Operador de ciudad (#1165, Adminexpress #377):** el servidor ya respeta sus permisos en su ciudad. Falta la prueba con la sesión real del operador. 10 de 21 módulos todavía no dan acceso y el panel lo dice.
