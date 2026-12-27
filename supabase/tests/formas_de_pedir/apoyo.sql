@@ -27,6 +27,10 @@ create table public.ride_requests(
   whatsapp_preview_confirmed_fare numeric, rain_surcharge numeric default 0, special_fare_zone_id uuid,
   demand_multiplier numeric, demand_level text, demand_requests int, demand_drivers int, demand_sector_key text,
   expires_at timestamptz default now() + interval '5 minutes', updated_at timestamptz);
+-- Las mismas restricciones de la base real.
+alter table public.ride_requests alter column pricing_mode set default 'offer', alter column pricing_mode set not null,
+  add constraint ride_requests_pricing_mode_check check (pricing_mode = any (array['fixed'::text, 'offer'::text])),
+  add constraint ride_requests_proposed_fare_check check (proposed_fare > 0);
 create table public.driver_offers(id uuid primary key default gen_random_uuid(), ride_request_id uuid,
   driver_id uuid, proposed_fare numeric not null, status text default 'pending',
   expires_at timestamptz default now() + interval '1 minute');

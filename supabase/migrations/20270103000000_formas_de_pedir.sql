@@ -40,6 +40,11 @@ revoke all on function public.ride_request_modes_on_v1(uuid, uuid, text) from pu
 
 alter table public.ride_requests alter column proposed_fare drop not null;
 
+-- La restricción viva solo admite 'fixed' y 'offer' (se creó fuera de las migraciones del repositorio).
+alter table public.ride_requests drop constraint if exists ride_requests_pricing_mode_check;
+alter table public.ride_requests add constraint ride_requests_pricing_mode_check
+  check (pricing_mode = any (array['fixed'::text, 'offer'::text, 'driver_offer'::text]));
+
 -- Sin precio solo mientras se busca (o si nunca se llegó a aceptar una oferta).
 alter table public.ride_requests drop constraint if exists ride_requests_precio_check;
 alter table public.ride_requests add constraint ride_requests_precio_check check (
@@ -158,10 +163,17 @@ select pg_temp.patch_fn('select_ride_offer(uuid)',
 
 -- Asignación a mano: sin precio aceptado no se asigna, salvo que el administrador escriba la tarifa.
 select pg_temp.patch_fn('admin_assign_ride(uuid,uuid,numeric)',
-  'if v_passenger_id is null then raise exception ''Solicitud no disponible''; end if;',
-  'if v_passenger_id is null then raise exception ''Solicitud no disponible''; end if;
-  if v_fare is null then
-    raise exception ''Este viaje todavía no tiene precio: el conductor debe enviar su oferta.'';
+  $a$  if v_passenger_id is null then
+    raise exception 'Solicitud no disponible';
   end if;
-  update public.ride_requests set proposed_fare = v_fare, status = ''driver_selected''
-   where id = p_ride_request_id and pricing_mode = ''driver_offer'';');
+$a$, $b$  if v_passenger_id is null then
+    raise exception 'Solicitud no disponible';
+  end if;
+
+  if v_fare is null then
+    raise exception 'Este viaje todavía no tiene precio: el conductor debe enviar su oferta.';
+  end if;
+
+  update public.ride_requests set proposed_fare = v_fare, status = 'driver_selected'
+   where id = p_ride_request_id and pricing_mode = 'driver_offer';
+$b$);

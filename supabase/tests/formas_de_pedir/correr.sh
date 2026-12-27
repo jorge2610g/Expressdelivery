@@ -16,7 +16,7 @@ def() { python3 -I "$aqui/extraer.py" "$m/$1" "$2"; }
   def 20261203220000_extra_moto_trips_preview_test.sql guard_extra_moto_trip
   def 20261207201000_rain_surcharge_preview_only.sql apply_rain_surcharge
   def 20261112160000_driver_offers_require_online.sql select_ride_offer
-  def 036_audit_sandbox_admin_dispatch.sql admin_assign_ride
+  cat "$aqui/admin_assign_ride_viva.sql"
   cat "$aqui/triggers.sql" "$m/20270103000000_formas_de_pedir.sql" "$aqui/prueba.sql"
 } > "$d/todo.sql"
 chmod 644 "$d/todo.sql"
