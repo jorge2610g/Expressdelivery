@@ -40,7 +40,7 @@ const CARD_PROMPT_NEW = [
 // El texto base solo describe la licencia de Bolivia: en la de Chile el vencimiento tiene otro nombre.
 const LICENSE_PROMPT = [
   'LICENCIA DE CONDUCIR DE CHILE: también puedes recibir esta licencia (country CL, document_type licencia_conducir). El document_number es el RUN con su dígito verificador.',
-  'No dice «vencimiento»: expiry_date es la «FECHA DE CONTROL» (o «PRÓXIMO CONTROL»), hasta cuando vale la licencia. issue_date es la «FECHA ÚLTIMO CONTROL». No las confundas: la fecha de control es posterior a la del último control. En Chile las fechas van día, mes y año, y el mes puede venir con letras (por ejemplo 26 OCT 2031).',
+  'No dice «vencimiento»: expiry_date es la «FECHA DE CONTROL» (o «PRÓXIMO CONTROL»), hasta cuando vale la licencia. issue_date es la «FECHA ÚLTIMO CONTROL». No las confundas: la fecha de control es posterior a la del último control. En Chile las fechas van día, mes y año, y el mes puede venir con letras (por ejemplo 05 ENE 2029).',
   'No uses como vencimiento la fecha de la primera licencia ni la de nacimiento. Si no se lee la fecha de control, devuelve null en expiry_date. Esta licencia puede NO tener fecha de nacimiento: eso es normal.',
 ].join('\n');
 
