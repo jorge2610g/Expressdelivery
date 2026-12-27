@@ -2277,6 +2277,15 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     return true;
   }
 
+  Future<void> _openProfilePhoto() async {
+    final saved = await Navigator.of(context).push<Object?>(MaterialPageRoute(
+        builder: (_) => DriverSetupPage(
+            service: widget.service,
+            editExisting: true,
+            focusSection: 'profile')));
+    if (saved != null && mounted) Navigator.pop(context, saved);
+  }
+
   Widget _documentForm(
     Map<String, dynamic> requirement,
     List<Map<String, dynamic>> source,
@@ -2293,7 +2302,11 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     final reasons = {
       for (final spec in specs) spec.$1: _slotReason(requirement, draft, spec.$1)
     };
-    final anyRejected = states.values.contains('rejected');
+    // Carnet aprobado y solo la foto de perfil rechazada: el carnet sigue
+    // aprobado y la foto se cambia en su propia pantalla, que sí la guarda.
+    final onlyPhoto = locked && identity && states['selfie'] == 'rejected';
+    final anyRejected = states.entries
+        .any((e) => e.value == 'rejected' && !(onlyPhoto && e.key == 'selfie'));
     final anyPending = states.values.contains('pending');
     // Un documento sin partes revisadas por separado se rechaza completo.
     final overall = draft.approved && !anyRejected
@@ -2306,7 +2319,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     final tone = driverDocStateColor(overall, scheme.onSurfaceVariant);
     final showExpiry = _needsExpiry(requirement) ||
         draft.expiryDate != null ||
-        identity;
+        (identity && !locked);
     final perSlotReason = reasons.values.any((r) => r.isNotEmpty);
     final slots = <DriverDocumentFormSlot>[
       for (final spec in specs)
@@ -2334,7 +2347,9 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
                 ? (saving ? null : () => _pickDocument(requirement, spec.$1))
                 : _slotReplaceBlocked(draft, state)
                     ? null
-                    : () => _pickDocument(requirement, spec.$1),
+                    : onlyPhoto && spec.$1 == 'selfie'
+                        ? _openProfilePhoto
+                        : () => _pickDocument(requirement, spec.$1),
             onView: has
                 ? () => _openDocumentPreview(source, id, spec.$1)
                 : null,
@@ -2364,6 +2379,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       },
       showExpiry: showExpiry,
       expiry: draft.expiryDate,
+      expiryRequired: _needsExpiry(requirement),
       onPickExpiry:
           saving || locked ? null : () => _chooseDocumentExpiry(draft),
       docReason: draft.rejected && !perSlotReason ? draft.rejectionReason : null,
@@ -3107,11 +3123,7 @@ class _DriverVehicleDocumentsPageState
 
   /// Falta o está rechazado: primero Socure (si está activo). En revisión o aprobado: solo se consulta.
   Future<void> _openIdentity(Map<String, dynamic> data) async {
-    final (identity, _) = driverIdentityState(
-      documents: _asList(_asMap(data['state'])['documents']),
-      reviewParts: _asMap(_asMap(data['manual_kyc'])['review_parts']),
-      profilePhotoPath: _value(data['profile_photo_path']),
-    );
+    final (identity, _) = driverIdentityStateOf(data);
     final ask = identity == DriverDocState.missing || identity == DriverDocState.rejected;
     final openForm = !ask || await socureFirst(context, data['socure'] as SocureState?);
     if (!mounted) return;

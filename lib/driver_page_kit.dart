@@ -254,8 +254,10 @@ class DriverRow extends StatelessWidget {
     final (bg, fg) = driverToneColors(context, tone);
     final text = PassengerPalette.text(context);
     final muted = PassengerPalette.muted(context);
-    // Con letra grande la etiqueta baja para no estrujar el título.
-    final big = MediaQuery.textScalerOf(context).scale(10) > 12.5;
+    // Con letra grande o pantalla angosta la etiqueta baja para no estrujar el
+    // título.
+    final big = MediaQuery.textScalerOf(context).scale(10) > 12.5 ||
+        MediaQuery.sizeOf(context).width < 350;
     Widget line(String value) => Text(
           value,
           maxLines: fullText ? null : 2,

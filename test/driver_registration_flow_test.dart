@@ -38,6 +38,7 @@ class _Server {
   bool photoSaved = false;
   List<Map<String, dynamic>> documents = [];
   String? savedPhoto;
+  Map<String, dynamic>? identityParts;
 
   Map<String, dynamic> _doc(String id, String code, String label, bool selfie) => {
         'id': id,
@@ -56,6 +57,8 @@ class _Server {
     final path = request.url.path;
     if (path.contains('/object/list/')) return <Object>[];
     switch (path.split('/').last) {
+      case 'driver_kyc_bolivia_review_state':
+        return {'review_parts': identityParts};
       case 'my_driver_onboarding_state':
         return {
           'profile': {
@@ -184,6 +187,7 @@ void main() {
   Future<void> open(WidgetTester tester,
       {Map<String, dynamic>? draft,
       String? focus,
+      Widget? page,
       Size size = const Size(390, 844)}) async {
     results.clear();
     tester.view.physicalSize = size;
@@ -199,7 +203,7 @@ void main() {
           child: TextButton(
             onPressed: () async => results.add(await Navigator.of(context).push<Object?>(
                 MaterialPageRoute(
-                    builder: (_) => DriverSetupPage(
+                    builder: (_) => page ?? DriverSetupPage(
                         service: ExpressService(),
                         editExisting: focus != null,
                         focusSection: focus)))),
@@ -395,6 +399,90 @@ void main() {
     expect(find.byType(DriverGuidedCapturePage), findsOneWidget);
     expect(_server.photoSaved, isFalse);
     await close(tester);
+  });
+
+  group('carnet boliviano y foto de perfil por separado', () {
+    const why = 'Sales con audífonos. Quítatelos y toma otra foto.';
+    const notDoc = 'La foto no muestra este documento. Toma una del original.';
+
+    void identity({required String sides, required String face}) {
+      Map<String, dynamic> part(String slot, String status) => {
+            'path': _path('documents/id1/$slot-1'),
+            'status': status,
+            if (status == 'rejected') 'reason': notDoc,
+          };
+      final parts = {
+        'front': part('front', sides),
+        'back': part('back', sides),
+        'selfie': part('selfie', 'approved'),
+        'profile': {
+          'path': _path('profile/profile-1'),
+          'status': face,
+          if (face == 'rejected') 'reason': why,
+        },
+      };
+      _server
+        ..savedPhoto = _path('profile/profile-1')
+        ..identityParts = parts
+        ..documents = [
+          {
+            'id': 'd1',
+            'requirement_id': 'id1',
+            'document_type': 'identity_card',
+            'document_number': '7654321',
+            'verification_method': 'manual',
+            'status': sides == 'rejected' ? 'rejected' : 'verified',
+            'front_object_path': _path('documents/id1/front-1'),
+            'back_object_path': _path('documents/id1/back-1'),
+            'selfie_object_path': _path('documents/id1/selfie-1'),
+            'review_parts': parts,
+          },
+        ];
+      if (face == 'rejected') {
+        _server.photoRequests = [
+          {'kind': 'profile', 'label': 'Foto de perfil', 'reason': why},
+        ];
+      }
+    }
+
+    testWidgets('solo la foto rechazada: el carnet sigue aprobado y la foto tiene su fila',
+        (tester) async {
+      identity(sides: 'approved', face: 'rejected');
+      await open(tester, page: DriverVehicleDocumentsPage(service: ExpressService()));
+      await tester.tap(find.text('Ahora no'));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('photo-request-profile')), findsOneWidget);
+      expect(find.text('Subir de nuevo'), findsOneWidget);
+      expect(find.text('Frente y reverso'), findsOneWidget);
+      expect(find.text('Aprobado'), findsOneWidget);
+      expect(find.text('Corregir'), findsNothing);
+      await close(tester);
+    });
+
+    testWidgets('desde el carnet aprobado, «Subir de nuevo» abre la pantalla que guarda la foto',
+        (tester) async {
+      identity(sides: 'approved', face: 'rejected');
+      await open(tester, focus: 'identity');
+      expect(find.text('Motivo: $why'), findsOneWidget);
+      expect(find.text('Rechazado'), findsOneWidget); // solo la foto, no el carnet
+      await press(tester, find.text('Subir de nuevo'));
+      expect(find.text('Revisión independiente'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Tomar otra foto'), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('carnet rechazado: el motivo ocupa el ancho y los botones van debajo', (tester) async {
+      identity(sides: 'rejected', face: 'pending');
+      await open(tester, focus: 'identity', size: const Size(320, 1200));
+      final reason = find.text('Motivo: $notDoc').first;
+      expect(tester.getSize(reason).width, greaterThan(150));
+      expect(tester.getTopLeft(find.text('Subir de nuevo').first).dy,
+          greaterThan(tester.getBottomLeft(reason).dy));
+      expect(find.text('Vencimiento (opcional)'), findsOneWidget);
+      expect(find.text('Guardar documentos'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    });
   });
 
   testWidgets('moto y auto no se mezclan; falta el servicio, no avanza', (tester) async {
