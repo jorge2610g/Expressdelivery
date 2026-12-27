@@ -43,6 +43,7 @@ PARCHE
   cat "$m/20270108000000_socure_tope_credito_total.sql" "$m/20270108000000_socure_tope_credito_total.sql"
   cat "$m/20270109000000_socure_fotos_carnet.sql" "$m/20270109000000_socure_fotos_carnet.sql"
   cat "$m/20270110000000_socure_probar_con_produccion.sql" "$m/20270110000000_socure_probar_con_produccion.sql"
+  cat "$m/20270111000000_socure_tras_rechazo.sql" "$m/20270111000000_socure_tras_rechazo.sql"
   cat "$aqui/prueba.sql"
 } > "$d/todo.sql"
 chmod 644 "$d/todo.sql"
