@@ -32,9 +32,15 @@ def() { python3 -I "$aqui/extraer.py" "$m/$1" "$2"; }
   def 20261123280000_trip_integrity_phase1_2.sql trip_integrity_on_complete
   def 20261231140000_adicionales_barrios_y_demanda.sql driver_zone_extra_quote_v1
   def 20261223100000_ganancia_del_dia_con_cupon.sql my_driver_daily_income
+  # Como están vivas: 20261203170000 les cambió la comparación del servicio.
+  def 20261203170000_championship_service_groups.sql championship_service_keys
+  def 20261203170000_championship_service_groups.sql championship_service_matches
+  {
   def 20261130180000_championship_goals_and_finalize.sql championship_standings_v1
   def 20261123250000_admin_driver_championship_ranking.sql admin_driver_championship_ranking
   def 20261123270000_admin_driver_championship_driver_trips.sql admin_driver_championship_driver_trips
+  } | sed -E 's/r\.category = (v_service|v_champ\.service_key)/public.championship_service_matches(\1, r.category)/g'
+  cat "$aqui/driver_level_compute_viva.sql"
   cat "$aqui/triggers.sql" "$aqui/triggers_b.sql"
 } > "$d/base.sql"
 # Fase A sola y después con la fase B encima: las pruebas de la A tienen que seguir pasando.

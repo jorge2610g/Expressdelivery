@@ -291,7 +291,8 @@ select pg_temp.patch_fn('advance_trip(uuid,text)',
                  where t.id=p_trip_id and q.pricing_mode='agreed') then
     update public.trips set status='completed', completed_at=now() where id=p_trip_id;
     insert into public.trip_status_history(trip_id,status,changed_by) values(p_trip_id,'completed',auth.uid());
-    update public.driver_profiles set completed_trips=completed_trips+1, online_status='online', updated_at=now()
+    update public.driver_profiles set completed_trips=completed_trips+1, updated_at=now(),
+           online_status=case when public.driver_has_active_trip(v_driver) then 'busy' else 'online' end
      where id=v_driver;
     insert into public.notifications(user_id,title,body,type) values
       (v_passenger,'Viaje finalizado','Ya puedes calificar al conductor.','trip_status'),
@@ -343,13 +344,25 @@ select pg_temp.patch_fn('my_driver_daily_income(text,timestamptz,timestamptz)',
   $a$where t.driver_id=v_uid and t.status='completed'$a$,
   $b$where t.driver_id=v_uid and t.status='completed' and rr.pricing_mode is distinct from 'agreed'$b$);
 select pg_temp.patch_fn('championship_standings_v1(uuid,timestamptz)',
-  $a$and (v_champ.service_key = '*' or r.category = v_champ.service_key))$a$,
-  $b$and (v_champ.service_key = '*' or r.category = v_champ.service_key)
+  $a$and (v_champ.service_key = '*' or public.championship_service_matches(v_champ.service_key, r.category)))$a$,
+  $b$and (v_champ.service_key = '*' or public.championship_service_matches(v_champ.service_key, r.category))
           and r.pricing_mode is distinct from 'agreed')$b$);
 select pg_temp.patch_fn('admin_driver_championship_ranking(uuid,text)',
-  $a$and (v_service = '*' or r.category = v_service))$a$,
-  $b$and (v_service = '*' or r.category = v_service)
+  $a$and (v_service = '*' or public.championship_service_matches(v_service, r.category)))$a$,
+  $b$and (v_service = '*' or public.championship_service_matches(v_service, r.category))
           and r.pricing_mode is distinct from 'agreed')$b$);
 select pg_temp.patch_fn_veces('admin_driver_championship_driver_trips(uuid,uuid,text)',
-  $a$and (v_service = '*' or r.category = v_service)$a$,
-  $b$and (v_service = '*' or r.category = v_service) and r.pricing_mode is distinct from 'agreed'$b$, 2);
+  $a$and (v_service = '*' or public.championship_service_matches(v_service, r.category))$a$,
+  $b$and (v_service = '*' or public.championship_service_matches(v_service, r.category)) and r.pricing_mode is distinct from 'agreed'$b$, 2);
+
+-- Nivel del conductor: tampoco suma viajes. Y como se acepta sin ofertar, avisarle de uno de estos
+-- viajes no cuenta en su «Respuesta a solicitudes»: aceptarlo le bajaría el porcentaje.
+select pg_temp.patch_fn('driver_level_compute(uuid,text)',
+  $a$and t.status = 'completed' and t.channel = v_channel and coalesce(t.completed_at, t.created_at) >= v_ws;$a$,
+  $b$and t.status = 'completed' and t.channel = v_channel and coalesce(t.completed_at, t.created_at) >= v_ws
+     and not exists (select 1 from public.ride_requests q where q.id = t.ride_request_id and q.pricing_mode = 'agreed');$b$);
+select pg_temp.patch_fn('driver_level_compute(uuid,text)',
+  $a$and n.metadata->>'ride_request_id' ~* '^[0-9a-f-]{36}$'$a$,
+  $b$and n.metadata->>'ride_request_id' ~* '^[0-9a-f-]{36}$'
+       and not exists (select 1 from public.ride_requests q
+                        where q.id::text = lower(n.metadata->>'ride_request_id') and q.pricing_mode = 'agreed')$b$);

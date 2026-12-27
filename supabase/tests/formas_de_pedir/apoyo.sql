@@ -112,3 +112,6 @@ create function public.trip_integrity_evaluate(p uuid) returns jsonb language pl
 begin perform set_config('test.revisado','si',false); return '{}'::jsonb; end $$;
 create function public.admin_environment_allowed(text) returns boolean language sql stable as $$ select true $$;
 create function public.admin_access_context() returns jsonb language sql stable as $$ select '{}'::jsonb $$;
+
+-- Solo para que exista el tipo que usa driver_level_compute.
+create table if not exists public.driver_level_settings(id boolean primary key);
