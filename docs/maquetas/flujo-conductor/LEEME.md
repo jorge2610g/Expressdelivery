@@ -21,7 +21,7 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 | 11 | Avisos al conectarse: documentos, suscripción, deuda, videos, Moto Plus, WhatsApp, GPS, zona, revisión y suspensión | `_toggleOnline`, `_chooseMotoMode`, `_checkIntegrityStatus`, `_showSubscriptionExpiredDialog` (`lib/video_style_home.dart`), `lib/driver_blocker_actions.dart`, `lib/whatsapp_verification_gate.dart` | **En la app** desde el 2026-12-22 (`lib/driver_notice_sheet.dart`) |
 | 12 | Calor y adicionales en un solo mapa (claro y oscuro) | `lib/driver_zone_extras.dart`, `lib/driver_zone_extras_ui.dart` | **Aprobada** (2026-12-25). En `generador/adicionales.py` y `generador/barriose/` |
 
-**Verificación con Socure (solo Chile, 2026-12-27):** en el registro aparece «Verifica tu identidad» encima de «Carga tu documento» solo con la función activa; abre `lib/socure_verification_page.dart`. Pantallas 9 «Registro en Chile» a «Identidad verificada» (al final de la sección). También sale encima de las fotos al tocar «Documento de identidad → Corregir».
+**Verificación con Socure (solo Chile, 2026-12-27):** en el registro aparece «Verifica tu identidad» encima de «Carga tu documento» solo con la función activa; abre `lib/socure_verification_page.dart`. Pantallas 9 «Registro en Chile» a «Identidad verificada» (al final de la sección). También al tocar «Documento de identidad → Corregir». Las fotos a mano no se ven hasta que Socure falla, no responde, llega al límite o termina.
 
 ## Pantalla 1: Inicio, modelo A
 

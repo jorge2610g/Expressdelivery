@@ -164,6 +164,9 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     return s.isEmpty ? fallback : s;
   }
 
+  /// Con Socure delante, el botón de guardar fotos no se muestra.
+  bool _manualIdentityShown = false;
+
   bool get _focusedEdit =>
       widget.editExisting && (widget.focusSection?.trim().isNotEmpty ?? false);
 
@@ -1447,23 +1450,30 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     }
   }
 
-  /// Solo conductores de Chile sin aprobar y con la función activa; si no, no ocupa nada.
-  List<Widget> _socureEntry() => [
-        if (countryCode?.toUpperCase() == 'CL' && approval != 'approved')
-          SocureVerificationEntry(zoneId: zoneId),
-      ];
+  /// En Chile, sin aprobar y con la función activa, primero va Socure y las fotos a mano quedan de respaldo.
+  Widget _withSocure(Widget manual) =>
+      countryCode?.toUpperCase() == 'CL' && approval != 'approved'
+          ? SocureVerificationEntry(
+              zoneId: zoneId,
+              manual: manual,
+              onManual: (shown) {
+                if (mounted && shown != _manualIdentityShown) {
+                  setState(() => _manualIdentityShown = shown);
+                }
+              },
+            )
+          : manual;
 
   Widget _profileStep() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      ..._socureEntry(),
-      _UploadTile(
+      _withSocure(_UploadTile(
         icon: Icons.badge_outlined,
         title: 'Carga tu documento',
         subtitle: 'Frente, reverso y una fotografía facial.',
         complete: profilePhotoPath?.isNotEmpty == true,
         onTap: saving ? null : _captureManualIdentity,
-      ),
+      )),
       const SizedBox(height: 12),
       if (countryCode != null && zoneId != null)
         _InfoLine(icon: Icons.pin_drop_outlined,
@@ -1473,14 +1483,8 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   Widget _focusedIdentityStep() {
     final targets = _focusedTargets();
     if (targets.isEmpty) return _profileStep();
-    // Al corregir un carnet rechazado también se ofrece Socure.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ..._socureEntry(),
-        _documentsStep(only: targets, focused: true),
-      ],
-    );
+    // Al corregir un carnet rechazado también va primero Socure.
+    return _withSocure(_documentsStep(only: targets, focused: true));
   }
 
   // Profile photographs have their own upload and save flow. They must not
@@ -2603,6 +2607,12 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
               !draft.renewalRequested;
         });
         if (!editable || pendingOnly) return null;
+        if (widget.focusSection == 'identity' &&
+            countryCode?.toUpperCase() == 'CL' &&
+            approval != 'approved' &&
+            !_manualIdentityShown) {
+          return null;
+        }
         action = _saveFocusedDocuments;
         label = 'Guardar documentos';
         enabled = complete && changed;

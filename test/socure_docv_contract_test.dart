@@ -56,10 +56,10 @@ void main() {
 
   test('Socure sale en el registro y también al corregir el carnet', () {
     final setup = read('lib/driver_setup.dart');
-    expect(RegExp(r'\.\.\._socureEntry\(\)').allMatches(setup).length, 2);
+    expect('_withSocure('.allMatches(setup).length, 3); // definición y dos usos
     final focused = setup.substring(setup.indexOf('Widget _focusedIdentityStep()'),
         setup.indexOf('Widget _focusedProfilePhotoStep()'));
-    expect(focused, contains('..._socureEntry()'));
+    expect(focused, contains('_withSocure('));
   });
 
   test('start: la base decide quién puede y no filtra la respuesta', () {

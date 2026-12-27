@@ -38,6 +38,9 @@ PARCHE
       "$m/20261226050000_driver_renewal_auto_verification.sql"
   # Dos veces: la migración se puede volver a aplicar encima.
   cat "$m/20270105000000_socure_conductores_chile.sql" "$m/20270105000000_socure_conductores_chile.sql"
+  # Tope: la definición vigente es la del crédito total (también se puede volver a aplicar).
+  cat "$m/20270107000000_socure_tope_y_precio.sql"
+  cat "$m/20270108000000_socure_tope_credito_total.sql" "$m/20270108000000_socure_tope_credito_total.sql"
   cat "$aqui/prueba.sql"
 } > "$d/todo.sql"
 chmod 644 "$d/todo.sql"

@@ -1,5 +1,5 @@
 {
- "huella": "c9098792214f5c6a6597083714bd0b9d6c944bf1f216755896f0c6877536bc68",
+ "huella": "a1074629e9db03232f4139594758166883a427354c18a32f305fb0b31d96ae2c",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -5487,6 +5487,9 @@
    "socure_docv_checks"
   ],
   "socure_docv_reserve_v1": [
+   "socure_docv_checks"
+  ],
+  "socure_docv_within_budget_v1": [
    "app_settings",
    "socure_docv_checks"
   ],

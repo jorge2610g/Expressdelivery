@@ -15,7 +15,8 @@ typedef SocureState = ({String? status});
 Future<SocureState?> loadSocureState(String? zoneId) async {
   try {
     final data = await Supabase.instance.client
-        .rpc('my_socure_docv_state_v1', params: {'p_zone': zoneId});
+        .rpc('my_socure_docv_state_v1', params: {'p_zone': zoneId})
+        .timeout(const Duration(seconds: 10));
     if (data is! Map || data['available'] != true) return null;
     return (status: data['status']?.toString());
   } catch (_) {
@@ -27,7 +28,8 @@ Future<SocureState?> loadSocureState(String? zoneId) async {
 Future<String?> startSocure(String? zoneId) async {
   try {
     final res = await Supabase.instance.client.functions
-        .invoke('socure-docv-start', body: {'zone_id': zoneId});
+        .invoke('socure-docv-start', body: {'zone_id': zoneId})
+        .timeout(const Duration(seconds: 30));
     final data = res.data;
     final url = data is Map ? data['capture_url']?.toString() : null;
     final uri = url == null ? null : Uri.tryParse(url);
@@ -99,15 +101,28 @@ String socureMessage(String? code) {
   }
 }
 
-/// Entrada en el registro del conductor. No ocupa nada si no está disponible.
+/// Las fotos a mano (`manual`) solo salen si Socure no está disponible o falla, si no responde, si se acabó
+/// el límite, o cuando ya terminó (la comparación de la cara todavía necesita la foto del carnet).
+bool socureNeedsManual(SocureState? state, {bool fallback = false}) =>
+    state == null ||
+    fallback ||
+    !(state.status == null || state.status!.isEmpty || state.status == 'pending');
+
+/// Entrada en el registro del conductor. Si no está disponible, solo muestra `manual`.
 class SocureVerificationEntry extends StatefulWidget {
   final String? zoneId;
   final Future<SocureState?> Function(String? zoneId) load;
   final Future<String?> Function(String? zoneId) start;
+  final Widget manual;
+
+  /// Avisa si las fotos a mano están a la vista.
+  final ValueChanged<bool>? onManual;
 
   const SocureVerificationEntry({
     super.key,
     required this.zoneId,
+    required this.manual,
+    this.onManual,
     this.load = loadSocureState,
     this.start = startSocure,
   });
@@ -118,6 +133,8 @@ class SocureVerificationEntry extends StatefulWidget {
 
 class _SocureVerificationEntryState extends State<SocureVerificationEntry> {
   SocureState? _state;
+  bool _loaded = false;
+  bool _fallback = false;
 
   @override
   void initState() {
@@ -134,8 +151,17 @@ class _SocureVerificationEntryState extends State<SocureVerificationEntry> {
   Future<void> _load() async {
     final zone = widget.zoneId;
     final state = await widget.load(zone);
-    if (mounted && zone == widget.zoneId) setState(() => _state = state);
+    if (!mounted || zone != widget.zoneId) return;
+    setState(() {
+      _state = state;
+      _loaded = true;
+    });
+    _notify();
   }
+
+  bool get _manual => _loaded && socureNeedsManual(_state, fallback: _fallback);
+
+  void _notify() => widget.onManual?.call(_manual);
 
   Future<void> _open() async {
     await Navigator.of(context).push<void>(MaterialPageRoute(
@@ -143,6 +169,7 @@ class _SocureVerificationEntryState extends State<SocureVerificationEntry> {
         zoneId: widget.zoneId,
         load: widget.load,
         start: widget.start,
+        onFallback: () => _fallback = true,
       ),
     ));
     if (mounted) await _load();
@@ -150,27 +177,33 @@ class _SocureVerificationEntryState extends State<SocureVerificationEntry> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_loaded) return const ExpressSkeleton(ExpressSkeletonKind.detail);
     final state = _state;
-    if (state == null) return const SizedBox.shrink();
+    if (state == null) return widget.manual;
     final v = socureView(state.status);
-    final title = state.status == 'accepted'
-        ? 'Identidad verificada'
-        : 'Verifica tu identidad';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: ExpressSpace.md),
-      child: Card(
-        key: const Key('socure-entry'),
-        margin: EdgeInsets.zero,
-        child: ListTile(
-          leading: Icon(v.icon, color: v.color),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
-          subtitle: Text(state.status == 'accepted'
-              ? 'Sube igual las fotos de tu documento para completar el registro.'
-              : v.text),
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: _open,
+    final accepted = state.status == 'accepted';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: ExpressSpace.md),
+          child: Card(
+            key: const Key('socure-entry'),
+            margin: EdgeInsets.zero,
+            child: ListTile(
+              leading: Icon(v.icon, color: v.color),
+              title: Text(accepted ? 'Identidad verificada' : 'Verifica tu identidad',
+                  style: const TextStyle(fontWeight: FontWeight.w900)),
+              subtitle: Text(accepted
+                  ? 'Falta la foto de tu carnet para compararla con tu cara.'
+                  : v.text),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: _open,
+            ),
+          ),
         ),
-      ),
+        if (_manual) widget.manual,
+      ],
     );
   }
 }
@@ -180,11 +213,15 @@ class SocureVerificationPage extends StatefulWidget {
   final Future<SocureState?> Function(String? zoneId) load;
   final Future<String?> Function(String? zoneId) start;
 
+  /// Socure no se pudo iniciar o no respondió: quien abre muestra las fotos a mano.
+  final VoidCallback? onFallback;
+
   const SocureVerificationPage({
     super.key,
     required this.zoneId,
     this.load = loadSocureState,
     this.start = startSocure,
+    this.onFallback,
   });
 
   @override
@@ -237,7 +274,20 @@ class _SocureVerificationPageState extends State<SocureVerificationPage>
       _starting = false;
       _error = failure;
     });
-    if (failure == null) await _loadStatus();
+    if (failure == null) {
+      await _loadStatus();
+    } else {
+      widget.onFallback?.call();
+    }
+  }
+
+  /// «Ya terminé»: si sigue sin respuesta, no se deja al conductor esperando.
+  Future<void> _check() async {
+    await _loadStatus();
+    if (!mounted || _status != 'pending') return;
+    widget.onFallback?.call();
+    setState(() => _error =
+        'Todavía no hay respuesta. Espera un momento o vuelve y carga las fotos de tu carnet.');
   }
 
   ButtonStyle _buttonStyle(Color background, Color foreground) =>
@@ -324,7 +374,7 @@ class _SocureVerificationPageState extends State<SocureVerificationPage>
                       height: 52,
                       child: FilledButton(
                         style: _buttonStyle(ExpressColors.raised, ExpressColors.text),
-                        onPressed: _loading ? null : _loadStatus,
+                        onPressed: _loading ? null : _check,
                         child: Text(
                           'Ya terminé, revisar resultado',
                           style: ExpressType.bodyStrong,
