@@ -26,6 +26,7 @@ class _MarketplaceMerchantCataloguePageState
  extends State<MarketplaceMerchantCataloguePage> {
  late Future<Map<String,dynamic>> future;
  bool saving=false;
+ bool _opening=false;
  String _query='';
  String _filter='all';
  @override void initState(){super.initState();_refresh();}
@@ -51,13 +52,18 @@ class _MarketplaceMerchantCataloguePageState
      SnackBar(content:Text(friendlyActionError('No se pudo cambiar el estado', e))));}
    finally{if(mounted)setState(()=>saving=false);}
  }
- /// Con el interruptor encendido el lápiz abre el editor completo; si está apagado
- /// (o falla la consulta) sigue el diálogo de siempre.
- Future<bool> _openFullEditor(Map<String,dynamic> item)async{
+ /// Con el interruptor encendido «Nuevo producto» y el lápiz abren el editor
+ /// completo; si está apagado (o falla la consulta) sigue el diálogo de siempre.
+ Future<bool> _openFullEditor(Map<String,dynamic>? item)async{
    if(widget.debugState!=null)return false;
    final data=await (widget.service??ExpressService())
-     .marketplaceProductEditorGet(widget.merchantId,item['id']?.toString());
+     .marketplaceProductEditorGet(widget.merchantId,item?['id']?.toString());
    if(data['feature_enabled']!=true||!mounted)return false;
+   if(item==null&&((data['categories'] as List?)??const []).isEmpty){
+     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+       content:Text('Crea una categoría antes de subir el primer producto.')));
+     return true;
+   }
    final saved=await Navigator.push<bool>(context,MaterialPageRoute(
      builder:(_)=>RUi.themed(RestaurantProductEditorPage(
        merchantId:widget.merchantId,data:data,service:widget.service))));
@@ -65,8 +71,11 @@ class _MarketplaceMerchantCataloguePageState
    return true;
  }
  Future<void> _edit(Map<String,dynamic>? item,String currency)async{
-   if(item!=null&&await _openFullEditor(item))return;
-   if(!mounted)return;
+   // Un segundo toque mientras se consulta no abre otra pantalla.
+   if(_opening)return;
+   _opening=true;
+   final full=await _openFullEditor(item).whenComplete(()=>_opening=false);
+   if(full||!mounted)return;
    final name=TextEditingController(text:item?['name']?.toString()??'');
    final description=TextEditingController(text:item?['description']?.toString()??'');
    final price=TextEditingController(text:item?['price']?.toString()??'');
