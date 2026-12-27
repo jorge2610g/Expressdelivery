@@ -148,9 +148,14 @@ export function findRut(data, isRut) {
     ?? search(/(?<![\d.])(\d{1,2}\.?\d{3}\.?\d{3}-[\dK])(?![\dA-Z])/g);
 }
 
-// Dónde vienen números, sin sus valores: sirve para el registro cuando no se encuentra el RUT.
-export const numberShapes = (data) => texts(data).filter(([, v]) => (v.match(/\d/g) ?? []).length >= 6).slice(0, 25)
-  .map(([path, v]) => `${path}=${v.slice(0, 100).replace(/\d/g, '9').replace(/\p{L}/gu, 'A')}`);
+// RUT leído por Gemini en las fotos que Socure ya aprobó (`read`: parseGeminiResponse). Solo si es seguro: un carnet
+// de Chile, con el nombre que leyó Socure y un RUT válido.
+export function rutFromReading(read, socureName, isRut) {
+  const d = read?.ok ? read.data : null;
+  if (!d?.is_identity_document || d.country !== 'CL' || !['cedula_identidad', 'cedula_extranjero'].includes(d.document_type)) return null;
+  if (!(d.confidence.number >= 0.8) || nameContradicts(`${d.given_names ?? ''} ${d.surnames ?? ''}`, socureName)) return null;
+  return findRut({ personalNumber: d.number }, isRut);
+}
 
 export const PHOTO_SLOTS = ['front', 'back', 'selfie'];
 export const MAX_ZIP_BYTES = 40 * 1024 * 1024;

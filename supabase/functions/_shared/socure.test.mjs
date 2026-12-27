@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  extractCaptureUrl, findRut, nameContradicts, numberShapes, pickPhotos, pickRut, readEvaluation, socureConfig, wantedPhoto, webhookEnvironments,
+  extractCaptureUrl, findRut, nameContradicts, rutFromReading, pickPhotos, pickRut, readEvaluation, socureConfig, wantedPhoto, webhookEnvironments,
 } from './socure.mjs';
 import { validateRut } from '../document-review-run/document_logic.mjs';
 
@@ -96,7 +96,20 @@ test('RUT del titular: de las líneas del reverso, el código de barras o el nú
   assert.equal(rut({ documentNumber: '123456785', dob: '1980-01-01', expirationDate: '20300101' }), null);
   assert.equal(rut({ personalNumber: '12345678-9' }), null);
   assert.equal(rut(null), null);
-  assert.deepEqual(numberShapes({ documentNumber: 'A12345678', firstName: 'JUAN' }), ['documentNumber=A99999999']);
+});
+
+test('RUT leído en las fotos aprobadas: solo si es un carnet de Chile, del mismo nombre y con RUT válido', () => {
+  const data = { is_identity_document: true, country: 'CL', document_type: 'cedula_extranjero', number: '12.345.678-5',
+    given_names: 'JUAN CARLOS', surnames: 'PÉREZ SOTO', confidence: { number: 0.95 } };
+  const rut = (change = {}, name = 'JUAN CARLOS PEREZ SOTO') => rutFromReading({ ok: true, data: { ...data, ...change } }, name, validateRut);
+  assert.equal(rut(), '12345678-5');
+  assert.equal(rut({ number: '12.345.678-9' }), null);
+  assert.equal(rut({ number: 'A12345678' }), null);
+  assert.equal(rut({ country: 'BO' }), null);
+  assert.equal(rut({ document_type: 'licencia_conducir' }), null);
+  assert.equal(rut({ confidence: { number: 0.5 } }), null);
+  assert.equal(rut({}, 'MARIA GONZALEZ DIAZ'), null);
+  assert.equal(rutFromReading({ ok: false, error: 'blocked' }, 'JUAN', validateRut), null);
 });
 
 test('fotos del ZIP: hacen falta las tres y solo valen imágenes de la carpeta del conductor', () => {
