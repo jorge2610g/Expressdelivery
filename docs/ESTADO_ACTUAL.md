@@ -19,6 +19,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 - Rama `claude/maqueta-formas-de-pedir` (PR #1264). Fase A programada: «Precio fijo» solo con motivo; con `ride_request_modes_enabled`, ofrecer menos de lo sugerido y «Tarifa propuesta por el conductor» (`pricing_mode = driver_offer`).
 - Falta, con permiso del propietario: aplicar `20270103000000_formas_de_pedir` (antes de publicar la app: sin ella el interruptor no llega y no se puede pedir sin precio), aplicar después `20270104000000_pedir_sin_destino`, desplegar `express-push-dispatch` y unir. El panel no muestra todavía el interruptor ni se revisó cómo pinta un viaje sin precio.
+- Panel: `20270106000000_panel_formas_de_pedir` (sin aplicar) adapta sus funciones; va después de las dos anteriores. Falta que el panel mande la tarifa a `admin_service_action_v1` (`p_fare`), solo cuando esta migración esté aplicada.
 - Un conductor con una app anterior ve una solicitud sin precio con monto 0: «Aceptar» falla y sus botones «+ monto» ofrecerían solo ese paso. Publicar la app a los conductores antes de encender el interruptor en Producción.
 - Fase B programada en la misma rama: «Pedir sin destino» (`pricing_mode = agreed`), mismo interruptor. Aceptar asigna el viaje y exige plan vigente; no cuenta para metas, retos, referidos, campeonato ni ingresos del día.
 - Antes de aplicar, comparar con la base real las definiciones que parchea la migración de la fase B. El panel mostraría «$ 0» y «Destino» en un viaje sin destino.

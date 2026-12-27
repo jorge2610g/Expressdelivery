@@ -48,7 +48,16 @@ cat "$d/base.sql" "$m/20270103000000_formas_de_pedir.sql" "$aqui/prueba.sql" > "
 { sed "/^create role /d" "$d/base.sql"
   cat "$m/20270103000000_formas_de_pedir.sql" "$m/20270104000000_pedir_sin_destino.sql" \
     "$aqui/prueba.sql" "$aqui/prueba_sin_destino.sql"; } > "$d/todo_b.sql"
-chmod 644 "$d/todo.sql" "$d/todo_b.sql"
+# Las funciones del panel, como están vivas, con la migración que las adapta.
+{ sed "/^create role anon/d;/^create role authenticated/d" "$d/base.sql"
+  cat "$aqui/apoyo_panel.sql" "$aqui/panel_vivas.sql"
+  cat "$m/20270103000000_formas_de_pedir.sql" "$m/20270104000000_pedir_sin_destino.sql" \
+    "$m/20270106000000_panel_formas_de_pedir.sql"
+  # Ayudas y datos inventados de las pruebas anteriores, sin sus casos.
+  sed '/^select t\.ok(enabled/,$d' "$aqui/prueba.sql"
+  sed -n '/^create function t.sin_destino(/,/^end \$\$;/p' "$aqui/prueba_sin_destino.sql"
+  cat "$aqui/prueba_panel.sql"; } > "$d/todo_c.sql"
+chmod 644 "$d/todo.sql" "$d/todo_b.sql" "$d/todo_c.sql"
 $como "$bin/initdb" -D "$d/datos" -A trust >/dev/null
 $como "$bin/pg_ctl" -D "$d/datos" -o "-k $d -h ''" -l "$d/registro" -w start >/dev/null
 trap '$como "$bin/pg_ctl" -D "$d/datos" -w stop >/dev/null; rm -rf "$d"' EXIT
@@ -56,6 +65,8 @@ sql() { $como psql -X -q -h "$d" -v ON_ERROR_STOP=1 "$@"; }
 sql -d postgres -f "$d/todo.sql"
 sql -d postgres -c "create database fase_b"
 sql -d fase_b -f "$d/todo_b.sql"
+sql -d postgres -c "create database panel"
+sql -d panel -f "$d/todo_c.sql"
 # Dos conductores aceptan a la vez: el primero queda asignado y el segundo recibe error.
 acepta() { echo "begin; select set_config('test.uid','00000000-0000-0000-0000-0000000000$1',true); select public.driver_accept_agreed_ride_v1((select id from t.dos),'preview'); select pg_sleep($2); commit;"; }
 acepta c1 2 | sql -d fase_b >/dev/null & uno=$!
