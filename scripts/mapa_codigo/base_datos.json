@@ -1,5 +1,5 @@
 {
- "huella": "858c5e451ba80733aeba3792a1b9d08395b64c6bf879d98e32d3f2e15f648486",
+ "huella": "445c5476462ff9e85edae69af11c282c260c0328052e9572f60be54ca39cd9c7",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -5642,6 +5642,9 @@
   ],
   "trg_driver_vehicle_photo_answered_v1": [
    "driver_profiles"
+  ],
+  "trg_socure_docv_document_rejected": [
+   "socure_docv_checks"
   ],
   "trip_auto_chat_message_v1": [
    "app_settings",

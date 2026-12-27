@@ -207,7 +207,9 @@ select t.rechaza('31', 'driver_license', 'pending');
 select t.ok(not public.driver_renewal_started_v1(t.uid('31')) and not t.marca('31'), 'licencia primero: no marca la cuenta');
 select t.ok(t.espera('31'), 'espera el carnet sin decidir');
 select t.ok(not t.uid('31') = any(public.driver_auto_approval_candidates_v1(10)), 'mientras espera no ocupa la cola');
+select t.socure('31', 'accepted'); -- el carnet rechazado se verifica otra vez
 select t.rechaza('31', 'identity_card', 'pending');
+select t.numero('31', true);
 select t.ok(public.driver_renewal_started_v1(t.uid('31')), 'con todo corregido corre sola');
 select t.ok(t.uid('31') = any(public.driver_auto_approval_candidates_v1(10)), 'y entra en la cola');
 select t.ok(t.evalua('31')->>'decision' = 'approved', 'licencia y luego carnet: aprobado');
@@ -270,3 +272,13 @@ select t.ok(not t.termina('46', p_rut => 'falla'), 'fallo al guardar: no rompe n
 select t.ok((select status = 'accepted' and number_hmac = 'hm46'
   from public.socure_docv_checks where user_id = t.uid('46')), 'si no se puede guardar, el resultado queda');
 select t.ok(not has_function_privilege('authenticated', 'public.socure_docv_finish_v1(uuid, jsonb, text)', 'execute'), 'solo el servidor');
+
+-- 15. Rechazan un carnet ya aprobado con Socure: vuelve a Socure y la aprobación anterior no cuenta.
+select set_config('test.uid', t.uid('41')::text, false);
+select t.ok((public.socure_docv_current_v1(t.uid('41'))).status = 'accepted', 'antes del rechazo vale');
+select t.rechaza('41', 'driver_license');
+select t.ok(public.my_socure_docv_state_v1()->>'status' = 'accepted', 'rechazar la licencia no la toca');
+select t.rechaza('41', 'identity_card');
+select t.ok(public.my_socure_docv_state_v1() = '{"available": true, "status": "error"}', 'se repite Socure, sin fotos ni guardado');
+select t.rechaza('41', 'identity_card', 'pending');
+select t.ok((public.socure_docv_current_v1(t.uid('41'))).id is null, 'la aprobación anterior ya no cuenta');

@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR pendiente) **Rechazar un carnet verificado con Socure vuelve a abrir Socure.** Antes la aprobación anterior seguía valiendo y salía el formulario. Migración `20270115000000_socure_rechazo_repite`.
 - (PR #1272) **«Pedir sin destino» muestra los puntos de la calle.** Usa la misma pantalla del viaje normal («Confirma el punto de partida»): esquinas y mitades de cuadra hasta 200 m, y el servidor comprueba la distancia. Conserva las motos en el mapa, los servicios, la nota y «Pedir ahora»; con la lupa se puede elegir otra dirección de la zona.
 - (PR pendiente) **Verificado con Socure, no hay formulario.** Al aprobar, el servidor guarda el carnet con el RUT, el vencimiento y las fotos (`socure_docv_finish_v1`, migración `20270114000000_socure_guarda_carnet`) y la app vuelve a la lista. Socure entrega el número de serie de la tarjeta y no el RUT, así que nunca coincidía: el RUT lo lee Gemini en las fotos que Socure ya aprobó. El formulario queda para el registro nuevo, para lo que Socure manda a revisión o si falta el RUT.
 - (PR #1277) **Socure se abre sin la pantalla «Abriendo la cámara…».** El enlace se pide desde la lista, con una barra fina arriba, y la página ya sale con Socure dentro.
