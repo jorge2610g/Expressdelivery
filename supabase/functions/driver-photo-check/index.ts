@@ -1,9 +1,11 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { attemptMessage } from '../_shared/photo_attempts.mjs';
 import { photoMessage } from '../_shared/photo_quality.mjs';
 import { readPhoto } from '../_shared/photo_quality_reader.ts';
 
 // ¿La foto de perfil está bien sacada? La llama el propio conductor (con JWT) para una foto suya recién subida.
-// Responde {ok, accepted, last, message}. Si está apagado o Gemini no responde, accepted = true: sigue como siempre.
+// Responde {ok, accepted, message, wait_minutes}: 5 intentos, 10 minutos de espera y otros 5; nunca pasa a una persona.
+// Si está apagado o Gemini no responde, accepted = true: sigue como siempre.
 // Con la clave interna de la base (Vault) solo prueba una foto y responde qué vio: no guarda ni decide nada.
 // Se despliega sin JWT obligatorio; la sesión se comprueba aquí.
 // No compara caras ni aprueba a nadie: eso sigue en driver-auto-approval-run. Las fotos no se escriben en logs.
@@ -38,14 +40,17 @@ Deno.serve(async (request) => {
   if (begin.reason === 'bad_path') return json({ ok: false, error: 'bad_path' }, 400);
   if (begin.reason === 'disabled') return json({ ok: true, accepted: true, last: false });
 
-  const tooMany = begin.reason === 'too_many';
-  const seen = tooMany ? { status: 'rejected', reasons: ['too_many'] } : await readPhoto(admin, path);
+  if (begin.reason === 'wait') {
+    return json({ ok: true, accepted: false, last: false, wait_minutes: begin.wait_minutes, message: attemptMessage(null, begin) });
+  }
+
+  const seen = await readPhoto(admin, path);
   const { data: saved, error: saveError } = await admin.rpc('driver_photo_check_save_v1', {
     p_user: user, p_path: path, p_status: seen.status, p_reasons: seen.reasons,
   });
   if (saveError || !saved) return json({ ok: false, error: 'save_failed' }, 503);
   return json({
-    ok: true, accepted: saved.accepted === true, last: saved.last === true || tooMany,
-    message: saved.accepted === true ? null : photoMessage(seen.reasons),
+    ok: true, accepted: saved.accepted === true, last: false, wait_minutes: saved.wait_minutes ?? 0,
+    message: saved.accepted === true ? null : attemptMessage(photoMessage(seen.reasons), saved),
   });
 });

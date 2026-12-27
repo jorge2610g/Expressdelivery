@@ -1,5 +1,5 @@
 {
- "huella": "870b443aad5493e75acbd74e771a3a7b37f76c3bfb1b10768e0fc3c8a0374084",
+ "huella": "ce080cfc19166ce4ada3b72332b833d3378cca23e9f77416f3f3d7652592b7d8",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -2807,6 +2807,11 @@
   ],
   "driver_photo_disconnect_v1": [
    "driver_profiles"
+  ],
+  "driver_photo_quality_retry_v1": [
+   "driver_profiles",
+   "driver_renewals",
+   "notifications"
   ],
   "driver_plan_turns_offered_on_v1": [
    "driver_work_modes"

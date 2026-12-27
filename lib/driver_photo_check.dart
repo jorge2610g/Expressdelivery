@@ -5,19 +5,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class DriverPhotoVerdict {
   const DriverPhotoVerdict.accepted()
       : accepted = true,
-        last = false,
+        wait = false,
         message = '';
-  const DriverPhotoVerdict.rejected(this.message, {this.last = false})
+  const DriverPhotoVerdict.rejected(this.message, {this.wait = false})
       : accepted = false;
 
   final bool accepted;
 
-  /// Tercera foto que no cumple: sigue y la mira una persona.
-  final bool last;
+  /// Usó sus 5 intentos: tiene que esperar unos minutos.
+  final bool wait;
   final String message;
-
-  /// ¿Se puede usar esta foto?
-  bool get usable => accepted || last;
 
   static DriverPhotoVerdict from(Object? raw) {
     if (raw is! Map || raw['ok'] != true || raw['accepted'] != false) {
@@ -26,7 +23,7 @@ class DriverPhotoVerdict {
     final message = raw['message']?.toString().trim() ?? '';
     return DriverPhotoVerdict.rejected(
       message.isEmpty ? 'Tómate otra foto con buena luz.' : message,
-      last: raw['last'] == true,
+      wait: raw['wait_minutes'] is num && raw['wait_minutes'] > 0,
     );
   }
 }

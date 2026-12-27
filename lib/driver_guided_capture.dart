@@ -176,6 +176,9 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
   bool _checking = false;
   String? _problem;
 
+  /// Sin intentos por unos minutos: no se ofrece tomar otra.
+  bool _wait = false;
+
   CaptureAssistant? _assistant;
   CaptureAssessment _assessment = CaptureAssessment.searching;
   Timer? _timer;
@@ -398,17 +401,13 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
       verdict = const DriverPhotoVerdict.accepted();
     }
     if (!mounted) return;
-    if (!verdict.usable) {
+    if (!verdict.accepted) {
       setState(() {
         _checking = false;
+        _wait = verdict.wait;
         _problem = verdict.message;
       });
       return;
-    }
-    if (verdict.last) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Usaremos esta foto. La revisará una persona.'),
-      ));
     }
     Navigator.of(context).pop(photo);
   }
@@ -916,8 +915,12 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
     final accept = _checking ? null : _accept;
     final repeat = _dark || problem != null
         ? FilledButton(
-            onPressed: retake,
-            child: label(problem == null ? 'Repetir' : 'Tomar otra foto'),
+            onPressed: _wait ? () => Navigator.of(context).pop() : retake,
+            child: label(problem == null
+                ? 'Repetir'
+                : _wait
+                ? 'Entendido'
+                : 'Tomar otra foto'),
           )
         : OutlinedButton(onPressed: retake, child: label('Repetir'));
     final useLabel = label(_checking ? 'Revisando…' : 'Usar esta foto');
@@ -946,7 +949,11 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
           child: Column(
             children: [
               Text(
-                problem == null ? question : 'Necesitamos otra foto',
+                problem == null
+                    ? question
+                    : _wait
+                    ? 'Espera unos minutos'
+                    : 'Necesitamos otra foto',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 22,
