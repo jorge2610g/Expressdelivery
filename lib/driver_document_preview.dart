@@ -237,9 +237,20 @@ class DriverDocumentSlotRow extends StatelessWidget {
                 minimumSize: const Size(0, 44), shape: shape),
             child: Text(actionLabel),
           );
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Row(
+    final view = has
+        ? TextButton(
+            onPressed: onView,
+            style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
+            child: const Text('Ver'),
+          )
+        : null;
+    // Con motivo, letra grande o pantalla angosta, los botones bajan para no
+    // aplastar el texto.
+    final below = (has && primaryAction) ||
+        (reason?.isNotEmpty ?? false) ||
+        MediaQuery.textScalerOf(context).scale(1) > 1.15 ||
+        MediaQuery.sizeOf(context).width < 380;
+    final row = Row(
         children: [
           InkWell(
             borderRadius: BorderRadius.circular(12),
@@ -267,15 +278,24 @@ class DriverDocumentSlotRow extends StatelessWidget {
               ],
             ),
           ),
-          if (has)
-            TextButton(
-              onPressed: onView,
-              style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
-              child: const Text('Ver'),
-            ),
-          action,
+          if (!below) ...[if (view != null) view, action],
         ],
-      ),
+      );
+    return Padding(
+      padding: EdgeInsets.only(top: below ? 12 : 8),
+      child: below
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                row,
+                const SizedBox(height: 8),
+                Row(children: [
+                  if (view != null) ...[view, const SizedBox(width: 8)],
+                  Expanded(child: action),
+                ]),
+              ],
+            )
+          : row,
     );
   }
 }

@@ -73,6 +73,22 @@ bool isDriverIdentityRequirement(Map<String, dynamic> requirement) {
   );
 }
 
+/// Estado del carnet con los datos de «Vehículo y documentos». Si la foto de
+/// perfil se pide aparte (tiene su propia fila), no marca rechazado el carnet.
+(DriverDocState, List<String>) driverIdentityStateOf(Map<String, dynamic> data) {
+  final parts = _map(_map(data['manual_kyc'])['review_parts']);
+  final asked = (data['photo_requests'] as List<DriverPhotoRequest>? ?? const [])
+      .any((photo) => photo.kind == 'profile');
+  if (asked && _s(_map(parts['selfie'])['status']).toLowerCase() != 'rejected') {
+    parts.remove('profile');
+  }
+  return driverIdentityState(
+    documents: _list(_map(data['state'])['documents']),
+    reviewParts: parts,
+    profilePhotoPath: _s(data['profile_photo_path']),
+  );
+}
+
 /// Una fila por cada documento que pide la zona, con su nombre real.
 /// [documentsByRequirement] usa el id del requisito como llave.
 class DriverZoneDocumentRows extends StatelessWidget {
@@ -168,11 +184,7 @@ List<Widget> driverDocumentsContent(
   final requirements =
       _list(_map(data['catalog'])['document_requirements']);
   final notices = _list(data['expiry_notices']);
-  final (identity, rejected) = driverIdentityState(
-    documents: documents,
-    reviewParts: _map(_map(data['manual_kyc'])['review_parts']),
-    profilePhotoPath: _s(data['profile_photo_path']),
-  );
+  final (identity, rejected) = driverIdentityStateOf(data);
 
   // Fotos pedidas otra vez que no salen en ninguna otra fila (perfil y vehículo).
   final photos = [

@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'design/passenger_palette.dart';
 import 'driver_capture_analysis.dart';
 import 'driver_face_cascade.dart';
 import 'driver_face_detector.dart';
@@ -13,6 +14,7 @@ import 'driver_guided_camera_stub.dart'
     if (dart.library.html) 'driver_guided_camera_web.dart'
     if (dart.library.io) 'driver_guided_camera_native.dart';
 import 'driver_guided_camera_types.dart';
+import 'driver_page_kit.dart';
 import 'driver_photo_check.dart';
 
 export 'driver_guided_camera_types.dart';
@@ -413,16 +415,15 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    switch (_stage) {
-      case _Stage.prep:
-        return _buildPrep(context);
-      case _Stage.camera:
-        return _buildCamera(context);
-      case _Stage.review:
-        return _buildReview(context);
-    }
-  }
+  Widget build(BuildContext context) => DriverFormTheme(
+        child: Builder(
+          builder: (context) => switch (_stage) {
+            _Stage.prep => _buildPrep(context),
+            _Stage.camera => _buildCamera(context),
+            _Stage.review => _buildReview(context),
+          },
+        ),
+      );
 
   // ---- Preparación ----
 
@@ -518,7 +519,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                             padding: const EdgeInsets.symmetric(vertical: 9),
                             child: Row(
                               children: [
-                                Icon(tip.$1, size: 26, color: scheme.primary),
+                                Icon(tip.$1, size: 26, color: PassengerPalette.accent(context)),
                                 const SizedBox(width: 16),
                                 Expanded(
                                   child: Text(
@@ -593,12 +594,18 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
+        // El tema de la app pinta la flecha y el título de negro.
+        iconTheme: const IconThemeData(color: Colors.white),
         elevation: 0,
         centerTitle: true,
         title: Text(
           widget.title,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+          ),
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),

@@ -145,6 +145,7 @@ class DriverDocumentForm extends StatelessWidget {
     this.onNumberChanged,
     this.showExpiry = false,
     this.expiry,
+    this.expiryRequired = true,
     this.onPickExpiry,
     this.docReason,
     this.lockedNote,
@@ -166,6 +167,7 @@ class DriverDocumentForm extends StatelessWidget {
   final ValueChanged<String>? onNumberChanged;
   final bool showExpiry;
   final DateTime? expiry;
+  final bool expiryRequired;
   final VoidCallback? onPickExpiry;
   final String? docReason;
   final String? lockedNote;
@@ -280,7 +282,9 @@ class DriverDocumentForm extends StatelessWidget {
                   ? Icons.error_rounded
                   : Icons.event_available_outlined),
               label: Text(expiry == null
-                  ? 'Seleccionar vencimiento'
+                  ? expiryRequired
+                      ? 'Seleccionar vencimiento'
+                      : 'Vencimiento (opcional)'
                   : days! < 0
                       ? 'Vencido: ${expiry!.day}/${expiry!.month}/${expiry!.year}'
                       : days <= 30
