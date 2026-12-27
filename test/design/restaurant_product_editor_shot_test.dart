@@ -125,6 +125,29 @@ void main() {
     });
   }
 
+  // Modo crear: la misma pantalla, vacía.
+  for (final (name, size) in editors) {
+    shotWidgets('portal restaurantes · producto nuevo · $name', (tester) async {
+      tester.view.physicalSize = size * 2;
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: RUi.theme(),
+        home: RestaurantProductEditorPage(merchantId: 'm1', data: {
+          ..._editorData(),
+          'product': null,
+          'groups': <Map<String, dynamic>>[],
+          'recommended_ids': <String>[],
+        }),
+      ));
+      await tester.pump(const Duration(milliseconds: 300));
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile('goldens/restaurante_producto_nuevo_$name.png'));
+    });
+  }
+
   shotWidgets('portal restaurantes · diálogo de grupo de opciones', (tester) async {
     tester.view.physicalSize = const Size(1100, 900) * 2;
     tester.view.devicePixelRatio = 2;

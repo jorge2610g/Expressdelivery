@@ -11,7 +11,9 @@ import 'services/express_service.dart';
 /// 2026-12-16). Solo se abre con el interruptor `marketplace_merchant_payments_enabled`
 /// encendido; sin él, el catálogo mantiene el diálogo de siempre.
 ///
-/// [data] es la respuesta de `marketplace_product_editor_get`.
+/// [data] es la respuesta de `marketplace_product_editor_get`. Con `product` nulo la
+/// misma pantalla crea el producto: los grupos se arman en memoria y se suben al
+/// tocar «Crear producto».
 class RestaurantProductEditorPage extends StatefulWidget {
   const RestaurantProductEditorPage({
     super.key,
@@ -61,7 +63,10 @@ class _RestaurantProductEditorPageState
       TextEditingController(text: _product['image_url']?.toString() ?? '');
   late bool _active = _product['active'] != false;
   late bool _featured = _product['is_featured'] == true;
-  late String? _categoryId = _product['category_id']?.toString();
+  late String? _categoryId = _product['category_id']?.toString() ??
+      (_creating && _categories.length == 1
+          ? _categories.first['id']?.toString()
+          : null);
   late DateTime? _from = _parse(_product['promo_start_at']);
   late DateTime? _to = _parse(_product['promo_end_at']);
   late List<Map<String, dynamic>> _groups = _l(widget.data['groups']);
@@ -70,6 +75,19 @@ class _RestaurantProductEditorPageState
       id.toString()
   };
   bool _saving = false;
+
+  // Solo al crear. Lo que ya llegó al servidor se recuerda para que reintentar
+  // continúe sin duplicar el producto ni los grupos.
+  late final bool _creating = _productId.isEmpty;
+  String? _createdId;
+  int _localSeq = 0;
+  final List<String> _serverOrder = [];
+  final Set<String> _dirtyGroups = {};
+  final Set<String> _deletedGroups = {};
+  bool _recommendedSent = false;
+
+  bool get _locked => _creating && _saving;
+  static bool _isLocal(Object? id) => '$id'.startsWith('local-');
 
   String get _productId => _product['id']?.toString() ?? '';
   List<Map<String, dynamic>> get _categories => _l(widget.data['categories']);
@@ -142,6 +160,10 @@ class _RestaurantProductEditorPageState
       _snack('La fecha final del descuento debe ser posterior a la inicial.');
       return;
     }
+    if (_creating) {
+      await _create(price, promo);
+      return;
+    }
     setState(() => _saving = true);
     try {
       await _service.marketplaceProductEditorSave(
@@ -175,6 +197,148 @@ class _RestaurantProductEditorPageState
     }
   }
 
+  /// El producto se guarda como no disponible hasta tener grupos y recomendados,
+  /// así el cliente nunca lo ve a medias.
+  Future<void> _create(num price, num? promo) async {
+    // Foto de lo que se va a guardar: no cambia aunque se siga escribiendo.
+    final category = _categoryId!;
+    final name = _name.text.trim();
+    final description = _desc.text.trim();
+    final image = _image.text.trim();
+    final label = _promoLabel.text.trim();
+    final from = _from, to = _to;
+    final active = _active, featured = _featured;
+    final recommended = _recommended.toList();
+    Future<void> save(bool visible) async {
+      final out = await _service.marketplaceProductEditorSave(
+        merchantId: widget.merchantId,
+        productId: _createdId,
+        categoryId: category,
+        name: name,
+        description: description,
+        price: price,
+        active: visible,
+        imageUrl: image,
+        isFeatured: featured,
+        promoPrice: promo,
+        promoStart: from,
+        promoEnd: to,
+        // Al reintentar, una etiqueta borrada también debe quitarse.
+        promoLabel: promo == null
+            ? ''
+            : (label.isNotEmpty || _createdId != null ? label : null),
+      );
+      final id = out['id']?.toString() ?? _createdId;
+      if (id == null || id.isEmpty) {
+        throw StateError('El servidor no devolvió el producto.');
+      }
+      _createdId = id;
+    }
+
+    setState(() => _saving = true);
+    try {
+      final complete = _groups.isEmpty &&
+          _deletedGroups.isEmpty &&
+          recommended.isEmpty &&
+          !_recommendedSent;
+      if (complete) {
+        await save(active);
+      } else {
+        await save(false);
+        await _uploadGroups();
+        if (recommended.isNotEmpty || _recommendedSent) {
+          await _service.marketplaceProductEditorSetRecommended(
+              widget.merchantId, _createdId!, recommended);
+          _recommendedSent = true;
+        }
+        if (active) await save(true);
+      }
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      _snack(friendlyActionError(
+          _createdId == null
+              ? 'No se pudo guardar el producto'
+              : 'El producto quedó guardado como no disponible. Vuelve a tocar '
+                  '«Crear» para terminar',
+          e));
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// Sube en orden lo pendiente: borrados, grupos nuevos o cambiados y el orden.
+  Future<void> _uploadGroups() async {
+    for (final id in _deletedGroups.toList()) {
+      await _service.marketplaceProductEditorGroupDelete(widget.merchantId, id);
+      _deletedGroups.remove(id);
+      _serverOrder.remove(id);
+    }
+    for (var i = 0; i < _groups.length; i++) {
+      final g = _groups[i];
+      final local = _isLocal(g['id']);
+      if (!local && !_dirtyGroups.contains(g['id'])) continue;
+      final out = await _service.marketplaceProductEditorGroupUpsert(
+        merchantId: widget.merchantId,
+        productId: _createdId!,
+        groupId: local ? null : g['id'].toString(),
+        name: g['name'] as String,
+        required: g['required'] == true,
+        min: _n(g['min_select']).toInt(),
+        max: _n(g['max_select']).toInt(),
+        free: _n(g['free_select']).toInt(),
+        active: true,
+        options: _l(g['options']),
+      );
+      final id = local ? out['group_id']?.toString() : g['id'].toString();
+      if (id == null) throw StateError('El servidor no devolvió el grupo.');
+      // La versión del servidor trae los id reales de las opciones.
+      _groups[i] = _l(out['groups']).firstWhere(
+          (s) => s['id']?.toString() == id,
+          orElse: () => {...g, 'id': id});
+      _dirtyGroups.remove(id);
+      if (local) _serverOrder.add(id);
+    }
+    final order = [for (final g in _groups) g['id'].toString()];
+    if (order.join(',') != _serverOrder.join(',')) {
+      await _service.marketplaceProductEditorGroupsReorder(
+          widget.merchantId, _createdId!, order);
+      _serverOrder
+        ..clear()
+        ..addAll(order);
+    }
+  }
+
+  /// Al crear, agregar, editar o borrar un grupo solo cambia la memoria.
+  void _applyLocalGroup(
+      Map<String, dynamic>? group, Map<String, dynamic> res) {
+    final id = group?['id']?.toString();
+    final at = _groups.indexWhere((g) => g['id']?.toString() == id);
+    setState(() {
+      if (res['delete'] == true) {
+        _groups = [..._groups]..removeAt(at);
+        if (!_isLocal(id)) {
+          _deletedGroups.add(id!);
+          _dirtyGroups.remove(id);
+        }
+        return;
+      }
+      final next = <String, dynamic>{
+        'id': id ?? 'local-${++_localSeq}',
+        'name': res['name'],
+        'required': res['required'],
+        'min_select': res['min'],
+        'max_select': res['max'],
+        'free_select': _n(group?['free_select']).toInt(),
+        'options': _l(res['options']),
+      };
+      if (group == null) {
+        _groups = [..._groups, next];
+      } else {
+        _groups = [..._groups]..[at] = next;
+        if (!_isLocal(id)) _dirtyGroups.add(id!);
+      }
+    });
+  }
+
   Future<void> _editGroup(Map<String, dynamic>? group) async {
     final res = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -182,6 +346,10 @@ class _RestaurantProductEditorPageState
           group: group, currency: _currency, canDelete: group != null),
     );
     if (res == null) return;
+    if (_creating) {
+      _applyLocalGroup(group, res);
+      return;
+    }
     try {
       final Map<String, dynamic> out;
       if (res['delete'] == true) {
@@ -211,6 +379,7 @@ class _RestaurantProductEditorPageState
     final next = [..._groups];
     next.insert(to, next.removeAt(from));
     setState(() => _groups = next);
+    if (_creating) return;
     try {
       await _service.marketplaceProductEditorGroupsReorder(widget.merchantId,
           _productId, [for (final g in next) g['id'].toString()]);
@@ -221,6 +390,17 @@ class _RestaurantProductEditorPageState
 
   @override
   Widget build(BuildContext context) {
+    // Si el producto ya se creó, salir con «atrás» también refresca el catálogo.
+    return PopScope<bool>(
+      canPop: !(_locked || _createdId != null),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_saving) Navigator.pop(context, true);
+      },
+      child: _screen(),
+    );
+  }
+
+  Widget _screen() {
     return Scaffold(
       backgroundColor: ExpressColors.ground,
       body: SafeArea(
@@ -230,21 +410,24 @@ class _RestaurantProductEditorPageState
           return Column(children: [
             _topBar(wide),
             Expanded(
-              child: SingleChildScrollView(
-                padding: RUi.pagePadding(context),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1192),
-                    child: wide
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(child: main),
-                              const SizedBox(width: 20),
-                              SizedBox(width: 330, child: _preview()),
-                            ],
-                          )
-                        : main,
+              child: AbsorbPointer(
+                absorbing: _locked,
+                child: SingleChildScrollView(
+                  padding: RUi.pagePadding(context),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1192),
+                      child: wide
+                          ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: main),
+                                const SizedBox(width: 20),
+                                SizedBox(width: 330, child: _preview()),
+                              ],
+                            )
+                          : main,
+                    ),
                   ),
                 ),
               ),
@@ -259,13 +442,17 @@ class _RestaurantProductEditorPageState
     final title = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Editar producto',
+        Text(_creating ? 'Nuevo producto' : 'Editar producto',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
                 fontSize: wide ? 20 : 17, fontWeight: FontWeight.w900, color: ExpressColors.text)),
         Text(
-          'Productos › ${widget.categoryName ?? _categoryName() ?? 'Sin categoría'} › ${_name.text}',
+          [
+            'Productos',
+            widget.categoryName ?? _categoryName() ?? 'Sin categoría',
+            if (!_creating || _name.text.trim().isNotEmpty) _name.text,
+          ].join(' › '),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 13, color: ExpressColors.textMuted),
@@ -278,13 +465,17 @@ class _RestaurantProductEditorPageState
     final buttons = Row(mainAxisSize: MainAxisSize.min, children: [
       OutlinedButton(
           style: compact,
-          onPressed: _saving ? null : () => Navigator.pop(context, false),
+          onPressed: _saving
+              ? null
+              : () => Navigator.pop(context, _createdId != null),
           child: const Text('Cancelar')),
       const SizedBox(width: 8),
       FilledButton(
           style: compact,
           onPressed: _saving ? null : _save,
-          child: Text(wide ? 'Guardar producto' : 'Guardar')),
+          child: Text(_creating
+              ? (wide ? 'Crear producto' : 'Crear')
+              : (wide ? 'Guardar producto' : 'Guardar'))),
     ]);
     return Container(
       padding: EdgeInsets.symmetric(horizontal: wide ? 20 : 12, vertical: 10),
@@ -415,7 +606,7 @@ class _RestaurantProductEditorPageState
         '3 · Opciones del producto',
         _groupsList(),
         trailing: OutlinedButton.icon(
-            onPressed: () => _editGroup(null),
+            onPressed: _locked ? null : () => _editGroup(null),
             icon: const Icon(Icons.add),
             label: const Text('Agregar grupo de opciones')),
       ),
@@ -534,7 +725,9 @@ class _RestaurantProductEditorPageState
                 RChip(rule, color: RUi.blue),
               ]),
         ),
-        TextButton(onPressed: () => _editGroup(g), child: const Text('Editar ›')),
+        TextButton(
+            onPressed: _locked ? null : () => _editGroup(g),
+            child: const Text('Editar ›')),
       ]),
       const SizedBox(height: 6),
       Wrap(spacing: 8, runSpacing: 8, children: [
@@ -601,6 +794,9 @@ class _RestaurantProductEditorPageState
     return _section(
       '5 · Recomendar con este producto',
       Wrap(spacing: 8, runSpacing: 8, children: [
+        if (_creating && _recommended.isEmpty && available.isEmpty)
+          const Text('Aún no hay otros productos para recomendar.',
+              style: TextStyle(color: ExpressColors.textMuted)),
         for (final id in _recommended)
           InputChip(
             label: Text('${byId[id] ?? 'Producto'}'),
@@ -659,7 +855,10 @@ class _RestaurantProductEditorPageState
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Flexible(
-                  child: Text(_name.text,
+                  child: Text(
+                      _creating && _name.text.trim().isEmpty
+                          ? 'Nombre del producto'
+                          : _name.text,
                       style: const TextStyle(
                           fontSize: 17, fontWeight: FontWeight.w900)),
                 ),
