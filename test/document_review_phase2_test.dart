@@ -12,6 +12,13 @@ void main() {
   final fix = File('supabase/migrations/20261207011000_document_review_phase2_fix.sql').readAsStringSync();
   final edge = File('supabase/functions/document-review-run/index.ts').readAsStringSync();
 
+  test('la licencia de Chile: el vencimiento es la fecha de control', () {
+    expect(edge, contains("job.kind === 'driver_license' ? 'license'"));
+    expect(edge, contains("if (cardType === 'license') return `\${PROMPT}\\n\${LICENSE_PROMPT}`;"));
+    expect(edge, contains('expiry_date es la «FECHA DE CONTROL»'));
+    expect(edge, contains('issue_date es la «FECHA ÚLTIMO CONTROL»'));
+  });
+
   group('estado neutral del conductor', () {
     test('lee el estado y apaga todo si falta', () {
       final s = DocumentReviewStatus.fromJson({'enabled': true, 'under_review': true, 'blocks_online': true});
