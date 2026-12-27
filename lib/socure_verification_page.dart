@@ -141,6 +141,28 @@ bool socureNeedsManual(SocureState? state, {bool fallback = false}) =>
     fallback ||
     !(state.status == null || state.status!.isEmpty || state.status == 'pending');
 
+/// Al tocar «Documento de identidad»: con Socure activo y sin resultado se abre Socure, sin pantallas en medio.
+/// Devuelve `true` si toca abrir el formulario (Socure apagado, ya terminado, o fotos a mano) y `false` si el
+/// conductor volvió atrás.
+Future<bool> socureFirst(
+  BuildContext context,
+  SocureState? state, {
+  String? zoneId,
+  Future<SocureState?> Function(String? zoneId) load = loadSocureState,
+  Future<SocureStart> Function(String? zoneId) start = startSocure,
+}) async {
+  if (state == null ||
+      state.photos != null ||
+      state.status == 'accepted' ||
+      state.status == 'review') {
+    return true;
+  }
+  return await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => SocureVerificationPage(zoneId: zoneId, load: load, start: start),
+      )) ??
+      false;
+}
+
 /// Entrada en el registro del conductor. Si no está disponible, solo muestra `manual`.
 class SocureVerificationEntry extends StatefulWidget {
   final String? zoneId;
@@ -154,8 +176,8 @@ class SocureVerificationEntry extends StatefulWidget {
   /// Fotos de Socure para rellenar el formulario.
   final ValueChanged<SocurePhotos>? onPhotos;
 
-  /// Al tocar «Corregir» o «Subir foto»: abre Socure directamente, sin pasar por la tarjeta.
-  final bool openNow;
+  /// Muestra también las fotos a mano: Socure ya se ofreció antes de llegar aquí (`socureFirst`).
+  final bool showManual;
 
   const SocureVerificationEntry({
     super.key,
@@ -163,7 +185,7 @@ class SocureVerificationEntry extends StatefulWidget {
     required this.manual,
     this.onManual,
     this.onPhotos,
-    this.openNow = false,
+    this.showManual = false,
     this.load = loadSocureState,
     this.start = startSocure,
   });
@@ -175,8 +197,7 @@ class SocureVerificationEntry extends StatefulWidget {
 class _SocureVerificationEntryState extends State<SocureVerificationEntry> {
   SocureState? _state;
   bool _loaded = false;
-  bool _fallback = false;
-  bool _opened = false;
+  late bool _fallback = widget.showManual;
 
   @override
   void initState() {
@@ -201,7 +222,6 @@ class _SocureVerificationEntryState extends State<SocureVerificationEntry> {
     final photos = state?.photos;
     if (photos != null) widget.onPhotos?.call(photos);
     _notify();
-    if (widget.openNow && !_opened && !_manual) await _open();
   }
 
   bool get _manual => _loaded && socureNeedsManual(_state, fallback: _fallback);
@@ -209,8 +229,7 @@ class _SocureVerificationEntryState extends State<SocureVerificationEntry> {
   void _notify() => widget.onManual?.call(_manual);
 
   Future<void> _open() async {
-    _opened = true;
-    await Navigator.of(context).push<void>(MaterialPageRoute(
+    await Navigator.of(context).push<bool>(MaterialPageRoute(
       builder: (_) => SocureVerificationPage(
         zoneId: widget.zoneId,
         load: widget.load,
@@ -313,8 +332,15 @@ class _SocureVerificationPageState extends State<SocureVerificationPage> {
   /// Sin resultado todavía (o si la anterior no terminó) abre Socure enseguida. Tras un rechazo, lo decide
   /// el conductor: cada verificación se paga.
   Future<void> _begin() async {
-    final status = (await widget.load(widget.zoneId))?.status;
+    final state = await widget.load(widget.zoneId);
     if (!mounted) return;
+    if (state == null) {
+      // Se apagó o ya no hay crédito: camino de siempre.
+      widget.onFallback?.call();
+      Navigator.of(context).pop(true);
+      return;
+    }
+    final status = state.status;
     _status = status;
     if (_open(status) || status == 'error') {
       await _start();
@@ -373,7 +399,7 @@ class _SocureVerificationPageState extends State<SocureVerificationPage> {
     if (_open(status)) {
       final since = _waitingSince;
       if (since != null && DateTime.now().difference(since) >= _maxWait) {
-        _fail('Todavía no hay respuesta. Vuelve a tu registro y carga las fotos de tu carnet.');
+        _fail('Todavía no hay respuesta. Puedes subir las fotos de tu carnet a mano.');
       }
       return;
     }
@@ -383,7 +409,7 @@ class _SocureVerificationPageState extends State<SocureVerificationPage> {
       _frame = null;
       _waitingSince = null;
     });
-    if (_finished && (ModalRoute.of(context)?.isCurrent ?? false)) Navigator.of(context).pop();
+    if (_finished && (ModalRoute.of(context)?.isCurrent ?? false)) Navigator.of(context).pop(true);
   }
 
   @override
@@ -413,6 +439,7 @@ class _SocureVerificationPageState extends State<SocureVerificationPage> {
   Widget _content() {
     final waiting = _busy || _waitingSince != null;
     final v = socureView(_status);
+    final byHand = !waiting && (_error != null || _status == 'rejected');
     return ListView(
       padding: const EdgeInsets.all(ExpressSpace.xl),
       children: [
@@ -478,8 +505,8 @@ class _SocureVerificationPageState extends State<SocureVerificationPage> {
         SizedBox(
           height: 52,
           child: TextButton(
-            onPressed: () => Navigator.of(context).maybePop(),
-            child: Text('Volver a mi registro', style: ExpressType.bodyStrong),
+            onPressed: () => Navigator.of(context).pop(_finished || byHand),
+            child: Text(byHand ? 'Subir fotos a mano' : 'Volver a mi registro', style: ExpressType.bodyStrong),
           ),
         ),
       ],

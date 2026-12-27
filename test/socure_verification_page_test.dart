@@ -5,7 +5,7 @@ import 'package:expressdelivery/socure_verification_page.dart';
 void main() {
   final manual = find.text('Fotos a mano');
   Future<void> pump(WidgetTester tester, SocureState? state,
-      {Future<SocureStart> Function(String?)? start, bool openNow = false}) async {
+      {Future<SocureStart> Function(String?)? start, bool showManual = false}) async {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: SingleChildScrollView(
@@ -14,7 +14,7 @@ void main() {
             load: (_) async => state,
             start: start ?? (_) async => const SocureStart.failed('Sin conexión'),
             manual: const Text('Fotos a mano'),
-            openNow: openNow,
+            showManual: showManual,
           ),
         ),
       ),
@@ -41,7 +41,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(zone, 'zona');
     expect(find.textContaining('Sigue con tu registro'), findsOneWidget);
-    await tester.tap(find.text('Volver a mi registro'));
+    await tester.tap(find.text('Subir fotos a mano'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('socure-entry')), findsOneWidget);
     expect(manual, findsOneWidget);
@@ -166,17 +166,76 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('«Corregir» abre Socure directo; apagado, las fotos a mano',
-      (tester) async {
-    await pump(tester, const SocureState(null), openNow: true);
-    expect(find.text('Intentar otra vez'), findsOneWidget);
-    await tester.tap(find.text('Volver a mi registro'));
-    await tester.pumpAndSettle();
-    expect(find.text('Intentar otra vez'), findsNothing); // no se reabre sola
-    expect(find.byKey(const Key('socure-entry')), findsOneWidget);
+  // «Documento de identidad» en «Vehículo y documentos».
+  testWidgets('activo: directo a Socure; apagado o terminado: el formulario', (tester) async {
+    SocureState? state;
+    bool? form;
+    var starts = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () async => form = await socureFirst(context, state,
+              load: (_) async => state,
+              start: (_) async {
+                starts++;
+                return const SocureStart.failed('Sin conexión');
+              }),
+          child: const Text('Documento de identidad'),
+        ),
+      ),
+    ));
+    Future<void> tap() async {
+      form = null;
+      await tester.tap(find.text('Documento de identidad'));
+      await tester.pumpAndSettle();
+    }
 
-    await tester.pumpWidget(const SizedBox());
-    await pump(tester, null, openNow: true);
+    for (final off in [
+      null,
+      const SocureState('accepted'),
+      const SocureState('review'),
+      const SocureState('rejected', SocurePhotos('f', 'r', 's')),
+    ]) {
+      state = off;
+      await tap();
+      expect(form, isTrue);
+      expect(find.byType(SocureVerificationPage), findsNothing);
+    }
+    expect(starts, 0);
+
+    state = const SocureState(null);
+    await tap();
+    expect(starts, 1);
+    expect(find.byType(SocureVerificationPage), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(form, isFalse); // vuelve a la lista, sin otra pantalla
+
+    await tap();
+    await tester.tap(find.text('Subir fotos a mano'));
+    await tester.pumpAndSettle();
+    expect(form, isTrue);
+  });
+
+  testWidgets('si Socure se apaga justo al tocar, sigue el camino de siempre', (tester) async {
+    bool? form;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () async =>
+              form = await socureFirst(context, const SocureState(null), load: (_) async => null),
+          child: const Text('Documento de identidad'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Documento de identidad'));
+    await tester.pumpAndSettle();
+    expect(form, isTrue);
+    expect(find.byType(SocureVerificationPage), findsNothing);
+  });
+
+  testWidgets('el formulario ya abierto muestra las fotos a mano', (tester) async {
+    await pump(tester, const SocureState(null), showManual: true);
     expect(find.byType(SocureVerificationPage), findsNothing);
     expect(manual, findsOneWidget);
   });

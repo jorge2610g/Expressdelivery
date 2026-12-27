@@ -1451,12 +1451,12 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   }
 
   /// En Chile, sin aprobar y con la función activa, primero va Socure y las fotos a mano quedan de respaldo.
-  Widget _withSocure(Widget manual, {bool openNow = false}) =>
+  Widget _withSocure(Widget manual, {bool showManual = false}) =>
       countryCode?.toUpperCase() == 'CL' && approval != 'approved'
           ? SocureVerificationEntry(
               zoneId: zoneId,
               manual: manual,
-              openNow: openNow,
+              showManual: showManual,
               onPhotos: _useSocurePhotos,
               onManual: (shown) {
                 if (mounted && shown != _manualIdentityShown) {
@@ -1504,8 +1504,8 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   Widget _focusedIdentityStep() {
     final targets = _focusedTargets();
     if (targets.isEmpty) return _profileStep();
-    // Al corregir un carnet rechazado también va primero Socure.
-    return _withSocure(_documentsStep(only: targets, focused: true), openNow: true);
+    // Socure ya se ofreció antes de abrir este formulario (`openDriverIdentity`).
+    return _withSocure(_documentsStep(only: targets, focused: true), showManual: true);
   }
 
   // Profile photographs have their own upload and save flow. They must not
@@ -2833,6 +2833,21 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
 }
 
 
+/// Carnet del conductor: directo a Socure si está activo; si no, el formulario de siempre.
+Future<void> openDriverIdentity(BuildContext context, ExpressService service) async {
+  final state = await loadSocureState(null);
+  if (!context.mounted || !await socureFirst(context, state) || !context.mounted) return;
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => DriverSetupPage(
+        service: service,
+        editExisting: true,
+        focusSection: 'identity',
+      ),
+    ),
+  );
+}
+
 class DriverVehicleDocumentsPage extends StatefulWidget {
   final ExpressService service;
   final bool webReviewMode;
@@ -2887,6 +2902,8 @@ class _DriverVehicleDocumentsPageState
   String _value(dynamic value) => value?.toString().trim() ?? '';
 
   Future<Map<String, dynamic>> _load() async {
+    // Se pide ya, en paralelo: al tocar el carnet se sabe adónde ir sin esperar.
+    final socure = loadSocureState(null);
     final state = _asMap(await supabase.rpc('my_driver_onboarding_state'));
     final profile = _asMap(state['profile']);
     final countryCode = _value(profile['country_code']);
@@ -2927,6 +2944,7 @@ class _DriverVehicleDocumentsPageState
       'manual_kyc': manualKyc,
       'profile_photo_path': profilePhotoPath,
       'expiry_notices': expiryNotices,
+      'socure': await socure,
     };
   }
 
@@ -2953,6 +2971,19 @@ class _DriverVehicleDocumentsPageState
     } catch (_) {
       // Keep the checklist visible if a status refresh fails temporarily.
     }
+  }
+
+  /// Falta o está rechazado: primero Socure (si está activo). En revisión o aprobado: solo se consulta.
+  Future<void> _openIdentity(Map<String, dynamic> data) async {
+    final (identity, _) = driverIdentityState(
+      documents: _asList(_asMap(data['state'])['documents']),
+      reviewParts: _asMap(_asMap(data['manual_kyc'])['review_parts']),
+      profilePhotoPath: _value(data['profile_photo_path']),
+    );
+    final ask = identity == DriverDocState.missing || identity == DriverDocState.rejected;
+    final openForm = !ask || await socureFirst(context, data['socure'] as SocureState?);
+    if (!mounted) return;
+    openForm ? await _openSection('identity', step: 1) : _reload();
   }
 
   Future<void> _openSection(
@@ -2985,7 +3016,12 @@ class _DriverVehicleDocumentsPageState
         errorTitle: 'No pudimos cargar tus datos de conductor',
         builder: (context, data) => [
           DriverPhotoReuploadBanner(key: ObjectKey(data), service: widget.service),
-          ...driverDocumentsContent(data, onOpen: _openSection),
+          ...driverDocumentsContent(
+            data,
+            onOpen: (section, {int step = 0, String? requirementId}) => section == 'identity'
+                ? _openIdentity(data)
+                : _openSection(section, step: step, requirementId: requirementId),
+          ),
         ],
       );
 }

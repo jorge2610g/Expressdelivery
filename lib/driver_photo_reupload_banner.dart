@@ -111,25 +111,25 @@ Future<void> openDriverPhotoRequest(
   BuildContext context,
   ExpressService service,
   DriverPhotoRequest item,
-) =>
-    Navigator.push<void>(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => item.kind == 'vehicle'
-            ? DriverVehiclePhotoPage(reason: item.reason)
-            : DriverSetupPage(
-                service: service,
-                editExisting: true,
-                focusSection: item.kind == 'profile'
-                    ? 'profile'
-                    : item.identity
-                        ? 'identity'
-                        : 'documents',
-                focusRequirementId:
-                    item.kind == 'document' ? item.requirementId : null,
-              ),
-      ),
-    );
+) {
+  if (item.kind != 'vehicle' && item.kind != 'profile' && item.identity) {
+    return openDriverIdentity(context, service);
+  }
+  return Navigator.push<void>(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => item.kind == 'vehicle'
+          ? DriverVehiclePhotoPage(reason: item.reason)
+          : DriverSetupPage(
+              service: service,
+              editExisting: true,
+              focusSection: item.kind == 'profile' ? 'profile' : 'documents',
+              focusRequirementId:
+                  item.kind == 'document' ? item.requirementId : null,
+            ),
+    ),
+  );
+}
 
 bool _windowOpen = false;
 
