@@ -3,7 +3,7 @@ import { notificationPaymentId, validatePayment } from '../_shared/merchant_mp.t
 
 // Webhook de Mercado Pago del local (verify_jwt = false). No confía en el contenido de la notificación:
 // vuelve a consultar el pago con el token DEL LOCAL y solo marca pagado si referencia, monto, moneda y
-// cuenta cobradora coinciden con el pedido.
+// cuenta cobradora coinciden con el pedido. En un pedido pagado y cancelado, confirma la devolución.
 
 function serviceKey() {
   const legacy = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -32,7 +32,11 @@ Deno.serve(async (req: Request) => {
     });
     const {data: order} = await admin.from('marketplace_orders').select('*').eq('id', orderId).maybeSingle();
     if (!order || order.collector !== 'merchant' || order.payment_method !== 'mercado_pago') return ok();
-    if (order.payment_status === 'paid') return ok();
+    // Un pedido ya devuelto nunca vuelve a quedar pagado.
+    if (order.payment_status === 'refunded') return ok();
+    // Pagado y cancelado: la notificación puede ser de la devolución.
+    const paid = order.payment_status === 'paid';
+    if (paid && order.status !== 'cancelled') return ok();
 
     const {data: cfg, error: cfgError} = await admin.rpc('service_marketplace_merchant_mp_get', {
       p_merchant_id: order.merchant_id,
@@ -54,6 +58,13 @@ Deno.serve(async (req: Request) => {
       expectedCurrency: String(order.currency_code),
       expectedCollectorId: String(cfg.mp_user_id),
     });
+    if (paid) {
+      if (checked.reason || checked.status !== 'refunded') return ok();
+      const {error: refundError} = await admin.rpc('service_order_refund_result_v1', {
+        p_order_id: order.id, p_result: 'confirmed', p_refund_id: null, p_error: null,
+      });
+      return refundError ? new Response('', {status: 500}) : ok();
+    }
     if (!checked.ok) return ok();
 
     const {error: markError} = await admin.rpc('marketplace_order_mark_paid', {

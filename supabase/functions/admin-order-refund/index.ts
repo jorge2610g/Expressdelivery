@@ -1,9 +1,10 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { runRefund } from '../_shared/merchant_refund.ts';
 
 // Reembolso por Mercado Pago de un pedido cancelado (verify_jwt = true). Solo el superadministrador:
 // la base lo comprueba con la sesión de quien llama y entrega el número de pago y el monto; la clave del
-// local sale de Vault y nunca se devuelve. La clave de idempotencia es el pedido, así que un segundo
-// intento no devuelve el dinero dos veces.
+// local sale de Vault y nunca se devuelve. La lógica está en _shared/merchant_refund.ts: antes de enviar
+// consulta lo ya devuelto y la clave de idempotencia es el pedido, así que no se devuelve dos veces.
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -41,39 +42,24 @@ Deno.serve(async (req: Request) => {
     if (error) return json({error: error.message}, 403);
 
     const admin = createClient(url, serviceKey(), options);
-    const finish = async (ok: boolean, refundId: string | null, message: string | null) => {
-      const {error: e} = await admin.rpc('service_order_refund_finish_v1', {
-        p_order_id: orderId, p_ok: ok, p_refund_id: refundId, p_error: message,
-      });
-      if (e) throw e;
-      return ok ? json({ok: true}) : json({ok: false, error: message});
-    };
-    const {data: cfg} = await admin.rpc('service_marketplace_merchant_mp_get', {p_merchant_id: claim.merchant_id});
-    if (!cfg?.access_token) return await finish(false, null, 'El local desconectó su Mercado Pago');
-
-    const headers = {Authorization: 'Bearer ' + String(cfg.access_token), Accept: 'application/json'};
-    const base = 'https://api.mercadopago.com/v1/payments/' + encodeURIComponent(String(claim.payment_id));
-    const current = await fetch(base, {headers});
-    const payment = await current.json().catch(() => ({}));
-    if (!current.ok) return await finish(false, null, 'Mercado Pago no encontró el pago');
-    if (String(payment.external_reference || '') !== 'marketplace_order:' + orderId) {
-      return await finish(false, null, 'El pago no corresponde a este pedido');
-    }
-    // Ya devuelto desde Mercado Pago o en un intento anterior cuya respuesta se perdió.
-    if (payment.status === 'refunded') return await finish(true, null, null);
-
-    const res = await fetch(base + '/refunds', {
-      method: 'POST',
-      headers: {...headers, 'Content-Type': 'application/json', 'X-Idempotency-Key': 'express-refund-' + orderId},
-      body: '{}',
+    const {data: cfg, error: cfgError} = await admin.rpc('service_marketplace_merchant_mp_get', {
+      p_merchant_id: claim.merchant_id,
     });
-    const refund = await res.json().catch(() => ({}));
-    if (res.ok && (refund.status === 'approved' || refund.status === 'in_process')) {
-      return await finish(true, refund.id == null ? null : String(refund.id), null);
-    }
-    return await finish(false, null, /amount|balance|funds|money/i.test(String(refund.message || ''))
-      ? 'La cuenta de Mercado Pago del local no tiene saldo suficiente'
-      : 'Mercado Pago no aceptó el reembolso (' + res.status + ')');
+    const outcome = cfgError
+      ? {result: 'retry' as const, refundId: null, error: 'No se pudo leer el Mercado Pago del local'}
+      : await runRefund({
+        orderId, paymentId: String(claim.payment_id), amount: Number(claim.amount),
+        currency: String(claim.currency), collectorId: String(cfg?.mp_user_id ?? ''),
+        token: cfg?.access_token ? String(cfg.access_token) : null, canSend: claim.can_send === true,
+        refundId: claim.refund_id, rejections: Number(claim.rejections),
+      });
+    const {error: saveError} = await admin.rpc('service_order_refund_result_v1', {
+      p_order_id: orderId, p_result: outcome.result, p_refund_id: outcome.refundId, p_error: outcome.error,
+    });
+    if (saveError) throw saveError;
+    if (outcome.result === 'confirmed') return json({ok: true});
+    if (outcome.result === 'rejected') return json({ok: false, error: outcome.error});
+    return json({ok: true, pending: true});
   } catch (_e) {
     return json({error: 'No se pudo completar. Vuelve a intentarlo: el dinero no se devuelve dos veces.'}, 500);
   }

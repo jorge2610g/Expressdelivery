@@ -131,11 +131,20 @@ Una empresa de paquetes usa el mismo portal, sin menú ni pedidos:
 - **Alarma:** un pedido nuevo tapa el portal y suena en bucle hasta aceptarlo (`lib/restaurant_order_alarm.dart`). Con la app cerrada avisa `merchant-push`.
 - **Asignación automática o manual** por local, desde Inicio. Todos parten en manual.
 - **Pago al retirar:** el repartidor confirma que pagó; el local ya no libera el pedido.
-- **Cancelar con motivo:** el cliente recibe el aviso. El reembolso de Mercado Pago al cancelar el local **no es automático**; lo hace el administrador principal desde el panel (`admin-order-refund`).
+- **Cancelar con motivo:** el cliente recibe el aviso. El reembolso de Mercado Pago es automático solo con `marketplace_auto_refund_enabled` (ver abajo, «Devolución al cancelar el local»); apagado, lo hace el administrador principal desde el panel (`admin-order-refund`).
 - **Balance por país:** en Chile el local transfiere a la cuenta de Express (`express_settlement_accounts`) y sube comprobante. En Bolivia sube su QR y Express le paga cada lunes, descontando la comisión del efectivo.
 - **Cuentas:** solo se crean en el panel. Entrada con correo o Google.
 - **Menú propio:** `expressviajes.online/local/<nombre>` (`marketplace_merchants.share_slug`, `lib/local_store_page.dart`).
 - **Acceso del administrador:** «Ir al panel del restaurante» entra 30 minutos con una cuenta temporal del entorno elegido (`admin-restaurant-access`). Al vencer se cierra la sesión, también si la página estaba cerrada o dormida.
+
+## Devolución al cancelar el local (preparada 2026-12-27, sin aplicar ni publicar)
+
+Migración `20270102000000_devolucion_automatica_mercado_pago`. Solo pedidos pagados con el Mercado Pago del local y con `marketplace_auto_refund_enabled` (Prueba encendido, Producción apagado). El reembolso real está sin probar.
+
+- **Sin repartidor:** `marketplace_merchant_cancel_order_v1` anota la devolución en `processing`. **Con repartidor:** el local elige (`p_refund` `yes` / `no`), una sola vez; una app antigua la deja en `pending` para Express.
+- **Envío:** `marketplace-refund-worker` (llamada por la base y por el cron `marketplace-refund-tick`). La lógica está en `supabase/functions/_shared/merchant_refund.ts`, compartida con `admin-order-refund`.
+- **«Devuelto»** solo con confirmación de Mercado Pago (también por `merchant-mercadopago-webhook`). En proceso se consulta cada 15 min y, pasado un día, cada hora con un aviso.
+- **Fallos:** sin respuesta se reintenta (1, 2, 5 y 10 min) y al quinto fallo seguido queda `failed`; un rechazo queda `failed` al momento. El administrador recibe el motivo y puede reintentar desde el panel.
 
 ## Diseños aprobados
 

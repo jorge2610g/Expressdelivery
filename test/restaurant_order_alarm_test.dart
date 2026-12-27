@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:expressdelivery/express_delivery_v2_page.dart' show marketCancelRefundText;
 import 'package:expressdelivery/market_delivery_code_dialog.dart';
 import 'package:expressdelivery/marketplace_order_chat.dart';
 import 'package:expressdelivery/marketplace_merchant_page.dart';
@@ -15,9 +16,23 @@ import 'package:supabase_flutter/supabase_flutter.dart' hide isTrue;
 class _Service implements ExpressService {
   final calls = <String>[];
   @override
-  Future<void> marketplaceMerchantCancelOrder(
-          {required String orderId, required String reason}) async =>
-      calls.add('cancelar $orderId: $reason');
+  Future<String?> marketplaceMerchantCancelOrder(
+      {required String orderId, required String reason, String? refund}) async {
+    calls.add('cancelar $orderId: $reason${refund == null ? '' : ' ($refund)'}');
+    return switch (refund) {
+      'yes' => 'processing',
+      'no' => 'none',
+      _ => view['auto'] == true ? 'processing' : null,
+    };
+  }
+
+  /// Respuesta de la vista de devolución; vacío = falla la carga.
+  Map<String, dynamic> view = const {};
+  @override
+  Future<Map<String, dynamic>> marketplaceOrderRefundView(String orderId) async {
+    if (view.isEmpty) throw StateError('sin función');
+    return view;
+  }
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -166,6 +181,117 @@ void main() {
     await t.pumpAndSettle();
     expect(done, isTrue);
     expect(service.calls, ['cancelar a1b2c3d4-0000: Producto no disponible']);
+  });
+
+  Future<void> openCancel(WidgetTester t, _Service service) async {
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => cancelRestaurantOrder(context,
+                service: service,
+                order: _order('confirmed', 'mercado_pago', 'paid'),
+                code: 'A1B2C3',
+                customer: 'Camila Reyes'),
+            child: const Text('abrir'),
+          ),
+        ),
+      ),
+    ));
+    await t.tap(find.text('abrir'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Producto no disponible'));
+    await t.pump();
+  }
+
+  Finder rich(String text) => find.textContaining(text, findRichText: true);
+
+  testWidgets('sin repartidor la devolución es automática', (t) async {
+    final service = _Service()..view = const {'auto': true, 'ask': false};
+    await openCancel(t, service);
+    expect(rich('Se le devolverá el total por Mercado Pago, desde tu cuenta.'), findsOneWidget);
+    expect(rich('tienes que devolvérselo'), findsNothing);
+    await t.tap(find.widgetWithText(FilledButton, 'Cancelar pedido'));
+    await t.pumpAndSettle();
+    expect(service.calls, ['cancelar a1b2c3d4-0000: Producto no disponible']);
+    expect(rich('está en proceso'), findsOneWidget);
+  });
+
+  for (final (button, value, message) in const [
+    ('Cancelar y reembolsar', 'yes', 'está en proceso'),
+    ('Cancelar sin reembolsar', 'no', 'sin reembolso'),
+  ]) {
+    testWidgets('con repartidor hay que elegir: $button', (t) async {
+      final service = _Service()..view = const {'auto': true, 'ask': true};
+      await openCancel(t, service);
+      expect(find.text('Cancelar pedido'), findsNothing);
+      await t.tap(find.widgetWithText(FilledButton, 'Continuar'));
+      await t.pumpAndSettle();
+      expect(find.text('¿Reembolsar al cliente?'), findsOneWidget);
+      expect(service.calls, isEmpty);
+      await t.tap(find.text(button));
+      await t.pumpAndSettle();
+      expect(service.calls, ['cancelar a1b2c3d4-0000: Producto no disponible ($value)']);
+      expect(rich(message), findsOneWidget);
+    });
+  }
+
+  for (final (name, view) in const [
+    ('apagado', <String, dynamic>{'auto': false, 'ask': false}),
+    ('falla la carga', <String, dynamic>{}),
+  ]) {
+    testWidgets('devolución $name: la ventana de siempre', (t) async {
+      final service = _Service()..view = view;
+      await openCancel(t, service);
+      expect(rich('El dinero está en tu cuenta'), findsOneWidget);
+      await t.tap(find.widgetWithText(FilledButton, 'Cancelar pedido'));
+      await t.pumpAndSettle();
+      expect(service.calls, ['cancelar a1b2c3d4-0000: Producto no disponible']);
+      expect(find.text('Pedido cancelado. Avisamos al cliente con el motivo.'), findsOneWidget);
+    });
+  }
+
+  for (final (status, text) in const [
+    ('processing', 'La devolución está en proceso'),
+    ('refunded', 'Devuelto'),
+    ('failed', 'No se pudo devolver: Sin saldo. Express lo revisa'),
+    ('none', 'Se eligió no reembolsar'),
+    ('pending', 'Express decide la devolución'),
+    ('unknown', 'No pudimos comprobar la devolución'),
+    (null, 'a Camila Reyes: el dinero está en tu cuenta.'),
+  ]) {
+    testWidgets('pedido cancelado, devolución $status', (t) async {
+      t.view.physicalSize = const Size(390, 2600);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MaterialApp(
+        home: MarketplaceMerchantOrderPage(
+          service: _Service(),
+          orderId: 'a1b2c3d4-0000',
+          debugDetail: {
+            'order': {
+              ..._order('cancelled', 'mercado_pago', 'paid'),
+              'cancelled_by': 'merchant',
+            },
+            'customer': const {'name': 'Camila Reyes'},
+          },
+          debugRefund: {'status': status, 'error': status == 'failed' ? 'Sin saldo.' : null},
+        ),
+      ));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining(text), findsOneWidget);
+      if (status != null) expect(find.textContaining('el dinero está en tu cuenta'), findsNothing);
+    });
+  }
+
+  test('lo que lee el cliente según la devolución', () {
+    String text(String? refund, [String payment = 'paid']) => marketCancelRefundText(
+        paymentStatus: payment, refundStatus: refund, amount: r'$ 100');
+    expect(text(null), r'Te devolverán $ 100 que ya pagaste.');
+    expect(text('processing'), r'Te devolverán $ 100 que ya pagaste.');
+    expect(text('none'), 'No corresponde reembolso. Puedes escribir al local o a Soporte.');
+    expect(text('refunded'), r'Te devolvimos $ 100 que habías pagado.');
+    expect(text(null, 'refunded'), r'Te devolvimos $ 100 que habías pagado.');
   });
 
   for (final driverPays in [true, false]) {
