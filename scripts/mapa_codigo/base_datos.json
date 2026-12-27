@@ -1,5 +1,5 @@
 {
- "huella": "2170da7c6e342282cb2b7beb6ef2ce1f82d3c12bfc58b92b76bbb82811e94128",
+ "huella": "cf2ff7ec6017f72833b52262e5039511df9c86bf1e717bfe796bd218d356c405",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
