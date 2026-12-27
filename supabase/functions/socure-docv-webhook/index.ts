@@ -1,17 +1,23 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { unzipSync } from 'https://esm.sh/fflate@0.8.2';
-import { nameFingerprints, nameTokens, normalizeReadNumber, numberFingerprint, validateRut } from '../document-review-run/document_logic.mjs';
 import {
-  MAX_ZIP_BYTES, PHOTO_SLOTS, pickPhotos, pickRut, readEvaluation, socureConfig, wantedPhoto, webhookEnvironments,
+  nameFingerprints, nameTokens, normalizeReadNumber, numberFingerprint, parseGeminiResponse, PROMPT, RESPONSE_SCHEMA, validateRut,
+} from '../document-review-run/document_logic.mjs';
+import { MAX_BYTES, sniffImage, toBase64 } from '../document-review-run/reader_images.ts';
+import {
+  findRut, MAX_ZIP_BYTES, PHOTO_SLOTS, pickPhotos, pickRut, readEvaluation, rutFromReading, socureConfig, wantedPhoto, webhookEnvironments,
 } from '../_shared/socure.mjs';
 
 // Webhook de Socure RiskOS para sandbox y producción (se despliega con --no-verify-jwt; la autenticación
 // es «Bearer Auth» o `?token=`, igual a SOCURE_WEBHOOK_TOKEN o SOCURE_WEBHOOK_TOKEN_PROD).
 // El token dice el entorno y solo puede tocar verificaciones creadas en ese entorno. No confía en la
 // notificación: vuelve a consultar GET /api/evaluation/{eval_id} con la clave de ese entorno.
-// No guarda nombres ni números: huellas HMAC (DOCUMENT_HASH_PEPPER), vencimiento y decisión. Las fotos (frente,
+// También acepta la clave interna de la base (Vault) para volver a consultar una verificación.
+// En la verificación no quedan nombres ni números: huellas HMAC (DOCUMENT_HASH_PEPPER), vencimiento y decisión. Las fotos (frente,
 // reverso y selfie) van a la carpeta privada del conductor: Luxand compara su cara con la del carnet y así no las
 // sube otra vez. Necesita el paso «Socure Image Request» en el flujo de Socure; sin él, el conductor las sube a mano.
+// Socure entrega el número de serie del carnet chileno, no el RUT: el RUT lo lee Gemini en las fotos ya aprobadas.
+// Aprobado y con todo, el carnet queda guardado con su RUT (`socure_docv_finish_v1`): el conductor no llena nada.
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -58,17 +64,65 @@ async function savePhotos(admin: any, config: any, evalId: string, row: any): Pr
   }
 }
 
+// RUT del frente y el reverso ya guardados, o null (entonces lo escribe el conductor). Nunca lanza.
+async function readRut(admin: any, paths: (string | null)[], socureName: string | null): Promise<string | null> {
+  const key = Deno.env.get('GEMINI_API_KEY');
+  if (!key || !socureName) return null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), PHOTOS_TIMEOUT_MS);
+  try {
+    const images = [];
+    for (const path of paths) {
+      const { data } = path ? await admin.storage.from('driver-onboarding').download(path) : { data: null };
+      if (!data) return null;
+      const bytes = new Uint8Array(await data.arrayBuffer());
+      const mime = bytes.length <= MAX_BYTES ? sniffImage(bytes) : null;
+      if (!mime) {
+        console.error('socure rut photo not readable', bytes.length);
+        return null;
+      }
+      images.push({ inlineData: { mimeType: mime, data: toBase64(bytes) } });
+    }
+    const model = Deno.env.get('GEMINI_DOCUMENT_MODEL') || 'gemini-3.1-flash-lite';
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{
+          text: `${PROMPT}\nRecibes frente y reverso de la misma cédula de Chile. document_number es el RUN, nunca el «NÚMERO DOCUMENTO».`,
+        }, ...images] }],
+        generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: RESPONSE_SCHEMA, maxOutputTokens: 1500 },
+      }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) {
+      console.error('socure rut reader failed', res.status);
+      await res.body?.cancel();
+      return null;
+    }
+    return rutFromReading(parseGeminiResponse(await res.json()), socureName, validateRut);
+  } catch (e) {
+    console.error('socure rut reader error', e instanceof Error ? e.name : 'unknown');
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 Deno.serve(async (request) => {
   if (request.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
 
   const env = (name: string) => Deno.env.get(name);
   const bearer = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
   const queryToken = (new URL(request.url).searchParams.get('token') ?? '').trim();
-  const allowed: string[] = webhookEnvironments([bearer, queryToken], env);
-  if (allowed.length === 0) return json({ ok: false, error: 'unauthorized' }, 401);
-
+  let allowed: string[] = webhookEnvironments([bearer, queryToken], env);
   const url = Deno.env.get('SUPABASE_URL');
   const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (allowed.length === 0 && bearer.length >= 32 && url && service) {
+    const { data: internal } = await createClient(url, service).rpc('document_review_cron_token_ok_v1', { p_token: bearer });
+    if (internal === true) allowed = ['preview', 'production'];
+  }
+  if (allowed.length === 0) return json({ ok: false, error: 'unauthorized' }, 401);
   if (!url || !service) return json({ ok: false, error: 'not_configured' }, 503);
 
   let payload: any = {};
@@ -83,7 +137,7 @@ Deno.serve(async (request) => {
   const admin = createClient(url, service);
   const { data: row } = await admin
     .from('socure_docv_checks')
-    .select('id, user_id, environment, photo_front_path')
+    .select('id, user_id, environment, photo_front_path, photo_back_path')
     .eq('eval_id', evalId)
     .maybeSingle();
   // Si los dos tokens son iguales, decide el entorno guardado de la evaluación.
@@ -117,13 +171,17 @@ Deno.serve(async (request) => {
     today: stamp.slice(0, 10),
   });
   const pepper = Deno.env.get('DOCUMENT_HASH_PEPPER') ?? '';
-  const rut = pickRut(result.numbers, validateRut);
-  const number = rut ? normalizeReadNumber(rut, null, 'CL') : null;
   // Antes de guardar el resultado: cuando la app lo vea, las fotos ya están.
   const photos = result.status === 'error' || row.photo_front_path ? null : await savePhotos(admin, config, evalId, row);
-  const { error } = await admin
-    .from('socure_docv_checks')
-    .update({
+  const found = findRut(result.data, validateRut) ?? (result.status !== 'accepted' ? null : await readRut(admin,
+    [photos?.photo_front_path ?? row.photo_front_path, photos?.photo_back_path ?? row.photo_back_path], result.name));
+  if (!found && result.status === 'accepted') console.error('socure rut not found');
+  const rut = found ?? pickRut(result.numbers, validateRut);
+  const number = rut ? normalizeReadNumber(rut, null, 'CL') : null;
+  const { data: saved, error } = await admin.rpc('socure_docv_finish_v1', {
+    p_check: row.id,
+    p_rut: found,
+    p_result: {
       status: result.status,
       review_reason: result.reason,
       decision: typeof evaluation?.decision === 'string' ? evaluation.decision : null,
@@ -131,12 +189,8 @@ Deno.serve(async (request) => {
       name_token_hashes: result.name ? await nameFingerprints(nameTokens(result.name, ''), pepper) : null,
       document_expires_on: result.expiresOn,
       ...(photos ?? {}),
-      number_match: null,
-      number_match_sig: null,
-      completed_at: stamp,
-      updated_at: stamp,
-    })
-    .eq('id', row.id);
+    },
+  });
   if (error) {
     console.error('socure webhook save failed', error.message);
     return json({ ok: false, error: 'save_failed' }, 503);
@@ -150,5 +204,5 @@ Deno.serve(async (request) => {
     });
     await res.body?.cancel();
   } catch { /* el siguiente envío de documentos la vuelve a pedir */ }
-  return json({ ok: true });
+  return json({ ok: true, rut: !!found, saved: saved === true });
 });

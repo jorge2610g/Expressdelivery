@@ -56,3 +56,15 @@ create function public.driver_renewal_manual_v1(p uuid) returns void language sq
 create function public.document_review_upsert_case_v1() returns void language sql as $$ select $$;
 create table public.driver_vehicle_photo_reviews(id uuid primary key default gen_random_uuid(), driver_id uuid,
   path text, status text, resolved_at timestamptz);
+-- Envío de documentos de la app, reducido: guarda como el conductor de la sesión.
+create function public.update_my_driver_documents_for_review(p_documents jsonb) returns jsonb language plpgsql as $$
+declare v uuid := (current_setting('request.jwt.claims', true)::jsonb->>'sub')::uuid; d jsonb := p_documents->0;
+begin
+  if d->>'document_number' = 'falla' then raise exception 'No autorizado'; end if;
+  delete from public.driver_documents where driver_id = v and requirement_id = (d->>'requirement_id')::uuid;
+  insert into public.driver_documents(driver_id, requirement_id, document_type, document_number, front_object_path,
+      back_object_path, selfie_object_path, expires_at)
+    values (v, (d->>'requirement_id')::uuid, d->>'document_type', d->>'document_number', d->>'front_object_path',
+      d->>'back_object_path', d->>'selfie_object_path', (d->>'expires_at')::timestamptz);
+  return '{"submitted": true}';
+end $$;

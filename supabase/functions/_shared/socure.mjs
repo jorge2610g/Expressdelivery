@@ -78,12 +78,13 @@ const isoDay = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? String(v) :
 // Resultado final de una evaluación ya terminada.
 // status: accepted | rejected | review | error (error = no llegó a verificar nada: se puede repetir).
 export function readEvaluation(evaluation, { environment, accountName, today }) {
-  const out = { status: 'review', reason: null, name: null, number: null, numbers: [], expiresOn: null };
+  const out = { status: 'review', reason: null, name: null, number: null, numbers: [], data: null, expiresOn: null };
   const decision = String(evaluation?.decision ?? '').toUpperCase();
   const dv = documentVerification(evaluation);
   const data = dv?.documentData ?? null;
   const module = String(dv?.decision?.value ?? '').toLowerCase();
   if (data) {
+    out.data = data;
     out.name = `${data.firstName ?? ''} ${data.surName ?? ''}`.trim() || String(data.fullName ?? '').trim() || null;
     // En Chile «documentNumber» puede ser el número de serie; el RUT vendría en «personalNumber».
     out.numbers = [data.personalNumber, data.documentNumber].map((v) => String(v ?? '').trim()).filter(Boolean);
@@ -111,6 +112,49 @@ export function readEvaluation(evaluation, { environment, accountName, today }) 
 // El primer número que es un RUT válido; si ninguno lo es, el del documento (irá a revisión al no coincidir).
 export function pickRut(numbers, isRut) {
   return numbers.find((n) => isRut(n)) ?? numbers.at(-1) ?? null;
+}
+
+// Todos los textos de los datos del documento, con su ruta.
+function texts(value, path = '', depth = 0) {
+  if (typeof value === 'string' || typeof value === 'number') return [[path, String(value)]];
+  if (!value || typeof value !== 'object' || depth > 7) return [];
+  return Object.entries(value).flatMap(([key, v]) => texts(v, path ? `${path}.${key}` : key, depth + 1));
+}
+
+// El RUT del titular, o null si no viene claro. «documentNumber» suele ser el número de serie de la tarjeta (y uno
+// de cada once parece un RUT válido): solo vale si está escrito como RUT. Busca en el número personal, en las líneas
+// del reverso (MRZ), en el enlace del código de barras y en lo escrito con guion.
+export function findRut(data, isRut) {
+  const all = texts(data);
+  const format = (raw) => {
+    const n = String(raw).toUpperCase().replace(/[^0-9K]/g, '');
+    const rut = `${n.slice(0, -1)}-${n.slice(-1)}`;
+    return /^[1-9]\d{6,7}-[0-9K]$/.test(rut) && isRut(rut) === true ? rut : null;
+  };
+  const search = (pattern, keep = () => true) => {
+    for (const [path, text] of all) {
+      if (!keep(path)) continue;
+      for (const m of text.toUpperCase().matchAll(pattern)) {
+        const rut = format(m[1]);
+        if (rut) return rut;
+      }
+    }
+    return null;
+  };
+  return search(/^\s*([\d.]{7,10}[\s<-]*[\dK])[\s<]*$/g,
+    (path) => /(personal|national|optional|identification)[a-z_]*\d?$|(^|[._])(run|rut)$/i.test(path) && !/type$/i.test(path))
+    ?? search(/\d{7}[MFX<]\d{7}[A-Z<]{3}(\d{7,8}<?[\dK])(?!\d)/g)
+    ?? search(/\bRU[NT]\W{1,3}([\d.]{7,10}-?[\dK])(?![\dK])/g)
+    ?? search(/(?<![\d.])(\d{1,2}\.?\d{3}\.?\d{3}-[\dK])(?![\dA-Z])/g);
+}
+
+// RUT leído por Gemini en las fotos que Socure ya aprobó (`read`: parseGeminiResponse). Solo si es seguro: un carnet
+// de Chile, con el nombre que leyó Socure y un RUT válido.
+export function rutFromReading(read, socureName, isRut) {
+  const d = read?.ok ? read.data : null;
+  if (!d?.is_identity_document || d.country !== 'CL' || !['cedula_identidad', 'cedula_extranjero'].includes(d.document_type)) return null;
+  if (!(d.confidence.number >= 0.8) || nameContradicts(`${d.given_names ?? ''} ${d.surnames ?? ''}`, socureName)) return null;
+  return findRut({ personalNumber: d.number }, isRut);
 }
 
 export const PHOTO_SLOTS = ['front', 'back', 'selfie'];
