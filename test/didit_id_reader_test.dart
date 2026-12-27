@@ -58,7 +58,7 @@ void main() {
   test('carnet con aspecto raro: no se aprueba y se le pide otra vez al conductor', () {
     final look = File('supabase/migrations/20270124000000_carnet_aspecto_raro.sql').readAsStringSync();
     // Si no se pudo mirar el aspecto, no se da por bueno.
-    expect(fn, contains("look ??= { odd: true, reasons: ['sin_comprobar'] };"));
+    expect(fn, contains(": { odd: true, reasons: ['sin_comprobar'] };"));
     expect(fn, contains('look_odd: odd,'));
     expect(look, contains("array_append(v_reasons, 'odd_look')"));
     expect(look, contains("v_pref || '_odd_look'"));

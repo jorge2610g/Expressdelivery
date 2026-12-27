@@ -1,5 +1,5 @@
 {
- "huella": "0b61799965316d2be435ddf047667f86eb46989efb839ecb7418867c1b2f9e5d",
+ "huella": "2170da7c6e342282cb2b7beb6ef2ce1f82d3c12bfc58b92b76bbb82811e94128",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -3336,6 +3336,9 @@
   ],
   "hold_extra_moto_trip": [
    "extra_trip_holds"
+  ],
+  "identity_look_text_v1": [
+   "document_review_jobs"
   ],
   "is_active_audit_user": [
    "audit_test_group_members",
