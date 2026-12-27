@@ -67,6 +67,17 @@ class MapaTest(unittest.TestCase):
         (self.r / 'supabase/migrations/2.sql').write_text('x')
         self.assertNotEqual(antes, mapa.huella_bd((self.r,)))
 
+    def test_revisar_detecta_tablas_atrasadas(self):
+        g = self.r / 'g.json'
+        g.write_text('{"huella": "%s", "funciones_sql": {}}' % mapa.huella_bd((self.r,)))
+        self.assertTrue(mapa.al_dia((self.r,), g))
+        (self.r / 'supabase/migrations/2.sql').write_text('x')
+        self.assertFalse(mapa.al_dia((self.r,), g))
+
+    def test_buscar_en_espanol(self):
+        (self.r / 'lib/business_hours.dart').write_text('')
+        self.assertEqual(mapa.Mapa((self.r,), BD).buscar('Horarios')[0], ['lib/business_hours.dart'])
+
     def test_sin_graphify_usa_lo_guardado(self):
         g = self.r / 'g.json'
         g.write_text('{"huella": "vieja", "funciones_sql": {"f": ["t"]}}')

@@ -4,6 +4,7 @@
   python3 scripts/mapa_codigo/mapa.py buscar billetera
   python3 scripts/mapa_codigo/mapa.py ver lib/services/express_service.dart
   python3 scripts/mapa_codigo/mapa.py impacto marketplace_orders
+  python3 scripts/mapa_codigo/mapa.py revisar        dice si las tablas guardadas están al día
   python3 scripts/mapa_codigo/mapa.py actualizar     guarda la parte de base de datos
   python3 scripts/mapa_codigo/mapa.py html           página interactiva en .mapa-codigo/
 
@@ -104,6 +105,8 @@ ALIAS = {
     'perfil': 'profile', 'pago': 'pay', 'aviso': 'push', 'documento': 'document', 'foto': 'photo',
     'ubicacion': 'location', 'recibo': 'receipt', 'usuario': 'user', 'retiro': 'withdraw',
     'oferta': 'offer', 'suscripcion': 'subscription', 'tarifa': 'fare', 'direccion': 'address',
+    'horario': 'hours', 'producto': 'product', 'tienda': 'store', 'devolucion': 'refund', 'corte': 'settlement',
+    'repartidor': 'courier', 'zona': 'zone', 'lluvia': 'rain', 'soporte': 'support', 'cancelacion': 'cancel',
 }
 
 
@@ -197,6 +200,10 @@ def extraer_bd(raices, programa):
         raise RuntimeError('Graphify no devolvió ninguna función SQL')
     ultima = {k: v[max(v)] & conocidas for k, v in sorted(sql.items())}
     return {'huella': huella_bd(raices), 'funciones_sql': {k: sorted(v) for k, v in ultima.items() if v}}
+
+
+def al_dia(raices, guardado=GUARDADO):
+    return guardado.exists() and json.loads(leer(guardado))['huella'] == huella_bd(raices)
 
 
 def base_datos(raices=(RAIZ,), guardado=GUARDADO, local=LOCAL):
@@ -376,7 +383,7 @@ def html(m):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('orden', choices=['buscar', 'ver', 'impacto', 'actualizar', 'html'])
+    ap.add_argument('orden', choices=['buscar', 'ver', 'impacto', 'revisar', 'actualizar', 'html'])
     ap.add_argument('que', nargs='?')
     ap.add_argument('--todo', action='store_true', help='no recortar las listas')
     ap.add_argument('--todos', action='store_true', help='unir Express, el panel y Express Aliados')
@@ -394,6 +401,11 @@ def main():
         GUARDADO.write_text(json.dumps(d, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
         print(f'{len(d["funciones_sql"])} funciones SQL guardadas.')
         return
+    if a.orden == 'revisar':
+        if not al_dia((RAIZ,)):
+            sys.exit('El mapa está atrasado: hay migraciones sin guardar. Ejecuta: mapa.py actualizar')
+        print('Las tablas guardadas están al día con las migraciones de este repositorio.')
+        return
     m = Mapa((RAIZ, *(descargar(n) for n in PROYECTOS if n != propio)) if a.todos else (RAIZ,))
     if a.orden == 'html':
         return html(m)
@@ -405,6 +417,8 @@ def main():
         lista('Archivos, servicios y tablas', [
             f'{i}  ({m.titulo(i)}, lo usan {len(m.usado.get(i, {}))})' for i in nodos], tope)
         lista('Funciones SQL', [f'{f}  ← {", ".join(sorted(m.rpc[f]))}' for f in rpc], tope)
+        if not nodos and not rpc:
+            print('\nQue no salga no prueba que no exista: prueba en inglés, con --todos o con grep.')
         return
     i = m.resolver(a.que)
     n = m.nodos[i]
