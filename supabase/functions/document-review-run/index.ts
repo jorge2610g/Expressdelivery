@@ -5,6 +5,7 @@ import {
   needsSecondReader, parseGeminiResponse, PROMPT, readNumberDisplay, RESPONSE_SCHEMA,
 } from './document_logic.mjs';
 import { LOOK_PROMPT, LOOK_SCHEMA, needsLook, parseLook, settleLook } from './document_look.mjs';
+import { CHECK_PROMPT, CHECK_SCHEMA, checkCard, mergeCheck, parseCopy } from './document_check.mjs';
 
 // REVISIÓN de carnets y licencias de conductores (Fase 2). Procesa la cola document_review_jobs:
 // lee la foto guardada con Gemini y deja en la base banderas, huellas y, para el panel de administración, el
@@ -55,22 +56,22 @@ function promptFor(cardType: string | null, images: number): string {
   return images > 1 ? `${PROMPT}\nRecibes frente y reverso del mismo documento; une los datos de ambas caras.` : PROMPT;
 }
 
-async function callGemini(key: string, images: { mime: string; b64: string }[], cardType: string | null, withThinking: boolean, look = false) {
+async function callGemini(key: string, images: { mime: string; b64: string }[], cardType: string | null, withThinking: boolean, ask?: { prompt: string; schema: unknown }) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
     const generationConfig: Record<string, unknown> = {
       temperature: 0,
       responseMimeType: 'application/json',
-      responseSchema: look ? LOOK_SCHEMA : RESPONSE_SCHEMA,
-      maxOutputTokens: 1500,
+      responseSchema: ask?.schema ?? RESPONSE_SCHEMA,
+      maxOutputTokens: ask ? 3000 : 1500,
     };
     if (withThinking) generationConfig.thinkingConfig = { thinkingLevel: 'low' };
     const res = await fetch(`${GEMINI}/${MODEL}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: look ? LOOK_PROMPT : promptFor(cardType, images.length) }, ...images.map((i) => ({ inlineData: { mimeType: i.mime, data: i.b64 } }))] }],
+        contents: [{ role: 'user', parts: [{ text: ask?.prompt ?? promptFor(cardType, images.length) }, ...images.map((i) => ({ inlineData: { mimeType: i.mime, data: i.b64 } }))] }],
         generationConfig,
       }),
       signal: ctrl.signal,
@@ -224,24 +225,34 @@ async function processJob(admin: any, job: any, geminiKey: string, pepper: strin
       calls = g.timedOut ? 1 : 0;
       geminiError = g.timedOut ? 'reader_timeout' : `reader_http_${g.status}`;
     }
-    // ¿El carnet tiene la presencia de uno oficial? Si no se puede comprobar, cuenta como raro: no se da por bueno.
-    let look: { odd: boolean; reasons: string[] } | null = null;
+    // ¿El carnet tiene la presencia de uno oficial y no se contradice (fechas, textos, reverso)? Dos miradas aparte de la
+    // lectura. Si alguna no se puede hacer, cuenta como raro: no se da por bueno.
+    let look: { odd: boolean; reasons: string[]; hard?: boolean } | null = null;
     if (job.kind === 'identity_card' && needsLook(d)) {
-      const l = await callGemini(geminiKey, images, null, true, true);
-      if (l.status === 200 || l.timedOut) calls += 1;
-      if (l.status === 200) {
-        const used = l.body?.usageMetadata ?? {};
+      const [l, c] = await Promise.all([
+        callGemini(geminiKey, images, null, true, { prompt: LOOK_PROMPT, schema: LOOK_SCHEMA }),
+        callGemini(geminiKey, images, null, true, { prompt: CHECK_PROMPT, schema: CHECK_SCHEMA }),
+      ]);
+      for (const x of [l, c]) {
+        if (x.status === 200 || x.timedOut) calls += 1;
+        if (x.status !== 200) continue;
+        const used = x.body?.usageMetadata ?? {};
         cost += estimateCostUsd(used, MODEL);
         inTok += Number(used.promptTokenCount) || 0;
         outTok += (Number(used.candidatesTokenCount) || 0) + (Number(used.thoughtsTokenCount) || 0);
-        look = parseLook(l.body);
       }
-      look ??= { odd: true, reasons: ['sin_comprobar'] };
+      const seen = l.status === 200 ? parseLook(l.body) : null;
+      const copy = c.status === 200 ? parseCopy(c.body) : null;
+      look = seen && copy
+        ? mergeCheck(seen, checkCard(copy, d, d.number ? normalizeReadNumber(d.number, d.complement, d.country).core : null, { cardType }))
+        : { odd: true, reasons: ['sin_comprobar'] };
     }
     // Carnet que Gemini no pudo leer, leyó con dudas o vio raro: lo revisa Didit (si puede). Si no, sigue lo de Gemini.
+    // Si el carnet se contradice o algo no se ve, no hay nada que consultar: el conductor toma otra foto.
     let odd = false;
     let oddReasons: string[] = [];
-    if (job.kind === 'identity_card' && (look?.odd || needsSecondReader(d, job.typed_number ?? null))) {
+    if (look?.hard) ({ odd, reasons: oddReasons } = look);
+    else if (job.kind === 'identity_card' && (look?.odd || needsSecondReader(d, job.typed_number ?? null))) {
       const second = await readWithDidit(admin, job, bytes, backBytes);
       if (second) {
         readerModel = 'didit-id-verification';
