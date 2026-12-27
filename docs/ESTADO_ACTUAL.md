@@ -21,7 +21,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 - Aplicadas el 2026-12-27 `20270103000000_formas_de_pedir` y `20270104000000_pedir_sin_destino` (en la base, `20261227072721` y `20261227072836`) y desplegada `express-push-dispatch` v141. Ensayo con rollback en la base real: los tres viajes completos. Falta probar en teléfono; en Android llega con el próximo APK.
 - «Pedir sin destino»: aceptar asigna el viaje y exige plan vigente; no cuenta para viaje gratis, metas, retos, referidos, nivel, campeonato ni ingresos del día.
 - No encender en Producción hasta que los conductores tengan la app nueva: en una anterior la solicitud sale con monto 0 y «Aceptar» falla.
-- Panel pendiente: interruptor y viajes sin precio ni destino (rama `claude/panel-formas-de-pedir` de Adminexpress y migración `20270106000000_panel_formas_de_pedir`).
+- Panel: publicado el 2026-12-27 (Adminexpress #425) con el interruptor «Más formas de pedir un viaje» y los viajes sin precio ni destino. Migración `20270106000000_panel_formas_de_pedir` aplicada (en la base, `20261227073906`). Falta probarlo con una sesión real; Express Admin en Android lo recibe con el próximo APK.
 
 ## En espera del próximo APK
 
