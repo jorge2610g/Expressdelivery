@@ -6,7 +6,7 @@ proto.py inserta BOTON, hoja_recogida(), AVISO, STEPS y JS. Aquí las llaves van
 from pedidos import B, I, IF, BT
 
 BOTON = IF('sdHome', '<div style="padding:2px 18px 8px;flex:none">' + BT('sdStart', 'width:100%;min-height:60px;box-sizing:border-box;display:flex;align-items:center;gap:14px;padding:8px 14px;border:1px solid #E5E7EB;border-radius:16px;background:#FFFFFF;color:#111827;text-align:left',
-    f'<span style="width:38px;height:38px;flex:none;border-radius:19px;background:#E6EEFC;display:flex;align-items:center;justify-content:center">{I("local_taxi", 20, B)}</span>'
+    f'<span style="width:38px;height:38px;flex:none;border-radius:19px;background:#E6EEFC;display:flex;align-items:center;justify-content:center">{I("two_wheeler", 20, B)}</span>'
     '<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:800">Pedir sin destino</span><span style="font-size:12.5px;color:#4B5563;line-height:1.35">Un conductor cercano te recoge y acuerdan el viaje</span></span>'
     + I('chevron_right', 20, '#4B5563')) + '</div>', 'true')
 
