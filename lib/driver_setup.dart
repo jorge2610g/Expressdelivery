@@ -11,7 +11,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'document_review_service.dart';
 import 'driver_document_preview.dart';
 import 'driver_guided_capture.dart';
-import 'driver_manual_identity_capture.dart';
 import 'design/passenger_palette.dart';
 import 'driver_document_cards.dart';
 import 'driver_documents_view.dart';
@@ -22,10 +21,10 @@ import 'driver_notice_sheet.dart';
 import 'driver_photo_verification.dart';
 import 'driver_page_kit.dart';
 import 'driver_photo_upload.dart';
+import 'driver_registration_kit.dart';
 import 'driver_registration_status_watcher.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
-import 'express_motion.dart';
 import 'location_service.dart';
 import 'services/express_service.dart';
 
@@ -68,6 +67,20 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   final Map<String, _DocumentDraft> _documents = <String, _DocumentDraft>{};
 
   int step = 0;
+
+  /// «Antes de empezar» ya visto.
+  late bool _started = widget.editExisting || widget.initialStep > 0;
+
+  /// Se llegó con «Editar» desde Revisión: al guardar vuelve ahí.
+  bool _editing = false;
+  bool _confirmed = false;
+
+  /// Registro enviado: lo que respondió el servidor.
+  bool _sent = false;
+  dynamic _sentResult;
+
+  /// Selfie que Socure aprobó: cambiar la foto de perfil no la reemplaza.
+  String? _socureSelfie;
   bool loading = true;
   bool saving = false;
   bool detecting = false;
@@ -78,19 +91,23 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   double? detectedLongitude;
   bool manualLocationSelected = false;
 
-  bool get _manualIdentity => true;
-
   bool get _vehicleStepEnabled => services.any((service) {
         final type = _text(service['vehicle_type']).toLowerCase();
         return type.isNotEmpty && type != 'none';
       });
 
-  bool get _documentsStepEnabled => requirements.isNotEmpty;
+  /// El carné va en Perfil; aquí solo lo demás que pide la ciudad.
+  List<Map<String, dynamic>> get _extraRequirements =>
+      requirements.where((row) => !_identityRequirement(row)).toList();
 
-  bool get _licenseRequirementEnabled => requirements.any(
-        (requirement) =>
-            _text(requirement['code']).toLowerCase() == 'driver_license',
-      );
+  Map<String, dynamic>? get _identity {
+    for (final row in requirements) {
+      if (_identityRequirement(row)) return _effectiveRequirement(row);
+    }
+    return null;
+  }
+
+  bool get _documentsStepEnabled => _extraRequirements.isNotEmpty;
 
   List<String> get _flowSteps => <String>[
         'location',
@@ -167,6 +184,12 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
 
   /// Con Socure delante, el botón de guardar fotos no se muestra.
   bool _manualIdentityShown = false;
+
+  /// Chile con Socure: mientras no verifique, los campos del carné no se muestran.
+  bool get _identityHidden =>
+      countryCode?.toUpperCase() == 'CL' &&
+      approval != 'approved' &&
+      !_manualIdentityShown;
 
   bool get _focusedEdit =>
       widget.editExisting && (widget.focusSection?.trim().isNotEmpty ?? false);
@@ -289,6 +312,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
 
       await _recoverLostPick();
       await _restoreDraft();
+      if (!widget.editExisting) await _recoverIdentityPhotos();
 
       // Cuando el flujo de cambio de modo abre esta pantalla y el backend ya
       // reconoce al conductor como aprobado, no debemos volver a mostrarle el
@@ -411,9 +435,41 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   void _syncServiceSelection() {
     final allowed = services.map((e) => e['service_key']?.toString()).whereType<String>().toSet();
     selectedServices.removeWhere((key) => !allowed.contains(key));
-    if (selectedServices.isEmpty && services.length == 1) {
-      selectedServices.add(services.first['service_key'].toString());
+    final options = driverServiceOptions(services);
+    if (selectedServices.isEmpty && options.length == 1) {
+      selectedServices.add(options.first.key);
     }
+    if (!_focusedEdit) _syncVehicleType();
+  }
+
+  /// En el registro el servicio elegido ya dice qué vehículo es.
+  void _syncVehicleType() {
+    final types = {
+      for (final option in driverServiceOptions(services))
+        if (option.selectedIn(selectedServices) &&
+            option.vehicleType.isNotEmpty &&
+            option.vehicleType != 'none')
+          option.vehicleType,
+    };
+    if (types.length == 1) vehicleType = types.first;
+  }
+
+  void _toggleOption(DriverServiceOption option) {
+    setState(() {
+      if (option.selectedIn(selectedServices)) {
+        selectedServices.removeAll(option.keys);
+      } else {
+        // Un solo tipo de vehículo a la vez.
+        for (final other in driverServiceOptions(services)) {
+          if (other.vehicleType != option.vehicleType) {
+            selectedServices.removeAll(other.keys);
+          }
+        }
+        selectedServices.add(option.key);
+      }
+      _syncVehicleType();
+    });
+    _persistDraftSoon();
   }
 
   Future<void> _detectLocation({bool silent = false}) async {
@@ -672,6 +728,16 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       'saved_at': DateTime.now().millisecondsSinceEpoch,
       'profile_photo_path': profilePhotoPath,
       'docs': docs,
+      if (!widget.editExisting)
+        'vehicle': <String, dynamic>{
+          'brand': brand.text.trim(),
+          'model': model.text.trim(),
+          'color': color.text.trim(),
+          'plate': plate.text.trim(),
+          'year': year.text.trim(),
+          'photos': vehiclePhotoPaths.toList(),
+          'services': selectedServices.toList(),
+        },
     };
   }
 
@@ -731,6 +797,56 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     final profile = saved['profile_photo_path']?.toString();
     if ((profilePhotoPath ?? '').isEmpty && profile != null && profile.isNotEmpty) {
       profilePhotoPath = profile;
+    }
+    final vehicle = saved['vehicle'];
+    if (widget.editExisting || vehicle is! Map) return;
+    for (final (field, key) in [
+      (brand, 'brand'),
+      (model, 'model'),
+      (color, 'color'),
+      (plate, 'plate'),
+      (year, 'year'),
+    ]) {
+      if (field.text.trim().isEmpty) field.text = _text(vehicle[key]);
+    }
+    if (vehiclePhotoPaths.isEmpty && vehicle['photos'] is List) {
+      vehiclePhotoPaths.addAll((vehicle['photos'] as List).cast<String>().take(4));
+    }
+    if (selectedServices.isEmpty && vehicle['services'] is List) {
+      selectedServices.addAll((vehicle['services'] as List).cast<String>());
+      _syncServiceSelection();
+    }
+  }
+
+  /// Un intento interrumpido pudo dejar subidos el frente y el reverso de este conductor.
+  /// La foto de la cara no se recupera: pudo quedar rechazada.
+  Future<void> _recoverIdentityPhotos() async {
+    final id = _text(_identity?['id']);
+    final draft = _documents[id];
+    if (draft == null ||
+        draft.status != 'not_started' ||
+        (draft.frontPath != null && draft.backPath != null)) {
+      return;
+    }
+    try {
+      final prefix = '${widget.service.userId}/documents/$id';
+      final staged = await supabase.storage.from('driver-onboarding').list(
+          path: prefix, searchOptions: const SearchOptions(limit: 100));
+      String? latest(String slot) {
+        final names = staged
+            .map((photo) => photo.name)
+            .where((name) =>
+                name.startsWith('$slot-') && isDriverDocumentImagePath(name))
+            .toList()
+          ..sort();
+        return names.isEmpty ? null : '$prefix/${names.last}';
+      }
+
+      draft.frontPath ??= latest('front');
+      draft.backPath ??= latest('back');
+      if (draft.frontPath != null || draft.backPath != null) draft.dirty = true;
+    } catch (_) {
+      // Sin conexión se toman de nuevo.
     }
   }
 
@@ -812,6 +928,41 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     _flushDraft();
   }
 
+  /// Registro: una sola foto, la del carné y la de perfil. Si la selfie vino de Socure, se
+  /// conserva para comparar y aquí solo cambia la de perfil.
+  Future<void> _pickFacePhoto() async {
+    final identity = _identity;
+    final id = _text(identity?['id']);
+    final draft = _documents[id];
+    if (identity == null || draft == null || _socureSelfie != null) {
+      return _pickProfilePhoto();
+    }
+    final photo = await _guidedCapture(identity, 'selfie', draft);
+    if (photo == null) return;
+    setState(() => saving = true);
+    try {
+      final path =
+          await _uploadPicked(photo, folder: 'documents/$id', slot: 'selfie');
+      if (path == null || !mounted) return;
+      setState(() {
+        draft.selfiePath = path;
+        draft.dirty = true;
+        profilePhotoPath = path;
+        _profilePhotoProblem = null;
+      });
+      _flushDraft();
+    } catch (e) {
+      _snack(
+        ExpressRuntimeChannel.userSafeError(
+          e,
+          fallback: 'No se pudo subir la foto. Intenta nuevamente.',
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
   Future<void> _pickProfilePhoto() async {
     // La foto se toma con la captura guiada (cámara con marco y revisión), en
     // la web y en la app.
@@ -858,7 +1009,10 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         slot: 'vehicle-' + vehiclePhotoPaths.length.toString(),
         source: source,
       );
-      if (path != null && mounted) setState(() => vehiclePhotoPaths.add(path));
+      if (path != null && mounted) {
+        setState(() => vehiclePhotoPaths.add(path));
+        _persistDraftSoon();
+      }
     } catch (e) {
       _snack(friendlyActionError('No se pudo subir la foto', e));
     } finally {
@@ -984,6 +1138,43 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     }
   }
 
+  /// Lo primero que falta en un documento, o `null` si está completo.
+  String? _requirementMessage(Map<String, dynamic> requirement) {
+    final id = requirement['id']?.toString();
+    if (id == null) return null;
+    final draft = _documents[id] ?? _DocumentDraft(id);
+    final label = _text(requirement['label'], 'Documento');
+    if (requirement['require_number'] == true &&
+        draft.number.text.trim().isEmpty) {
+      return 'Completa el número de $label.';
+    }
+    if (requirement['require_front'] == true &&
+        draft.frontPath?.isNotEmpty != true) {
+      return 'Sube el frente de $label.';
+    }
+    if (requirement['require_back'] == true &&
+        draft.backPath?.isNotEmpty != true) {
+      return 'Sube el reverso de $label.';
+    }
+    if (requirement['require_selfie'] == true &&
+        draft.selfiePath?.isNotEmpty != true) {
+      return _identityRequirement(requirement)
+          ? 'Carga tu foto de perfil.'
+          : 'Toma la selfie solicitada para $label.';
+    }
+    final expiry = draft.expiryDate;
+    if (expiry == null) {
+      return _needsExpiry(requirement) && !draft.approved
+          ? 'Indica el vencimiento de $label.'
+          : null;
+    }
+    final now = DateTime.now();
+    return DateTime(expiry.year, expiry.month, expiry.day)
+            .isBefore(DateTime(now.year, now.month, now.day))
+        ? 'El documento $label está vencido.'
+        : null;
+  }
+
   bool _flowStepValid(String flowStep, {bool showMessage = true}) {
     String? message;
     if (flowStep == 'location') {
@@ -996,8 +1187,13 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         message = 'Selecciona al menos un servicio activo de la ciudad.';
       }
     } else if (flowStep == 'profile') {
-      if (profilePhotoPath == null || profilePhotoPath!.isEmpty) {
-        message = 'Carga tu fotografía facial.';
+      final identity = _identity;
+      message = identity == null ? null : _requirementMessage(identity);
+      if (message != null && _identityHidden) {
+        message = 'Primero verifica tu identidad.';
+      }
+      if (message == null && profilePhotoPath?.isNotEmpty != true) {
+        message = 'Carga tu foto de perfil.';
       }
     } else if (flowStep == 'vehicle' && _vehicleStepEnabled) {
       if (vehicleType.isEmpty) {
@@ -1013,50 +1209,17 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
           model.text.trim().isEmpty ||
           plate.text.trim().isEmpty) {
         message = 'Completa marca, modelo y placa.';
+      } else if (year.text.trim().isNotEmpty &&
+          !RegExp(r'^\d{4}$').hasMatch(year.text.trim())) {
+        message = 'El año del vehículo no es válido.';
       } else if (vehiclePhotoPaths.isEmpty) {
         message = 'Sube al menos una foto del vehículo.';
       }
     } else if (flowStep == 'documents' && _documentsStepEnabled) {
-      for (final requirement in requirements) {
+      for (final requirement in _extraRequirements) {
         if (requirement['required'] != true) continue;
-        final id = requirement['id']?.toString();
-        if (id == null) continue;
-        final draft = _documents[id] ?? _DocumentDraft(id);
-        final label = _text(requirement['label'], 'Documento');
-        if (requirement['require_number'] == true &&
-            draft.number.text.trim().isEmpty) {
-          message = 'Completa el número de ' + label + '.';
-          break;
-        }
-        if (requirement['require_front'] == true &&
-            (draft.frontPath?.isNotEmpty != true)) {
-          message = 'Sube el frente de ' + label + '.';
-          break;
-        }
-        if (requirement['require_back'] == true &&
-            (draft.backPath?.isNotEmpty != true)) {
-          message = 'Sube el reverso de ' + label + '.';
-          break;
-        }
-        if (requirement['require_selfie'] == true &&
-            (draft.selfiePath?.isNotEmpty != true)) {
-          message = 'Toma la selfie solicitada para ' + label + '.';
-          break;
-        }
-        if (_needsExpiry(requirement) &&
-            draft.expiryDate == null && !draft.approved) {
-          message = 'Indica el vencimiento de ' + label + '.';
-          break;
-        }
-        if (draft.expiryDate != null) {
-          final d=draft.expiryDate!;
-          final now=DateTime.now();
-          if (DateTime(d.year,d.month,d.day).isBefore(
-             DateTime(now.year,now.month,now.day))) {
-            message = 'El documento ' + label + ' está vencido.';
-            break;
-          }
-        }
+        message = _requirementMessage(requirement);
+        if (message != null) break;
       }
     }
 
@@ -1064,18 +1227,48 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     return message == null;
   }
 
-  Future<void> _continue() async {
+  void _next() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (!_started) return setState(() => _started = true);
     final flow = _flowSteps;
-    if (flow.isEmpty) return;
     final current = step.clamp(0, flow.length - 1).toInt();
-    if (!_flowStepValid(flow[current])) return;
-    if (current < flow.length - 1) {
-      setState(() => step = current + 1);
+    if (flow[current] == 'review') {
+      unawaited(_submit());
+      return;
     }
+    if (!_flowStepValid(flow[current])) return;
+    _flushDraft();
+    setState(() {
+      step = _editing ? flow.length - 1 : current + 1;
+      _editing = false;
+    });
   }
 
+  bool get _canLeave => !_sent && (!_started || (step == 0 && widget.editExisting));
+
   void _back() {
-    if (step > 0) setState(() => step--);
+    if (saving) return;
+    if (_sent) return Navigator.of(context).pop(_sentResult);
+    if (_canLeave) return Navigator.of(context).pop();
+    setState(() {
+      if (_editing) {
+        _editing = false;
+        step = _flowSteps.length - 1;
+      } else if (step > 0) {
+        step = step.clamp(0, _flowSteps.length - 1).toInt() - 1;
+      } else {
+        _started = false;
+      }
+    });
+  }
+
+  void _edit(String flowStep) {
+    final index = _flowSteps.indexOf(flowStep);
+    if (index < 0) return;
+    setState(() {
+      step = index;
+      _editing = true;
+    });
   }
 
   String _documentNumberForCode(String code) {
@@ -1094,7 +1287,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         availabilityMessage ??
             'Selecciona una ciudad activa de Express para continuar.',
       );
-      setState(() => step = 0);
+      _edit('location');
       return;
     }
     final flow = _flowSteps;
@@ -1102,22 +1295,16 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       final flowStep = flow[i];
       if (flowStep == 'review') continue;
       if (!_flowStepValid(flowStep)) {
-        setState(() => step = i);
+        _edit(flowStep);
         return;
       }
     }
-
-    final vehicleYear =
-        year.text.trim().isEmpty ? null : int.tryParse(year.text.trim());
-    if (_vehicleStepEnabled &&
-        year.text.trim().isNotEmpty &&
-        vehicleYear == null) {
-      _snack('El año del vehículo no es válido.');
-      final vehicleStep = flow.indexOf('vehicle');
-      if (vehicleStep >= 0) setState(() => step = vehicleStep);
+    if (!_confirmed) {
+      _snack('Confirma que la información es correcta.');
       return;
     }
 
+    final vehicleYear = int.tryParse(year.text.trim());
     final docs = <Map<String, dynamic>>[];
     for (final requirement in requirements) {
       final id = requirement['id']?.toString();
@@ -1168,24 +1355,11 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       kickDocumentReview();
       await _clearDraft();
       if (!mounted) return;
-      setState(() => approval = 'pending');
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          icon: const Icon(Icons.verified_user_outlined, size: 42),
-          title: const Text('Registro enviado'),
-          content: const Text(
-            'Tu solicitud quedó en revisión. Puedes consultar el estado y corregir documentos desde esta página o desde Express.',
-          ),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Entendido'),
-            ),
-          ],
-        ),
-      );
-      if (mounted) Navigator.pop(context, result);
+      setState(() {
+        approval = 'pending';
+        _sent = true;
+        _sentResult = result;
+      });
     } catch (e) {
       _snack(friendlyActionError('No se pudo enviar el registro', e));
     } finally {
@@ -1216,284 +1390,92 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     return row?['city']?.toString() ?? row?['name']?.toString() ?? id;
   }
 
-  Widget _statusCard() {
-    final approved = approval == 'approved';
-    final tone = approved ? const Color(0xFF067647) : const Color(0xFFB54708);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final bg = dark
-        ? tone.withValues(alpha: .12)
-        : approved
-            ? const Color(0xFFECFDF3)
-            : const Color(0xFFFFFAEB);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: tone.withOpacity(.25)),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: tone.withOpacity(.12),
-            foregroundColor: tone,
-            child: Icon(approved ? Icons.verified_rounded : Icons.hourglass_top_rounded),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  approved ? 'Conductor aprobado' : 'Registro de conductor',
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  approved
-                      ? 'Puedes actualizar tus datos cuando sea necesario.'
-                      : 'Completa los pasos. Tus documentos quedarán en revisión antes de recibir solicitudes.',
-                  style: const TextStyle(height: 1.35),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _locationStep() {
+    final options = driverServiceOptions(services);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _HintCard(
-          icon: Icons.my_location_rounded,
-          title: widget.webRegistrationMode
-              ? 'Ubicación para el registro'
-              : 'Detectamos tu zona con GPS',
-          text: widget.webRegistrationMode
-              ? 'Usaremos tu ubicación una vez para sugerir país y ciudad. Solo sirve para completar el registro; no activamos ubicación para viajes. Si falla, puedes elegirlos manualmente.'
-              : widget.editExisting
-                  ? 'Usa tu ubicación para confirmar la zona operativa. Si no está disponible, puedes elegir país y ciudad manualmente.'
-                  : 'Express intentará detectar automáticamente tu ciudad. Si el GPS no está disponible, selecciona país y ciudad manualmente para continuar.',
-          action: TextButton.icon(
-            onPressed: detecting ? null : () => _detectLocation(),
-            icon: detecting
-                ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.gps_fixed_rounded),
-            label: Text(detecting ? 'Detectando...' : 'Detectar de nuevo'),
-          ),
+        DriverStepTitle(
+          '¿Dónde vas a conducir?',
+          widget.webRegistrationMode
+              ? 'Buscamos tu ciudad con el GPS, solo para este registro. Si no es la correcta, cámbiala.'
+              : 'Buscamos tu ciudad con el GPS. Si no es la correcta, cámbiala.',
         ),
-        const SizedBox(height: 14),
-        if (!widget.editExisting &&
-            zoneId != null &&
-            !registrationAllowed) ...[
+        DropdownButtonFormField<String>(
+          key: ValueKey('driver-country-$countryCode'),
+          value: countryCode,
+          isExpanded: true,
+          decoration: _field('País', Icons.public_rounded),
+          items: [
+            for (final row in countries)
+              DropdownMenuItem<String>(
+                value: row['code']?.toString(),
+                child: Text(row['name']?.toString() ?? row['code'].toString()),
+              ),
+          ],
+          onChanged: saving ? null : _selectCountry,
+        ),
+        const SizedBox(height: 10),
+        DropdownButtonFormField<String>(
+          key: ValueKey('driver-zone-$zoneId'),
+          value: zoneId,
+          isExpanded: true,
+          decoration: _field('Ciudad', Icons.location_city_rounded),
+          hint: const Text('Elige tu ciudad'),
+          items: [
+            for (final row in zones)
+              DropdownMenuItem<String>(
+                value: row['id']?.toString(),
+                child: Text(row['city']?.toString() ?? row['name'].toString()),
+              ),
+          ],
+          onChanged: countryCode == null || saving ? null : _selectZone,
+        ),
+        TextButton.icon(
+          onPressed: detecting || saving ? null : () => _detectLocation(),
+          style: TextButton.styleFrom(
+              foregroundColor: PassengerPalette.accent(context)),
+          icon: detecting
+              ? const SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.my_location_rounded, size: 18),
+          label: Text(detecting ? 'Detectando…' : 'Detectar de nuevo'),
+        ),
+        if (!widget.editExisting && zoneId != null && !registrationAllowed)
           _HintCard(
             icon: Icons.location_off_rounded,
             title: 'Zona todavía no disponible',
             text: availabilityMessage ??
                 'Express todavía no está disponible para conductores en esta zona.',
           ),
-          const SizedBox(height: 12),
-        ],
-        DropdownButtonFormField<String>(
-          value: countryCode,
-          decoration: const InputDecoration(
-            labelText: 'País',
-            prefixIcon: Icon(Icons.public_rounded),
+        const DriverStepHeading('¿Qué servicios quieres ofrecer?'),
+        if (options.isEmpty)
+          Text(
+            zoneId == null
+                ? 'Selecciona una ciudad para ver sus servicios.'
+                : 'No hay servicios de conductor activos en esta ciudad.',
+            style: TextStyle(color: PassengerPalette.muted(context)),
           ),
-          items: countries
-              .map(
-                (row) => DropdownMenuItem<String>(
-                  value: row['code']?.toString(),
-                  child: Text(row['name']?.toString() ?? row['code'].toString()),
-                ),
-              )
-              .toList(),
-          onChanged: saving ? null : _selectCountry,
-        ),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<String>(
-          value: zoneId,
-          decoration: const InputDecoration(
-            labelText: 'Ciudad',
-            prefixIcon: Icon(Icons.location_city_rounded),
+        for (final option in options)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: DriverOptionCard(
+              key: ValueKey('driver-service-${option.key}'),
+              option: option,
+              selected: option.selectedIn(selectedServices),
+              onTap: saving ? null : () => _toggleOption(option),
+            ),
           ),
-          items: zones
-              .map(
-                (row) => DropdownMenuItem<String>(
-                  value: row['id']?.toString(),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.check_circle_outline_rounded, size: 18),
-                      const SizedBox(width: 8),
-                      Text(row['city']?.toString() ?? row['name'].toString()),
-                    ],
-                  ),
-                ),
-              )
-              .toList(),
-          onChanged: countryCode == null || saving ? null : _selectZone,
-        ),
-        const SizedBox(height: 18),
-        const Text('Servicios activos en esta ciudad', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 6),
-        Text(
-          zoneId == null
-              ? 'Selecciona una ciudad para ver sus servicios.'
-              : services.isEmpty
-                  ? 'No hay servicios de conductor activos en esta ciudad.'
-                  : 'Solo verás servicios habilitados para ' + _zoneName(zoneId!) + '.',
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: services.map((service) {
-            final key = service['service_key']?.toString() ?? '';
-            final selected = selectedServices.contains(key);
-            return FilterChip(
-              selected: selected,
-              avatar: Icon(
-                _vehicleIcon(_text(service['vehicle_type'])),
-                size: 18,
-              ),
-              label: Text(_text(service['name'], key)),
-              onSelected: saving ? null : (value) => _toggleService(service, value),
-            );
-          }).toList(),
-        ),
       ],
     );
   }
 
-  Future<void> _captureManualIdentity() async {
-    if (!_manualIdentity || saving) return;
-    final identity = requirements.where((row) =>
-        _identityRequirement(row)).toList();
-    if (identity.isEmpty) {
-      _snack('No encontramos el requisito de identidad para tu zona.');
-      return;
-    }
-    final id = identity.first['id']?.toString();
-    if (id == null || id.isEmpty) return;
-    final draft = _documents.putIfAbsent(id, () => _DocumentDraft(id));
-    // Interrupted attempts may already have uploaded their three private
-    // pictures. Recover only this authenticated driver's matching requirement
-    // photos; never treat these objects as an approved document by themselves.
-    if (draft.frontPath == null || draft.backPath == null ||
-        draft.selfiePath == null) {
-      try {
-        final prefix = widget.service.userId + '/documents/' + id;
-        final staged = await supabase.storage.from('driver-onboarding')
-            .list(path: prefix, searchOptions: const SearchOptions(limit: 100));
-        String? latest(String slot) {
-          final candidates = staged.where((photo) =>
-              photo.name.startsWith(slot + '-') &&
-              (photo.name.endsWith('.jpg') ||
-               photo.name.endsWith('.png') ||
-               photo.name.endsWith('.webp')))
-              .map((photo) => photo.name).toList()..sort();
-          return candidates.isEmpty ? null : prefix + '/' + candidates.last;
-        }
-        draft.frontPath ??= latest('front');
-        draft.backPath ??= latest('back');
-        draft.selfiePath ??= latest('selfie');
-      } catch (_) {
-        // The standard upload path remains available when listing is offline.
-      }
-    }
-    final result = await Navigator.of(context)
-        .push<DriverManualIdentityCaptureResult>(MaterialPageRoute(
-      builder: (_) => DriverManualIdentityCapturePage(
-        countryName: countryCode == null ? 'No seleccionado' : _countryName(countryCode!),
-        initialDocumentNumber: draft.number.text,
-        initialFrontPath: draft.frontPath,
-        initialBackPath: draft.backPath,
-        initialSelfiePath: draft.selfiePath,
-        // La captura guiada no tiene límite de tiempo.
-        captureTimeout: null,
-        uploadCameraPhoto: (slot) async {
-          final path = slot == 'front'
-              ? draft.frontPath
-              : slot == 'back'
-                  ? draft.backPath
-                  : draft.selfiePath;
-          final photo = await _guidedCaptureFor(
-            slot: slot,
-            folder: 'documents/$id',
-            label: _text(identity.first['label'], 'Documento de identidad'),
-            identity: true,
-            hasBack: true,
-            hasPhoto: path != null && path.isNotEmpty,
-          );
-          if (photo == null) return null;
-          return _uploadPicked(photo, folder: 'documents/$id', slot: slot);
-        },
-      ),
-    ));
-    if (result == null || !mounted) return;
-    setState(() {
-      draft.number.text = result.documentNumber;
-      draft.frontPath = result.frontPath;
-      draft.backPath = result.backPath;
-      draft.selfiePath = result.selfiePath;
-      draft.dirty = true;
-      profilePhotoPath = result.selfiePath;
-    });
-    _flushDraft();
-
-    // An isolated identity edit must persist immediately. The regular signup
-    // wizard still submits all data together in _submit().
-    if (widget.editExisting && widget.focusSection == 'identity') {
-      setState(() => saving = true);
-      try {
-        final sent = await supabase
-            .rpc('update_my_driver_documents_for_review', params: {
-          'p_documents': [
-            {
-              'requirement_id': id,
-              'document_type': _text(identity.first['code'], 'identity_card'),
-              'document_number': result.documentNumber,
-              'front_object_path': result.frontPath,
-              'back_object_path': result.backPath,
-              'selfie_object_path': result.selfiePath,
-            }
-          ],
-        });
-        // The existing database trigger mirrors the selfie into the driver's
-        // profile and starts independent review; no duplicate upload needed.
-        kickDocumentReview();
-        await _clearDraft();
-        if (!mounted) return;
-        if (driverAutoVerification(sent)) {
-          await showDriverVerification(context,
-              userId: widget.service.userId,
-              message: driverDocumentsVerifyingText,
-              renewal: driverKeepsOnline(sent)
-                  ? DriverRenewalKind.documents
-                  : null);
-          if (!mounted) return;
-        }
-        Navigator.of(context).pop(true);
-      } catch (e) {
-        if (mounted) {
-          _snack(driverRenewalRejection(e) ??
-              ExpressRuntimeChannel.userSafeError(
-                e,
-                fallback:
-                    'No se pudo enviar el carné a revisión. Intenta nuevamente.',
-              ));
-        }
-      } finally {
-        if (mounted) setState(() => saving = false);
-      }
-    }
-  }
+  InputDecoration _field(String label, IconData icon) =>
+      driverFieldDecoration(context, label).copyWith(
+        prefixIcon: Icon(icon, color: PassengerPalette.accent(context)),
+      );
 
   /// En Chile, sin aprobar y con la función activa, primero va Socure y las fotos a mano quedan de respaldo.
   Widget _withSocure(Widget manual, {bool showManual = false}) =>
@@ -1511,12 +1493,32 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
             )
           : manual;
 
+  /// El RUT que leyó Socure ya está guardado: se muestra sin que lo escriba otra vez.
+  Future<void> _fillSocureNumber(String id, _DocumentDraft draft) async {
+    if (draft.number.text.trim().isNotEmpty) return;
+    try {
+      final state = _map(await supabase.rpc('my_driver_onboarding_state'));
+      for (final row in _list(state['documents'])) {
+        if (row['requirement_id']?.toString() != id) continue;
+        final number = _text(row['document_number']);
+        if (!mounted || number.isEmpty || draft.number.text.trim().isNotEmpty) {
+          return;
+        }
+        setState(() => draft.number.text = number);
+      }
+    } catch (_) {
+      // Lo escribe el conductor.
+    }
+  }
+
   /// Las fotos que tomó en Socure quedan como si las hubiera subido: solo falta revisar el RUT y guardar.
-  void _useSocurePhotos(SocurePhotos photos) {
+  void _useSocurePhotos(SocurePhotos photos, bool accepted) {
     final identity = requirements.where(_identityRequirement).toList();
     final id = identity.isEmpty ? '' : _text(identity.first['id']);
     if (!mounted || id.isEmpty) return;
     final draft = _documents.putIfAbsent(id, () => _DocumentDraft(id));
+    _socureSelfie = accepted ? photos.selfie : null;
+    unawaited(_fillSocureNumber(id, draft));
     if (draft.approved || draft.frontPath == photos.front) return;
     setState(() {
       draft.frontPath = photos.front;
@@ -1533,37 +1535,192 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     _persistDraftSoon();
   }
 
-  Widget _profileStep() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      _withSocure(_UploadTile(
-        icon: Icons.badge_outlined,
-        title: 'Carga tu documento',
-        subtitle: 'Frente, reverso y una fotografía facial.',
-        complete: profilePhotoPath?.isNotEmpty == true,
-        onTap: saving ? null : _captureManualIdentity,
-      )),
-      if (_profilePhotoProblem != null) ...[
-        const SizedBox(height: 12),
-        _UploadTile(
-          icon: Icons.account_circle_outlined,
-          title: 'Foto de perfil',
-          subtitle: _profilePhotoProblem!,
-          complete: profilePhotoPath?.isNotEmpty == true,
-          onTap: saving ? null : _pickProfilePhoto,
+  Widget _profileStep() {
+    final identity = _identity;
+    final id = _text(identity?['id']);
+    final draft = id.isEmpty ? null : _documents[id];
+    // La misma foto sirve para el carné y para el perfil: faltando una, falta la foto.
+    final done = profilePhotoPath?.isNotEmpty == true &&
+        (draft == null || draft.selfiePath?.isNotEmpty == true);
+    final state = identity == null || draft == null
+        ? ''
+        : _slotState(identity, draft, 'selfie');
+    final rejected = done && state == 'rejected' && _socureSelfie == null;
+    final face = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const DriverStepHeading(
+          'Tu foto de perfil',
+          text:
+              'Es una sola foto: con ella verificamos que eres tú y es la que ven los pasajeros.',
+        ),
+        DriverPhotoTile(
+          key: const ValueKey('driver-photo-selfie'),
+          label: 'Foto de perfil',
+          icon: Icons.face_rounded,
+          path: done ? profilePhotoPath : null,
+          problem: rejected
+              ? _text(_slotReason(identity!, draft!, 'selfie'),
+                  'Rechazada. Toma otra foto.')
+              : done
+                  ? null
+                  : _profilePhotoProblem,
+          onTap: saving ||
+                  (done &&
+                      _socureSelfie == null &&
+                      draft != null &&
+                      _slotReplaceBlocked(draft, state))
+              ? null
+              : _pickFacePhoto,
         ),
       ],
-      const SizedBox(height: 12),
-      if (countryCode != null && zoneId != null)
-        _InfoLine(icon: Icons.pin_drop_outlined,
-          text: '${_countryName(countryCode!)} · ${_zoneName(zoneId!)}'),
-    ],
-  );
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DriverStepTitle(
+          'Confirma quién eres',
+          _identityHidden
+              ? 'Verifica tu carnet y tu cara para continuar.'
+              : 'Carga tu documento por los dos lados y tu foto de perfil.',
+        ),
+        _withSocure(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (identity != null && draft != null)
+                _registrationDocument(identity, draft),
+              face,
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Un documento del registro: número, fotos y vencimiento.
+  Widget _registrationDocument(
+      Map<String, dynamic> requirement, _DocumentDraft draft) {
+    final identity = _identityRequirement(requirement);
+    final optional = requirement['required'] != true && !identity;
+    final description = _text(requirement['description']);
+    final locked = draft.approved;
+    final needsExpiry = _needsExpiry(requirement);
+    final expiry = draft.expiryDate;
+    final tiles = [
+      for (final spec in _slotSpecs(requirement))
+        if (!identity || spec.$1 != 'selfie')
+          _registrationTile(requirement, draft, spec.$1, spec.$2, spec.$3),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DriverStepHeading(
+          '${_text(requirement['label'], 'Documento')}${optional ? ' (opcional)' : ''}',
+          text: locked
+              ? 'Ya fue aprobado. No necesitas volver a cargarlo.'
+              : identity || description.isEmpty
+                  ? null
+                  : description,
+        ),
+        if (documentReviewEnabled) ...[
+          const _InfoLine(
+            key: Key('document-review-consent'),
+            icon: Icons.info_outline,
+            text: documentReviewConsentText,
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (requirement['require_number'] == true) ...[
+          TextField(
+            controller: draft.number,
+            readOnly: locked || saving,
+            decoration: _field(
+                driverDocNumberLabel(_text(requirement['code']), countryCode),
+                Icons.badge_rounded),
+            onChanged: (_) {
+              draft.dirty = true;
+              _persistDraftSoon();
+            },
+          ),
+          const SizedBox(height: 10),
+        ],
+        for (var i = 0; i < tiles.length; i += 2) ...[
+          DriverPair(tiles[i], i + 1 < tiles.length ? tiles[i + 1] : null),
+          const SizedBox(height: 10),
+        ],
+        InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: saving || locked ? null : () => _chooseDocumentExpiry(draft),
+          child: InputDecorator(
+            decoration: _field(
+                needsExpiry ? 'Vencimiento' : 'Vencimiento (opcional)',
+                Icons.event_rounded),
+            child: Text(
+              expiry == null
+                  ? 'Elige la fecha'
+                  : '${expiry.day.toString().padLeft(2, '0')}/'
+                      '${expiry.month.toString().padLeft(2, '0')}/${expiry.year}',
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _registrationTile(Map<String, dynamic> requirement,
+      _DocumentDraft draft, String slot, String label, IconData icon) {
+    final state = _slotState(requirement, draft, slot);
+    final reason = _slotReason(requirement, draft, slot);
+    return DriverPhotoTile(
+      key: ValueKey('driver-photo-$slot'),
+      label: label,
+      icon: icon,
+      path: _slotPath(draft, slot),
+      status: switch (state) {
+        'approved' => 'Aprobado',
+        'pending' => 'En revisión',
+        _ => null,
+      },
+      problem: state == 'rejected'
+          ? (reason.isEmpty ? 'Rechazada. Toma otra foto.' : reason)
+          : null,
+      onTap: _slotReplaceBlocked(draft, state)
+          ? null
+          : () => _pickDocument(requirement, slot),
+    );
+  }
+
+  Widget _registrationDocumentsStep() {
+    final identity = _identity;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const DriverStepTitle('Tus documentos', 'Los que pide tu ciudad.'),
+        if (identity != null)
+          DriverSheetCard(children: [
+            DriverRow(
+              icon: Icons.check_circle_rounded,
+              tone: DriverTone.ok,
+              title: _text(identity['label'], 'Documento de identidad'),
+              value: 'Ya la cargaste',
+            ),
+          ]),
+        for (final requirement in _extraRequirements)
+          _registrationDocument(
+            requirement,
+            _documents.putIfAbsent(_text(requirement['id']),
+                () => _DocumentDraft(_text(requirement['id']))),
+          ),
+      ],
+    );
+  }
+
   Widget _focusedIdentityStep() {
     final targets = _focusedTargets();
-    if (targets.isEmpty) return _profileStep();
+    if (targets.isEmpty) return _focusedDocumentsStep();
     // Socure ya se ofreció antes de abrir este formulario (`openDriverIdentity`).
-    return _withSocure(_documentsStep(only: targets, focused: true), showManual: true);
+    return _withSocure(_documentsStep(targets), showManual: true);
   }
 
   // Profile photographs have their own upload and save flow. They must not
@@ -1659,7 +1816,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         text: 'Tu zona no pide este documento.',
       );
     }
-    return _documentsStep(only: targets, focused: true);
+    return _documentsStep(targets);
   }
 
   Widget _vehicleStep() {
@@ -1746,45 +1903,118 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
           ),
         ],
         const SizedBox(height: 12),
-        TextField(controller: brand, decoration: const InputDecoration(labelText: 'Marca')),
-        const SizedBox(height: 12),
-        TextField(controller: model, decoration: const InputDecoration(labelText: 'Modelo')),
-        const SizedBox(height: 12),
-        TextField(controller: color, decoration: const InputDecoration(labelText: 'Color')),
-        const SizedBox(height: 12),
-        TextField(controller: plate, decoration: const InputDecoration(labelText: 'Placa')),
-        const SizedBox(height: 12),
-        TextField(
-          controller: year,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Año'),
+        _vehicleFields(),
+      ],
+    );
+  }
+
+  Widget _registrationVehicleStep() => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const DriverStepTitle(
+              'Tu vehículo', 'Con estos datos te reconocen los pasajeros.'),
+          DriverSheetCard(children: [
+            DriverRow(
+              icon: _vehicleIcon(vehicleType),
+              title: driverVehicleTypeLabel(vehicleType),
+              value: _selectedServicesText,
+            ),
+          ]),
+          const SizedBox(height: 12),
+          _vehicleFields(),
+        ],
+      );
+
+  String get _selectedServicesText => driverServiceOptions(services)
+      .where((option) => option.selectedIn(selectedServices))
+      .map((option) => option.title)
+      .join(', ');
+
+  /// Marca, modelo, placa, año, color y fotos: igual al registrarse y al editar.
+  Widget _vehicleFields() {
+    void changed([String? _]) => _persistDraftSoon();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DriverPair(
+          DriverField(
+              controller: brand,
+              label: 'Marca',
+              capitalization: TextCapitalization.words,
+              onChanged: changed),
+          DriverField(
+              controller: model,
+              label: 'Modelo',
+              capitalization: TextCapitalization.words,
+              onChanged: changed),
         ),
-        const SizedBox(height: 14),
-        _UploadTile(
-          icon: Icons.directions_car_filled_outlined,
-          title: 'Fotos del vehículo',
-          subtitle: vehiclePhotoPaths.isEmpty
-              ? 'Agrega al menos una foto. Puedes subir hasta 4.'
-              : vehiclePhotoPaths.length.toString() + ' foto(s) cargada(s)',
-          complete: vehiclePhotoPaths.isNotEmpty,
-          onTap: saving ? null : _addVehiclePhoto,
+        const SizedBox(height: 10),
+        DriverPair(
+          DriverField(
+              controller: plate,
+              label: 'Placa',
+              capitalization: TextCapitalization.characters,
+              onChanged: changed),
+          DriverField(
+              controller: year,
+              label: 'Año (opcional)',
+              keyboardType: TextInputType.number,
+              maxLength: 4,
+              onChanged: changed),
         ),
-        if (vehiclePhotoPaths.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
+        const DriverStepHeading('Color (opcional)'),
+        DriverColorPicker(controller: color, onChanged: changed),
+        const DriverStepHeading('Fotos del vehículo',
+            text: 'Agrega al menos una foto. Puedes subir hasta 4.'),
+        LayoutBuilder(
+          builder: (context, box) => Wrap(
+            spacing: 10,
+            runSpacing: 10,
             children: [
               for (var i = 0; i < vehiclePhotoPaths.length; i++)
-                InputChip(
-                  label: Text('Foto ' + (i + 1).toString()),
-                  avatar: const Icon(Icons.image_outlined, size: 18),
-                  onDeleted: saving
-                      ? null
-                      : () => setState(() => vehiclePhotoPaths.removeAt(i)),
+                SizedBox(
+                  width: (box.maxWidth - 10) / 2,
+                  child: Stack(children: [
+                    DriverDocumentThumbnail(
+                      path: vehiclePhotoPaths[i],
+                      emptyIcon: Icons.image_outlined,
+                      size: (box.maxWidth - 10) / 2,
+                    ),
+                    Positioned(
+                      right: 2,
+                      top: 2,
+                      child: IconButton.filled(
+                        tooltip: 'Quitar foto ${i + 1}',
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: PassengerPalette.ink,
+                        ),
+                        onPressed: saving
+                            ? null
+                            : () {
+                                setState(() => vehiclePhotoPaths.removeAt(i));
+                                _persistDraftSoon();
+                              },
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                      ),
+                    ),
+                  ]),
+                ),
+              if (vehiclePhotoPaths.length < 4)
+                SizedBox(
+                  width: vehiclePhotoPaths.isEmpty
+                      ? box.maxWidth
+                      : (box.maxWidth - 10) / 2,
+                  child: DriverPhotoTile(
+                    label: 'Agregar foto',
+                    icon: Icons.add_a_photo_outlined,
+                    path: null,
+                    onTap: saving ? null : _addVehiclePhoto,
+                  ),
                 ),
             ],
           ),
-        ],
+        ),
       ],
     );
   }
@@ -2154,23 +2384,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     );
   }
 
-  Widget _documentsStep({
-    List<Map<String, dynamic>>? only,
-    bool focused = false,
-  }) {
-    final source = only ?? requirements;
-    if (source.isEmpty) {
-      return const _HintCard(
-        icon: Icons.description_outlined,
-        title: 'Sin documentos configurados',
-        text: 'Por ahora no necesitas adjuntar documentos.',
-      );
-    }
-
-    final approvedCount = source
-        .where((r) => (_documents[r['id']?.toString() ?? '']?.approved) == true)
-        .length;
-
+  Widget _documentsStep(List<Map<String, dynamic>> source) {
     return Column(
       children: [
         if (documentReviewEnabled)
@@ -2186,11 +2400,6 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
               ],
             ),
           ),
-        if (!focused)
-          DriverDocumentsSummaryBar(
-            approved: approvedCount,
-            total: source.length,
-          ),
         ...source.map(
           (requirement) => Padding(
             padding: const EdgeInsets.only(bottom: 12),
@@ -2202,56 +2411,93 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   }
 
   Widget _reviewStep() {
-    final serviceNames = services
-        .where((e) => selectedServices.contains(e['service_key']?.toString()))
-        .map((e) => _text(e['name']))
-        .where((e) => e.isNotEmpty)
-        .join(', ');
+    final identity = _identity;
+    final draft = _documents[_text(identity?['id'])];
+    final identityPhotos = [
+      draft?.frontPath,
+      draft?.backPath,
+      profilePhotoPath,
+    ].where((path) => path?.isNotEmpty == true).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _HintCard(
-          icon: Icons.fact_check_outlined,
-          title: 'Revisa antes de enviar',
-          text:
-              'Al enviar tu solicitud, podrás consultar el estado de revisión de tu cuenta.',
+        const DriverStepTitle('Revisa antes de enviar',
+            'Al enviar tu solicitud, podrás consultar el estado de revisión de tu cuenta.'),
+        DriverReviewBlock(
+          icon: Icons.location_on_rounded,
+          title: 'Zona',
+          onEdit: saving ? null : () => _edit('location'),
+          rows: [
+            ('País', countryCode == null ? '' : _countryName(countryCode!)),
+            ('Ciudad', zoneId == null ? '' : _zoneName(zoneId!)),
+            ('Servicios', _selectedServicesText),
+          ],
         ),
-        const SizedBox(height: 14),
-        _ReviewRow(
-          'País',
-          countryCode == null ? '—' : _countryName(countryCode!),
+        DriverReviewBlock(
+          icon: Icons.badge_rounded,
+          title: 'Perfil',
+          onEdit: saving ? null : () => _edit('profile'),
+          rows: [
+            if (identity != null)
+              (
+                _text(identity['label'], 'Documento'),
+                draft?.number.text.trim() ?? ''
+              ),
+            ('Fotos', identity == null ? '$identityPhotos' : '$identityPhotos de 3'),
+          ],
         ),
-        _ReviewRow('Ciudad', zoneId == null ? '—' : _zoneName(zoneId!)),
-        _ReviewRow('Servicios', serviceNames.isEmpty ? '—' : serviceNames),
-        if (_licenseRequirementEnabled)
-          _ReviewRow(
-            'Licencia',
-            _documentNumberForCode('driver_license').isEmpty
-                ? '—'
-                : _documentNumberForCode('driver_license'),
+        if (_vehicleStepEnabled)
+          DriverReviewBlock(
+            icon: _vehicleIcon(vehicleType),
+            title: 'Vehículo',
+            onEdit: saving ? null : () => _edit('vehicle'),
+            rows: [
+              (
+                'Vehículo',
+                [brand.text, model.text, year.text]
+                    .map((e) => e.trim())
+                    .where((e) => e.isNotEmpty)
+                    .join(' ')
+              ),
+              ('Placa', plate.text.trim()),
+              ('Color', color.text.trim()),
+              ('Fotos', '${vehiclePhotoPaths.length}'),
+            ],
           ),
-        if (_vehicleStepEnabled) ...[
-          _ReviewRow(
-            'Vehículo',
-            (brand.text.trim() + ' ' + model.text.trim()).trim(),
-          ),
-          _ReviewRow(
-            'Placa',
-            plate.text.trim().isEmpty ? '—' : plate.text.trim(),
-          ),
-        ],
         if (_documentsStepEnabled)
-          _ReviewRow(
-            'Documentos',
-            requirements.length.toString() + ' requisito(s)',
+          DriverReviewBlock(
+            icon: Icons.description_rounded,
+            title: 'Documentos',
+            onEdit: saving ? null : () => _edit('documents'),
+            rows: [
+              for (final requirement in _extraRequirements)
+                (
+                  _text(requirement['label'], 'Documento'),
+                  () {
+                    final doc = _documents[_text(requirement['id'])];
+                    final d = doc?.expiryDate;
+                    return [
+                      if (doc?.number.text.trim().isNotEmpty == true)
+                        doc!.number.text.trim(),
+                      if (d != null)
+                        'vence ${d.day.toString().padLeft(2, '0')}/'
+                            '${d.month.toString().padLeft(2, '0')}/${d.year}',
+                    ].join(' · ');
+                  }()
+                ),
+            ],
           ),
-        const SizedBox(height: 12),
         CheckboxListTile(
-          value: true,
-          onChanged: null,
+          key: const Key('driver-confirm'),
+          value: _confirmed,
+          onChanged: saving
+              ? null
+              : (value) => setState(() => _confirmed = value == true),
           contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
           title: const Text(
             'Confirmo que la información entregada es correcta.',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
           ),
           subtitle: const Text(
             'La aprobación puede rechazarse si los datos no coinciden.',
@@ -2273,115 +2519,6 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         return 'Documentos';
       default:
         return 'Revisión';
-    }
-  }
-
-  Widget _flowMotionHeader(List<String> flowSteps, int safeStep) {
-    final total = flowSteps.length;
-    final progress = total == 0 ? 0.0 : (safeStep + 1) / total;
-    final currentLabel = total == 0
-        ? 'Preparando registro'
-        : _flowStepShortLabel(flowSteps[safeStep]);
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: Theme.of(context).dividerColor.withValues(alpha: .55),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: ExpressMotionSwap(
-                  alignment: Alignment.centerLeft,
-                  duration: ExpressMotion.fast,
-                  incomingOffset: const Offset(.025, 0),
-                  child: Text(
-                    currentLabel,
-                    key: ValueKey('driver-flow-label-' +
-                        safeStep.toString() +
-                        '-' +
-                        currentLabel),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
-              ),
-              Text(
-                'Paso ' + (safeStep + 1).toString() + ' de ' + total.toString(),
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          ExpressMotionProgress(
-            value: progress,
-            height: 7,
-            color: const Color(0xFF0B57D0),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Step _buildFlowStep(String flowStep, int index) {
-    final completed = step > index;
-    switch (flowStep) {
-      case 'location':
-        return Step(
-          title: const Text('País, ciudad y servicios'),
-          subtitle: const Text('GPS + disponibilidad local'),
-          isActive: step >= index,
-          state: completed ? StepState.complete : StepState.indexed,
-          content: _locationStep(),
-        );
-      case 'profile':
-        return Step(
-          title: const Text('Perfil'),
-          subtitle: const Text('Foto personal'),
-          isActive: step >= index,
-          state: completed ? StepState.complete : StepState.indexed,
-          content: _profileStep(),
-        );
-      case 'vehicle':
-        return Step(
-          title: const Text('Vehículo'),
-          subtitle: Text(
-            vehicleType == 'motorcycle'
-                ? 'Datos y fotografías de la moto'
-                : 'Datos y fotografías',
-          ),
-          isActive: step >= index,
-          state: completed ? StepState.complete : StepState.indexed,
-          content: _vehicleStep(),
-        );
-      case 'documents':
-        return Step(
-          title: const Text('Documentos'),
-          subtitle: const Text('Requisitos activos de tu ciudad'),
-          isActive: step >= index,
-          state: completed ? StepState.complete : StepState.indexed,
-          content: _documentsStep(),
-        );
-      default:
-        return Step(
-          title: const Text('Revisar y enviar'),
-          subtitle: const Text('Solicitud de aprobación'),
-          isActive: step >= index,
-          content: _reviewStep(),
-        );
     }
   }
 
@@ -2749,137 +2886,49 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       );
     }
 
-    final flowSteps = _flowSteps;
-    final safeStep = step.clamp(0, flowSteps.length - 1).toInt();
-    final isReviewStep = flowSteps[safeStep] == 'review';
+    if (_sent) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) _back();
+        },
+        child: DriverRegistrationDone(onClose: _back),
+      );
+    }
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: Text(
-          widget.editExisting ? 'Vehículo y documentos' : 'Registro de conductor',
-        ),
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        surfaceTintColor: Theme.of(context).colorScheme.surface,
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-                children: [
-                  ExpressMotionEntrance(
-                    duration: ExpressMotion.emphasis,
-                    child: _statusCard(),
-                  ),
-                  const SizedBox(height: 12),
-                  _flowMotionHeader(flowSteps, safeStep),
-                  const SizedBox(height: 12),
-                  ExpressMotionSwap(
-                    alignment: Alignment.topCenter,
-                    duration: ExpressMotion.emphasis,
-                    incomingOffset: const Offset(.045, 0),
-                    child: Stepper(
-                      // La cantidad de pasos va en la clave: Stepper no admite que
-                      // cambie el número de pasos sin recrearse (RangeError 0..2: 3
-                      // cuando aparecen Vehículo o Documentos al cargar requisitos).
-                      key: ValueKey(
-                        'driver-step-' +
-                            flowSteps.length.toString() +
-                            '-' +
-                            safeStep.toString() +
-                            '-' +
-                            flowSteps[safeStep],
-                      ),
-                      currentStep: safeStep,
-                      onStepTapped: saving
-                          ? null
-                          : (value) => setState(() => step = value),
-                      controlsBuilder: (_, __) => const SizedBox.shrink(),
-                      physics: const NeverScrollableScrollPhysics(),
-                      steps: [
-                        for (var i = 0; i < flowSteps.length; i++)
-                          _buildFlowStep(flowSteps[i], i),
-                      ],
-                    ),
-                  ),
-                ],
+    final flow = _flowSteps;
+    final current = step.clamp(0, flow.length - 1).toInt();
+    final name = flow[current];
+    return PopScope(
+      canPop: _canLeave && !saving,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _back();
+      },
+      child: DriverRegistrationFrame(
+        title: _started ? _flowStepShortLabel(name) : 'Registro de conductor',
+        index: _started ? current : null,
+        total: flow.length,
+        busy: saving,
+        onBack: saving ? null : _back,
+        onNext: _next,
+        button: !_started
+            ? 'Empezar'
+            : name == 'review'
+                ? 'Enviar para aprobación'
+                : _editing
+                    ? 'Guardar'
+                    : 'Continuar',
+        child: !_started
+            ? const DriverRegistrationIntro()
+            : Builder(
+                builder: (_) => switch (name) {
+                  'location' => _locationStep(),
+                  'profile' => _profileStep(),
+                  'vehicle' => _registrationVehicleStep(),
+                  'documents' => _registrationDocumentsStep(),
+                  _ => _reviewStep(),
+                },
               ),
-            ),
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                border: Border(
-                  top: BorderSide(
-                    color:
-                        Theme.of(context).dividerColor.withValues(alpha: .55),
-                  ),
-                ),
-              ),
-              child: Row(
-                children: [
-                  if (safeStep > 0)
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: saving ? null : _back,
-                        icon: const Icon(Icons.arrow_back_rounded),
-                        label: const Text('Atrás'),
-                      ),
-                    ),
-                  if (safeStep > 0) const SizedBox(width: 10),
-                  Expanded(
-                    flex: 2,
-                    child: FilledButton.icon(
-                      onPressed:
-                          saving ? null : (isReviewStep ? _submit : _continue),
-                      icon: ExpressMotionSwap(
-                        duration: ExpressMotion.fast,
-                        child: saving
-                            ? const SizedBox.square(
-                                key: ValueKey('driver-footer-saving'),
-                                dimension: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : Icon(
-                                isReviewStep
-                                    ? Icons.send_rounded
-                                    : Icons.arrow_forward_rounded,
-                                key: ValueKey(
-                                  isReviewStep
-                                      ? 'driver-footer-send-icon'
-                                      : 'driver-footer-next-icon',
-                                ),
-                              ),
-                      ),
-                      label: ExpressMotionSwap(
-                        duration: ExpressMotion.fast,
-                        child: Text(
-                          isReviewStep
-                              ? 'Enviar para aprobación'
-                              : 'Continuar',
-                          key: ValueKey(
-                            isReviewStep
-                                ? 'driver-footer-send-label'
-                                : 'driver-footer-next-label',
-                          ),
-                        ),
-                      ),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
-                        backgroundColor: const Color(0xFF0B57D0),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -3222,7 +3271,7 @@ class _InfoLine extends StatelessWidget {
   final IconData icon;
   final String text;
 
-  const _InfoLine({required this.icon, required this.text});
+  const _InfoLine({super.key, required this.icon, required this.text});
 
   @override
   Widget build(BuildContext context) {
@@ -3233,43 +3282,6 @@ class _InfoLine extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(child: Text(text, style: TextStyle(color: muted))),
       ],
-    );
-  }
-}
-
-class _ReviewRow extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _ReviewRow(this.label, this.value);
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 11),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: Theme.of(context).dividerColor.withValues(alpha: .55),
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 105,
-            child: Text(
-              label,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(value, style: const TextStyle(fontWeight: FontWeight.w800)),
-          ),
-        ],
-      ),
     );
   }
 }

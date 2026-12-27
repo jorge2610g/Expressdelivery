@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'design/express_skeleton.dart';
 import 'design/express_tokens.dart';
+import 'design/passenger_palette.dart';
 import 'payment_tab.dart';
 import 'socure_frame_stub.dart' if (dart.library.html) 'socure_frame_web.dart';
 
@@ -221,8 +222,8 @@ class SocureVerificationEntry extends StatefulWidget {
   /// Avisa si las fotos a mano están a la vista.
   final ValueChanged<bool>? onManual;
 
-  /// Fotos de Socure para rellenar el formulario.
-  final ValueChanged<SocurePhotos>? onPhotos;
+  /// Fotos de Socure para rellenar el formulario, y si las aprobó.
+  final void Function(SocurePhotos photos, bool accepted)? onPhotos;
 
   /// Muestra también las fotos a mano: Socure ya se ofreció antes de llegar aquí (`socureFirst`).
   final bool showManual;
@@ -268,7 +269,7 @@ class _SocureVerificationEntryState extends State<SocureVerificationEntry> {
       _loaded = true;
     });
     final photos = state?.photos;
-    if (photos != null) widget.onPhotos?.call(photos);
+    if (photos != null) widget.onPhotos?.call(photos, state?.status == 'accepted');
     _notify();
   }
 
@@ -311,12 +312,23 @@ class _SocureVerificationEntryState extends State<SocureVerificationEntry> {
           child: Card(
             key: const Key('socure-entry'),
             margin: EdgeInsets.zero,
+            elevation: 0,
+            color: PassengerPalette.surface(context),
+            surfaceTintColor: Colors.transparent,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
+              side: BorderSide(
+                  color: PassengerPalette.isDark(context)
+                      ? PassengerPalette.border(context)
+                      : PassengerPalette.blueBorder),
+            ),
             child: ListTile(
               leading: Icon(v.icon, color: v.color),
               title: Text(accepted ? 'Identidad verificada' : 'Verifica tu identidad',
                   style: const TextStyle(fontWeight: FontWeight.w900)),
               subtitle: Text(state.photos != null
-                  ? 'Las fotos de tu carnet ya están cargadas. Revisa tu RUT y guarda.'
+                  ? 'Las fotos de tu carnet ya están cargadas. Revisa tu RUT y ${widget.showManual ? 'guarda' : 'continúa'}.'
                   : accepted
                       ? 'Revisa abajo que tu RUT y las fotos de tu carnet estén completos.'
                       : v.text),
