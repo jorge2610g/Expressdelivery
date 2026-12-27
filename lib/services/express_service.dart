@@ -714,12 +714,27 @@ class ExpressService {
   }
 
   /// El local cancela el pedido; el cliente ve el motivo.
-  Future<void> marketplaceMerchantCancelOrder({
+  /// [refund] es `yes` o `no` cuando se preguntó al local. Devuelve el estado de
+  /// la devolución automática, o `null` si no aplica.
+  Future<String?> marketplaceMerchantCancelOrder({
     required String orderId,
     required String reason,
+    String? refund,
   }) async {
-    await supabase.rpc('marketplace_merchant_cancel_order_v1',
-        params: {'p_order_id': orderId, 'p_reason': reason});
+    final row = await supabase.rpc('marketplace_merchant_cancel_order_v1',
+        params: {
+          'p_order_id': orderId,
+          'p_reason': reason,
+          if (refund != null) 'p_refund': refund,
+        });
+    return row is Map ? row['refund_status']?.toString() : null;
+  }
+
+  /// Devolución de un pedido: `{auto, ask, status, error}`.
+  Future<Map<String, dynamic>> marketplaceOrderRefundView(String orderId) async {
+    final row = await supabase.rpc('marketplace_order_refund_view_v1',
+        params: {'p_order_id': orderId});
+    return Map<String, dynamic>.from(row as Map);
   }
 
   /// Asignación automática (verdadero) o manual del local.

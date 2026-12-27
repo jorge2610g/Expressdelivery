@@ -426,13 +426,61 @@ class _RestaurantCancelDialogState extends State<RestaurantCancelDialog> {
   bool _busy = false;
   String? _error;
 
+  /// Devolución automática `{auto, ask}`. Vacío = la ventana de siempre.
+  Map<String, dynamic> _refund = const {};
+  bool _checking = false;
+
+  /// Segundo paso: «¿Reembolsar al cliente?».
+  bool _asking = false;
+
+  bool get _auto => _refund['auto'] == true;
+  bool get _ask => _auto && _refund['ask'] == true;
+
+  String get _total => expressMoney(num.tryParse('${widget.order['total_amount']}') ?? 0,
+      widget.order['currency_code']?.toString() ?? 'CLP');
+
+  String get _who => widget.customer.isEmpty ? 'El cliente' : widget.customer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.order['payment_status'] == 'paid' && widget.order['payment_method'] == 'mercado_pago') {
+      _checking = true;
+      _loadRefund().then((_) {
+        if (mounted) setState(() => _checking = false);
+      });
+    }
+  }
+
+  Future<void> _loadRefund() async {
+    try {
+      final view = await widget.service
+          .marketplaceOrderRefundView(widget.order['id'].toString())
+          .timeout(const Duration(seconds: 8));
+      if (mounted) setState(() => _refund = view);
+    } catch (_) {} // Sin respuesta se cancela como siempre.
+  }
+
   @override
   void dispose() {
     _other.dispose();
     super.dispose();
   }
 
-  Future<void> _confirm() async {
+  /// Con el motivo elegido pasa a la pregunta del reembolso.
+  void _continue() {
+    final other = _reason == restaurantCancelReasons.last;
+    if ((other ? _other.text.trim() : _reason ?? '').isEmpty) {
+      setState(() => _error = other ? 'Escribe el motivo.' : 'Elige un motivo.');
+      return;
+    }
+    setState(() {
+      _error = null;
+      _asking = true;
+    });
+  }
+
+  Future<void> _confirm([String? refund]) async {
     final other = _reason == restaurantCancelReasons.last;
     final reason = other ? _other.text.trim() : _reason ?? '';
     if (reason.isEmpty) {
@@ -444,13 +492,31 @@ class _RestaurantCancelDialogState extends State<RestaurantCancelDialog> {
       _error = null;
     });
     try {
-      await widget.service
-          .marketplaceMerchantCancelOrder(orderId: widget.order['id'].toString(), reason: reason);
+      if (refund == null && _auto) {
+        // Puede haber entrado un repartidor con la ventana abierta.
+        await _loadRefund();
+        if (!mounted) return;
+        if (_ask) {
+          setState(() {
+            _busy = false;
+            _asking = true;
+          });
+          return;
+        }
+      }
+      final status = await widget.service.marketplaceMerchantCancelOrder(
+          orderId: widget.order['id'].toString(), reason: reason, refund: refund);
       if (!mounted) return;
       final messenger = ScaffoldMessenger.maybeOf(context);
+      final message = switch (status) {
+        'processing' => 'Pedido cancelado. La devolución de $_total está en proceso.',
+        'refunded' => 'Pedido cancelado. Devolvimos $_total a $_who.',
+        'none' => 'Pedido cancelado sin reembolso. Avisamos al cliente y a Express.',
+        'pending' => 'Pedido cancelado. Express decide la devolución.',
+        _ => 'Pedido cancelado. Avisamos al cliente con el motivo.',
+      };
       Navigator.pop(context, true);
-      messenger?.showSnackBar(const SnackBar(
-          content: Text('Pedido cancelado. Avisamos al cliente con el motivo.')));
+      messenger?.showSnackBar(SnackBar(content: Text(message)));
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -460,13 +526,80 @@ class _RestaurantCancelDialogState extends State<RestaurantCancelDialog> {
     }
   }
 
+  /// Con repartidor asignado el local decide si reembolsa (maqueta C23).
+  Widget _askDialog() => AlertDialog(
+        titlePadding: const EdgeInsets.fromLTRB(22, 22, 22, 12),
+        contentPadding: const EdgeInsets.fromLTRB(22, 0, 22, 22),
+        title: const Text('¿Reembolsar al cliente?'),
+        content: SizedBox(
+          width: 416,
+          child: SingleChildScrollView(
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Se devolverán $_total a $_who por el pedido #${widget.code}, '
+                      'desde tu Mercado Pago.'),
+                  Container(
+                    margin: const EdgeInsets.only(top: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                    decoration: BoxDecoration(
+                        color: const Color(0xFFF1F4F9), borderRadius: BorderRadius.circular(12)),
+                    child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Icon(Icons.support_agent_outlined, size: 20, color: Color(0xFF334155)),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text.rich(
+                          TextSpan(
+                            text: 'Si no reembolsas, ',
+                            style:
+                                TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF334155)),
+                            children: [
+                              TextSpan(
+                                  text: 'el cliente queda sin pedido y sin su dinero. Express recibe '
+                                      'un aviso y el cliente puede escribirte o ir a soporte.',
+                                  style: TextStyle(fontWeight: FontWeight.w500)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                      onPressed: _busy ? null : () => _confirm('yes'),
+                      child: const Text('Cancelar y reembolsar')),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                      style: OutlinedButton.styleFrom(foregroundColor: RUi.red),
+                      onPressed: _busy ? null : () => _confirm('no'),
+                      child: const Text('Cancelar sin reembolsar')),
+                  const SizedBox(height: 8),
+                  TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() {
+                                _asking = false;
+                                _error = null;
+                              }),
+                      child: const Text('Volver')),
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(_error!, style: const TextStyle(color: RUi.red)),
+                    ),
+                ]),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
+    if (_asking) return _askDialog();
     final o = widget.order;
     final paid = o['payment_status']?.toString() == 'paid';
-    final who = widget.customer.isEmpty ? 'El cliente' : widget.customer;
-    final total = expressMoney(
-        num.tryParse('${o['total_amount']}') ?? 0, o['currency_code']?.toString() ?? 'CLP');
+    final green = _auto && !_ask;
+    final boxColor = green ? const Color(0xFF14532D) : const Color(0xFF93370D);
     return AlertDialog(
       titlePadding: const EdgeInsets.fromLTRB(22, 22, 22, 12),
       contentPadding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
@@ -498,23 +631,34 @@ class _RestaurantCancelDialogState extends State<RestaurantCancelDialog> {
                       labelText: 'Escribe el motivo', border: OutlineInputBorder()),
                 ),
               ),
-            if (paid)
+            if (_checking)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: LinearProgressIndicator(),
+              )
+            else if (paid)
               Container(
                 margin: const EdgeInsets.only(top: 8),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                 decoration:
-                    BoxDecoration(color: const Color(0xFFFEF0C7), borderRadius: BorderRadius.circular(12)),
+                    BoxDecoration(
+                        color: green ? const Color(0xFFE6F4EA) : const Color(0xFFFEF0C7),
+                        borderRadius: BorderRadius.circular(12)),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Icon(Icons.payments_outlined, size: 20, color: RUi.amber),
+                  Icon(Icons.payments_outlined, size: 20, color: green ? boxColor : RUi.amber),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text.rich(
                       TextSpan(
-                        text: '$who ya pagó $total. ',
-                        style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF93370D)),
+                        text: '$_who ya pagó $_total. ',
+                        style: TextStyle(fontWeight: FontWeight.w800, color: boxColor),
                         children: [
                           TextSpan(
-                              text: restaurantRefundText(o),
+                              text: _ask
+                                  ? 'Como ya tiene repartidor, en el siguiente paso eliges si se lo reembolsas.'
+                                  : _auto
+                                      ? 'Se le devolverá el total por Mercado Pago, desde tu cuenta.'
+                                      : restaurantRefundText(o),
                               style: const TextStyle(fontWeight: FontWeight.w500)),
                         ],
                       ),
@@ -541,8 +685,12 @@ class _RestaurantCancelDialogState extends State<RestaurantCancelDialog> {
             onPressed: _busy ? null : () => Navigator.pop(context, false), child: const Text('Volver')),
         FilledButton(
             style: FilledButton.styleFrom(backgroundColor: RUi.red),
-            onPressed: _busy ? null : _confirm,
-            child: const Text('Cancelar pedido')),
+            onPressed: _busy || _checking
+                ? null
+                : _ask
+                    ? _continue
+                    : _confirm,
+            child: Text(_ask ? 'Continuar' : 'Cancelar pedido')),
       ],
     );
   }

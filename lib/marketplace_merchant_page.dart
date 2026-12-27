@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
-    show PostgresChangeEvent, PostgresChangeFilter, PostgresChangeFilterType, RealtimeChannel;
+    show PostgrestException, PostgresChangeEvent, PostgresChangeFilter, PostgresChangeFilterType, RealtimeChannel;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'design/express_skeleton.dart';
@@ -784,6 +784,9 @@ class MarketplaceMerchantOrderPage extends StatefulWidget {
   /// (`marketplace_order_courier_v1`), sus rutas y el mapa sin fondo.
   final ShippingDeps? debugCourierDeps;
 
+  /// Solo pruebas: devolución del pedido cancelado.
+  final Map<String, dynamic>? debugRefund;
+
   const MarketplaceMerchantOrderPage({
     super.key,
     required this.service,
@@ -799,6 +802,7 @@ class MarketplaceMerchantOrderPage extends StatefulWidget {
     this.debugPhoto,
     this.proofUrl,
     this.debugCourierDeps,
+    this.debugRefund,
   });
 
   @override
@@ -840,6 +844,25 @@ class _MarketplaceMerchantOrderPageState
     }
   }
 
+  /// Devolución de un pedido cancelado y pagado. Vacío = como siempre.
+  Map<String, dynamic> _refund = const {};
+
+  Future<void> _fetchRefund() async {
+    if (widget.debugRefund != null) {
+      _refund = widget.debugRefund!;
+    } else if (widget.debugDetail == null) {
+      try {
+        _refund = await widget.service.marketplaceOrderRefundView(widget.orderId);
+      } catch (e) {
+        // Servidor sin esta función (PGRST202): como siempre. Con otro fallo no se pide devolver a
+        // mano: la devolución automática puede estar en curso.
+        _refund = e is PostgrestException && e.code == 'PGRST202' || _refund['status'] != null
+            ? _refund
+            : const {'status': 'unknown'};
+      }
+    }
+  }
+
   bool get _payOn => _pay['feature_enabled'] == true;
   List<Map<String, dynamic>> _payList(String key) => _pay[key] is List
       ? (_pay[key] as List)
@@ -876,6 +899,11 @@ class _MarketplaceMerchantOrderPageState
     }
     final order = detail['order'];
     if (order is Map && order['status'] == 'delivered') await _fetchPhoto();
+    if (order is Map &&
+        order['status'] == 'cancelled' &&
+        (order['payment_status'] == 'paid' || order['payment_status'] == 'refunded')) {
+      await _fetchRefund();
+    }
     return detail;
   }
 
@@ -1136,13 +1164,49 @@ class _MarketplaceMerchantOrderPageState
     final currency = order['currency_code']?.toString() ?? 'CLP';
     final who = _customerName.isEmpty ? 'al cliente' : 'a $_customerName';
     final amount = _merchantMoney(order['total_amount'], currency);
+    final refund = order['payment_status'] == 'refunded'
+        ? 'refunded'
+        : _refund['status']?.toString();
+    final error = (_refund['error']?.toString() ?? '').replaceFirst(RegExp(r'\.$'), '');
+    final (String?, Color, Color) state = switch (refund) {
+      'processing' => ('La devolución está en proceso', const Color(0xFFE8EEFB), const Color(0xFF0F2F7A)),
+      'refunded' => ('Devuelto', const Color(0xFFE6F4EA), const Color(0xFF14532D)),
+      'failed' => (
+          'No se pudo devolver: ${error.isEmpty ? 'Mercado Pago no respondió' : error}. Express lo revisa',
+          const Color(0xFFFEE2E2),
+          const Color(0xFF991B1B)
+        ),
+      'none' => ('Se eligió no reembolsar', const Color(0xFFFEF0C7), const Color(0xFF93370D)),
+      'pending' => ('Express decide la devolución', const Color(0xFFFEF0C7), const Color(0xFF93370D)),
+      'unknown' => (
+          'No pudimos comprobar la devolución. Vuelve a abrir el pedido antes de devolver dinero',
+          const Color(0xFFFEF0C7),
+          const Color(0xFF93370D)
+        ),
+      _ => (null, Colors.transparent, Colors.transparent),
+    };
     return _section(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Cancelado por el local',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
         const SizedBox(height: 4),
         Text('Motivo: ${order['cancel_reason'] ?? 'Sin motivo'}'),
-        if (order['payment_status'] == 'paid')
+        if (state.$1 != null)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(color: state.$2, borderRadius: BorderRadius.circular(12)),
+            child: Row(children: [
+              Icon(Icons.payments_outlined, size: 20, color: state.$3),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(state.$1!,
+                    style: TextStyle(fontWeight: FontWeight.w800, color: state.$3)),
+              ),
+            ]),
+          )
+        else if (order['payment_status'] == 'paid')
           Container(
             margin: const EdgeInsets.only(top: 10),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
