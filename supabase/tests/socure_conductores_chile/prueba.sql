@@ -187,3 +187,53 @@ update public.driver_profiles set approval_status = 'approved' where id = t.uid(
 update public.driver_profiles set approval_status = 'suspended' where id = t.uid('27');
 select t.ok(public.socure_docv_access_v1(t.uid('26')) = 'not_allowed' and public.socure_docv_access_v1(t.uid('27')) = 'not_allowed',
   'aprobado y suspendido siguen sin Socure');
+
+-- 13. El orden al corregir no importa: espera con algo rechazado y decide una sola vez, con todo corregido.
+create function t.rechaza(n text, p_type text, p_status text default 'rejected') returns void language sql as $$
+  update public.driver_documents set status = p_status where driver_id = t.uid(n) and document_type = p_type $$;
+select t.alta(n), t.socure(n, 'accepted'), t.carnet(n, n || '445566-1'), t.licencia(n), t.numero(n, true), t.cara(n)
+  from unnest(array['31', '32', '33']) n;
+-- numero() necesita ver el carnet ya guardado.
+select t.numero(n, true) from unnest(array['31', '32', '33']) n;
+create function t.marca(n text) returns boolean language sql as $$
+  select manual_review_required from public.driver_profiles where id = t.uid(n) $$;
+create function t.espera(n text) returns boolean language sql as $$
+  select t.evalua(n)->>'status' = 'waiting_corrections'
+    and not exists (select 1 from public.driver_auto_approval_decisions where driver_id = t.uid(n)) $$;
+
+-- Licencia primero, carnet después.
+select t.rechaza('31', 'identity_card'), t.rechaza('31', 'driver_license');
+select t.rechaza('31', 'driver_license', 'pending');
+select t.ok(not public.driver_renewal_started_v1(t.uid('31')) and not t.marca('31'), 'licencia primero: no marca la cuenta');
+select t.ok(t.espera('31'), 'espera el carnet sin decidir');
+select t.ok(not t.uid('31') = any(public.driver_auto_approval_candidates_v1(10)), 'mientras espera no ocupa la cola');
+select t.rechaza('31', 'identity_card', 'pending');
+select t.ok(public.driver_renewal_started_v1(t.uid('31')), 'con todo corregido corre sola');
+select t.ok(t.uid('31') = any(public.driver_auto_approval_candidates_v1(10)), 'y entra en la cola');
+select t.ok(t.evalua('31')->>'decision' = 'approved', 'licencia y luego carnet: aprobado');
+
+-- Carnet primero, licencia después.
+select t.rechaza('32', 'driver_license');
+select t.ok(not public.driver_renewal_started_v1(t.uid('32')) and not t.marca('32'), 'carnet primero: no marca la cuenta');
+select t.ok(t.espera('32'), 'espera la licencia sin decidir');
+select t.rechaza('32', 'driver_license', 'pending');
+select t.ok(public.driver_renewal_started_v1(t.uid('32')) and t.evalua('32')->>'decision' = 'approved',
+  'carnet y luego licencia: aprobado');
+
+-- El vehículo al final.
+insert into public.driver_vehicle_photo_reviews(driver_id, path, status) values (t.uid('33'), 'v1', 'rejected');
+select t.ok(t.espera('33'), 'espera la foto del vehículo');
+update public.driver_vehicle_photo_reviews set resolved_at = now() where driver_id = t.uid('33');
+select t.ok((select renewal_requested_at is not null from public.driver_profiles where id = t.uid('33')),
+  'la foto nueva del vehículo arranca la verificación');
+select t.ok(t.evalua('33')->>'decision' = 'approved', 'vehículo al final: aprobado');
+
+-- Lo que no cambia: en manos de una persona sigue así; un documento que su ciudad ya no pide no bloquea.
+update public.driver_profiles set manual_review_required = true where id = t.uid('25');
+select t.ok(t.evalua('25')->>'status' = 'manual_only', 'la marca de una persona se respeta');
+insert into public.driver_document_requirements(id, code, country_code, active)
+  values ('00000000-0000-0000-0000-00000000000e', 'viejo', 'CL', false);
+insert into public.driver_documents(driver_id, requirement_id, document_type, status)
+  values (t.uid('25'), '00000000-0000-0000-0000-00000000000e', 'document', 'rejected');
+select t.ok(not public.driver_has_open_rejection_v1(t.uid('25')), 'un documento que ya no se pide no bloquea');
+select t.ok(not has_function_privilege('authenticated', 'public.driver_has_open_rejection_v1(uuid)', 'execute'), 'función privada');

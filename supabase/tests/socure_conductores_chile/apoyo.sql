@@ -17,7 +17,8 @@ create table public.app_settings(id boolean primary key default true,
   auto_approval_face_similarity_min numeric default 0.85);
 insert into public.app_settings default values;
 create table public.driver_profiles(id uuid primary key, approval_status text default 'pending', zone_id uuid,
-  country_code text, profile_photo_path text, manual_review_required boolean default false, updated_at timestamptz default now());
+  country_code text, profile_photo_path text, manual_review_required boolean default false,
+  renewal_requested_at timestamptz, updated_at timestamptz default now());
 create table public.driver_document_requirements(id uuid primary key, code text, active boolean default true,
   required boolean default true, country_code text, zone_id uuid, require_number boolean default true,
   require_front boolean default true, require_back boolean default false, require_selfie boolean default false);
@@ -53,3 +54,5 @@ create function public.driver_renewal_apply_v1(p uuid, d uuid) returns void lang
 create function public.driver_renewal_retry_v1(p uuid) returns void language sql as $$ select $$;
 create function public.driver_renewal_manual_v1(p uuid) returns void language sql as $$ select $$;
 create function public.document_review_upsert_case_v1() returns void language sql as $$ select $$;
+create table public.driver_vehicle_photo_reviews(id uuid primary key default gen_random_uuid(), driver_id uuid,
+  path text, status text, resolved_at timestamptz);
