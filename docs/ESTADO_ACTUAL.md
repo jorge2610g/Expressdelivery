@@ -39,7 +39,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 - **Envíos: solo precio fijo, sin cupones** (Trinidad Bs 10 + 1 por km; Iquique $ 1.000 + 200 por km, mínimo $ 1.200).
 - **Temporal:** los restaurantes inventados de Iquique Producción (Pollos El Norte, Sushi Cavancha, Sabores del Puerto, Pizzería Don Luis y Dulce Norte) se apagan con sus banners cuando el propietario lo pida. **Pizza Tattu** es real y cobra con su Mercado Pago.
-- **Liquidaciones:** en Chile el local transfiere a la cuenta de Express (cargada en Iquique Producción) y sube su comprobante. En Bolivia Express recibe los pagos por QR y le paga al local cada lunes, descontando la comisión del efectivo. **Pendiente de publicar:** el día del corte lo elige Express por ciudad y entorno, y puede cerrar a mano lo pendiente de los locales que elija (migración `20270101010000`, app de locales y panel).
+- **Liquidaciones:** en Chile el local transfiere a la cuenta de Express (cargada en Iquique Producción) y sube su comprobante. En Bolivia Express recibe los pagos por QR y le paga al local en cada corte, descontando la comisión del efectivo. El día del corte lo elige Express por ciudad y entorno (hoy lunes en todas), y puede cerrar a mano lo pendiente de los locales que elija (2026-12-27). Falta probarlo con una sesión real; la app Android de locales dice «lunes» hasta su próxima versión.
 
 ## Base de datos (Supabase `zgpijrznvaskgcmauwxx`)
 
@@ -61,7 +61,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 - **Funciones de los últimos días:** `admin-restaurant-access` v85 (acceso temporal por entorno), `admin-order-refund`, `admin-build-worker`, `merchant-build-worker`, `merchant-push` y `express-push-dispatch` v129.
 - **Migración B de WhatsApp:** `20261206141000` está aplicada (registrada como `20261210004232`). No volver a aplicarla.
 - **Sin aplicar:** `20261023120000_driver_web_registration_approval_email`. Necesita el secreto de Vault `driver_approval_service_role_key`; sin él bloquearía las aprobaciones de conductores.
-- **Escrita y SIN APLICAR:** `20270101010000_cortes_configurables_y_manuales` (cortes configurables y manuales; prueba local en `supabase/tests/cortes_manuales/correr.sh`). Aplicarla antes de publicar el panel que la usa.
+- **Cortes configurables y manuales (2026-12-27).** Migración `20270101010000_cortes_configurables_y_manuales` aplicada (registrada como `20261227003517`), ensayada antes en la base con datos de Prueba, deshecho. La tarea `express-marketplace-weekly-cuts` corre cada día (05:00 UTC) y cierra solo donde toca. Prueba local: `supabase/tests/cortes_manuales/correr.sh`.
 - **No aplicar nunca:** las de `docs/modulos/MIGRACIONES_CERRADAS.md`.
 - Algunos archivos de `supabase/migrations/` tienen en Supabase otra versión que la de su nombre. Es solo de registro; no se renombran.
 
