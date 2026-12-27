@@ -5,7 +5,7 @@ import 'package:expressdelivery/socure_verification_page.dart';
 void main() {
   final manual = find.text('Fotos a mano');
   Future<void> pump(WidgetTester tester, SocureState? state,
-      {Future<String?> Function(String?)? start}) async {
+      {Future<String?> Function(String?)? start, bool openNow = false}) async {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: SingleChildScrollView(
@@ -14,6 +14,7 @@ void main() {
             load: (_) async => state,
             start: start ?? (_) async => null,
             manual: const Text('Fotos a mano'),
+            openNow: openNow,
           ),
         ),
       ),
@@ -67,6 +68,21 @@ void main() {
     expect(find.textContaining('Todavía no hay respuesta'), findsOneWidget);
     await tester.tap(find.text('Volver a mi registro'));
     await tester.pumpAndSettle();
+    expect(manual, findsOneWidget);
+  });
+
+  testWidgets('«Corregir» abre Socure directo; apagado, las fotos a mano',
+      (tester) async {
+    await pump(tester, (status: null), openNow: true);
+    expect(find.text('Empezar verificación'), findsOneWidget);
+    await tester.tap(find.text('Volver a mi registro'));
+    await tester.pumpAndSettle();
+    expect(find.text('Empezar verificación'), findsNothing); // no se reabre sola
+    expect(find.byKey(const Key('socure-entry')), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, null, openNow: true);
+    expect(find.text('Empezar verificación'), findsNothing);
     expect(manual, findsOneWidget);
   });
 

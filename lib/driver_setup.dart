@@ -1451,11 +1451,12 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   }
 
   /// En Chile, sin aprobar y con la función activa, primero va Socure y las fotos a mano quedan de respaldo.
-  Widget _withSocure(Widget manual) =>
+  Widget _withSocure(Widget manual, {bool openNow = false}) =>
       countryCode?.toUpperCase() == 'CL' && approval != 'approved'
           ? SocureVerificationEntry(
               zoneId: zoneId,
               manual: manual,
+              openNow: openNow,
               onManual: (shown) {
                 if (mounted && shown != _manualIdentityShown) {
                   setState(() => _manualIdentityShown = shown);
@@ -1484,7 +1485,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     final targets = _focusedTargets();
     if (targets.isEmpty) return _profileStep();
     // Al corregir un carnet rechazado también va primero Socure.
-    return _withSocure(_documentsStep(only: targets, focused: true));
+    return _withSocure(_documentsStep(only: targets, focused: true), openNow: true);
   }
 
   // Profile photographs have their own upload and save flow. They must not

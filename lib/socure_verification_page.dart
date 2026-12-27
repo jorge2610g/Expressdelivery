@@ -118,11 +118,15 @@ class SocureVerificationEntry extends StatefulWidget {
   /// Avisa si las fotos a mano están a la vista.
   final ValueChanged<bool>? onManual;
 
+  /// Al tocar «Corregir» o «Subir foto»: abre Socure directamente, sin pasar por la tarjeta.
+  final bool openNow;
+
   const SocureVerificationEntry({
     super.key,
     required this.zoneId,
     required this.manual,
     this.onManual,
+    this.openNow = false,
     this.load = loadSocureState,
     this.start = startSocure,
   });
@@ -135,6 +139,7 @@ class _SocureVerificationEntryState extends State<SocureVerificationEntry> {
   SocureState? _state;
   bool _loaded = false;
   bool _fallback = false;
+  bool _opened = false;
 
   @override
   void initState() {
@@ -157,6 +162,7 @@ class _SocureVerificationEntryState extends State<SocureVerificationEntry> {
       _loaded = true;
     });
     _notify();
+    if (widget.openNow && !_opened && !_manual) await _open();
   }
 
   bool get _manual => _loaded && socureNeedsManual(_state, fallback: _fallback);
@@ -164,6 +170,7 @@ class _SocureVerificationEntryState extends State<SocureVerificationEntry> {
   void _notify() => widget.onManual?.call(_manual);
 
   Future<void> _open() async {
+    _opened = true;
     await Navigator.of(context).push<void>(MaterialPageRoute(
       builder: (_) => SocureVerificationPage(
         zoneId: widget.zoneId,
