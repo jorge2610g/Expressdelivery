@@ -175,4 +175,3 @@ select pg_temp.parche('admin_operator_upsert_fare_rule',
   $$where f.id=p_id and$$, $$where f.channel='production' and f.id=p_id and$$,
   $$where id=p_id and zone_id=v_zone$$, $$where channel='production' and id=p_id and zone_id=v_zone$$);
 
-alter table public.fare_time_rules drop column applies_in_preview;
