@@ -14,37 +14,70 @@ void main() {
 
   setUp(DriverPhotoReuploadBanner.reset);
 
-  test('el texto lista todo lo pendiente y dice que no llegan solicitudes', () {
-    expect(driverPhotoRequestText(const [profile]),
-        'Necesitamos que vuelvas a subir: Foto de perfil\n'
-        'Motivo: No se ve tu cara\n'
-        'Mientras tanto no puedes recibir solicitudes.');
-    final both = driverPhotoRequestText(const [profile, vehicle]);
-    expect(both, contains('• Foto de perfil (No se ve tu cara)'));
-    expect(both, contains('• Foto del vehículo'));
+  List<(String, List<String>)> rows(List<DriverPhotoRequest> items) =>
+      [for (final g in DriverPhotoRequestGroup.listFrom(items)) (g.title, g.lines)];
+  DriverPhotoRequest doc(String label, String reason) =>
+      DriverPhotoRequest(kind: 'document', label: label, reason: reason);
+
+  test('una fila por documento, con sus partes y el motivo una sola vez', () {
+    final list = rows([
+      profile,
+      doc('Carnet, frente', 'Borrosa'),
+      doc('Carnet, reverso', 'Borrosa'),
+      doc('Carnet, selfie', 'Borrosa'),
+      doc('Licencia, frente', ''),
+      vehicle,
+    ]);
+    expect(list.map((r) => r.$1),
+        ['Foto de perfil', 'Carnet', 'Licencia', 'Foto del vehículo']);
+    expect(list.map((r) => r.$2), [
+      ['No se ve tu cara'],
+      ['Frente, reverso y selfie', 'Borrosa'],
+      ['Frente'],
+      <String>[],
+    ]);
   });
 
-  test('una línea por documento y el motivo no se repite', () {
-    DriverPhotoRequest doc(String label, String reason) =>
-        DriverPhotoRequest(kind: 'document', label: label, reason: reason);
-    expect(
-        driverPhotoRequestText([
-          doc('Carnet, frente', 'Borrosa'),
-          doc('Carnet, reverso', 'Borrosa'),
-          doc('Carnet, selfie', 'Borrosa'),
-          doc('Licencia, frente', 'Borrosa'),
-        ]),
-        'Necesitamos que vuelvas a subir: \n'
-        '• Carnet: frente, reverso y selfie\n'
-        '• Licencia: frente\n'
-        'Motivo: Borrosa\n'
-        'Mientras tanto no puedes recibir solicitudes.');
-    final distinct = driverPhotoRequestText([
-      doc('Carnet, frente', 'Borrosa'),
-      doc('Carnet, reverso', 'Cortada'),
-    ]);
-    expect(distinct, contains('• Carnet: frente (Borrosa)'));
-    expect(distinct, contains('• Carnet: reverso (Cortada)'));
+  test('si cada parte tiene su motivo, va junto a su parte', () {
+    final list =
+        rows([doc('Carnet, frente', 'Borrosa'), doc('Carnet, reverso', 'Cortada')]);
+    expect(list.single.$2, ['Frente: Borrosa', 'Reverso: Cortada']);
+  });
+
+  testWidgets('en un teléfono angosto con letra grande no se desborda y cada fila abre lo suyo',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final opened = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData.dark(),
+      builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.4)),
+          child: child!),
+      home: Scaffold(
+        body: DriverPhotoReuploadBanner(
+          load: () async => [
+            profile,
+            doc('Cédula de identidad, frente', 'Vuelve a cargar este documento'),
+            doc('Cédula de identidad, reverso', 'Vuelve a cargar este documento'),
+            doc('Licencia de conducir, frente', 'La foto está borrosa'),
+          ],
+          approved: () async => false,
+          open: (item) async => opened.add(item.label),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Tienes 3 cosas pendientes'), findsOneWidget);
+    expect(find.text('Corregir ahora', skipOffstage: false), findsOneWidget);
+    await tester.ensureVisible(find.text('Licencia de conducir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Licencia de conducir'));
+    await tester.pumpAndSettle();
+    expect(opened, ['Licencia de conducir, frente']);
   });
 
   test('lee la respuesta del servidor y reconoce el documento de identidad', () {
@@ -74,11 +107,11 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Tienes algo pendiente'), findsOneWidget); // solo la ventana
-    await tester.tap(find.text('Subir foto'));
+    expect(find.text('Tienes 2 cosas pendientes'), findsOneWidget); // solo la ventana
+    await tester.tap(find.text('Corregir ahora'));
     await tester.pumpAndSettle();
     expect(opened, ['profile']);
-    expect(find.text('Tienes algo pendiente'), findsNothing);
+    expect(find.text('Tienes 2 cosas pendientes'), findsNothing);
     expect(find.text('Foto enviada. Ya puedes conectarte.'), findsOneWidget);
   });
 
