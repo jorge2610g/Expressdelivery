@@ -1,8 +1,8 @@
 {
-  "version": "2.0.12",
-  "codigo": 2012,
-  "ejecucion": 52051180594,
-  "sha256": "1dcf74ed8aacfa4eaaf8ee2c765b2fdb2fd11bdc6ac72cf5bdba43721d6133a3",
-  "notas": "Crea productos completos de una vez: foto, descuento, variantes y extras. Ya puedes poner cierre a las 00:00 o de madrugada en Horarios.",
+  "version": "2.0.13",
+  "codigo": 2013,
+  "ejecucion": 52232702834,
+  "sha256": "22861012e81cbd1f8043346e6f5379b2710d4f1f5a5b30d36166bdb9dd8a727b",
+  "notas": "El estado del pago de cada pedido se lee siempre en español: por aceptar, pagado, reembolsado. Mejoras al cerrar la sesión.",
   "publicar": true
 }
