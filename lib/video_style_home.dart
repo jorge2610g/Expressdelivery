@@ -24,6 +24,7 @@ import 'passenger_category_art.dart';
 import 'passenger_free_trip_banner.dart';
 import 'passenger_home_view.dart';
 import 'passenger_in_progress.dart';
+import 'in_app_camera.dart';
 import 'passenger_nearby.dart';
 import 'passenger_schedule_sheet.dart';
 import 'trip_photo_viewer.dart';
@@ -50,7 +51,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, listEquals, ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart' show Geolocator, Position;
-import 'package:image_picker/image_picker.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -1387,7 +1387,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   final parcelRecipientName = TextEditingController();
   final parcelRecipientPhone = TextEditingController();
   final parcelDescription = TextEditingController();
-  final ImagePicker parcelImagePicker = ImagePicker();
   final List<String> parcelPhotoPaths = [];
   bool parcelPhotosUploading = false;
   String category = 'motorcycle';
@@ -5857,11 +5856,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     if (parcelPhotosUploading || parcelPhotoPaths.length >= 4) return;
     // The package photo is captured by the rear camera, not the gallery.
     try {
-      final photo = await parcelImagePicker.pickImage(
-        source: ImageSource.camera,
-        preferredCameraDevice: CameraDevice.rear,
-        imageQuality: 80,
-        maxWidth: 1920,
+      final photo = await takeInAppPhoto(
+        context,
+        title: 'Foto del paquete',
+        hint: 'Que se vea el paquete completo',
       );
       if (photo == null || !mounted) return;
       setState(() => parcelPhotosUploading = true);

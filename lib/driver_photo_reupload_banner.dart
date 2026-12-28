@@ -12,6 +12,7 @@ import 'driver_registration_kit.dart';
 import 'driver_registration_status_watcher.dart';
 import 'driver_setup.dart';
 import 'services/express_service.dart';
+import 'in_app_camera.dart';
 
 /// Foto que el panel rechazó o pidió otra vez (`my_pending_photo_requests_v1`).
 /// Mientras haya una, el conductor no puede recibir solicitudes.
@@ -413,7 +414,9 @@ class _DriverVehiclePhotoPageState extends State<DriverVehiclePhotoPage> {
     try {
       // La misma cámara que al registrar el vehículo: la foto se toma en el momento.
       final photo = await (widget.pick?.call() ??
-          pickDriverPhoto(ImagePicker(), source: ImageSource.camera));
+          takeInAppPhoto(context,
+              title: 'Foto del vehículo',
+              hint: 'Que se vea el vehículo completo'));
       if (photo == null) return;
       await (widget.send ?? _upload)(photo);
       if (navigator.canPop()) {
