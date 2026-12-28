@@ -194,7 +194,7 @@ export function checkCard(c, d, number, { cardType = null, today = new Date().to
   return { reasons: [...out], verified, old, giro: c.giro, side: c.foto_lado };
 }
 
-// Lo que el carnet contradice o no deja ver se le pide al conductor sin gastar en Didit. El resto (aspecto) sí lo despeja Didit.
+// Lo que el carnet contradice o no deja ver se le pide al conductor sin gastar en Didit. El resto (aspecto) lo despeja Didit, solo en emergencia.
 const HARD = ['numero_no_se_ve', 'nombre_no_se_ve', 'fecha_no_se_ve', 'foto_no_se_ve', 'fecha_imposible', 'fechas_no_cuadran', 'menor_de_edad',
   'numero_mal_escrito', 'nombre_mal_escrito', 'texto_mal_escrito', 'dato_tapado_o_reescrito', 'numero_disparejo', 'reverso_no_coincide'];
 // Detalles de aspecto que un carnet real con reverso correcto a veces no deja ver.

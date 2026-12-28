@@ -1,6 +1,6 @@
 // ASPECTO del carnet de Bolivia: ¿tiene la presencia de uno oficial? (disposición, letra, escudo, banderas, fondo).
 // NO comprueba si la persona o el número existen (eso solo lo sabe el SEGIP) y un falso bien copiado puede pasar.
-// Un aspecto raro lo mira Didit; si no lo aprueba, se le pide al conductor otra foto (3 veces) y después lo ve una persona.
+// Un aspecto raro se le pide otra vez al conductor; Didit solo entra en emergencia y, si no lo despeja, lo ve una persona.
 // Gemini dice lo que VE con preguntas concretas y aquí se decide: preguntando solo «¿parece falso?» se le escapaban
 // la foto pegada y la foto al otro lado.
 const YES_NO = ['si', 'no'];

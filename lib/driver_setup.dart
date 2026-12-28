@@ -1696,7 +1696,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       key: ValueKey('driver-photo-$slot'),
       label: label,
       icon: icon,
-      path: _slotPath(draft, slot),
+      path: _shownSlotPath(requirement, draft, slot),
       status: switch (state) {
         'approved' => 'Aprobado',
         'pending' => 'En revisión',
@@ -2085,6 +2085,19 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     _flushDraft();
   }
 
+  /// Foto que se muestra en la fila. «Foto de perfil» del carné es siempre la foto
+  /// de perfil actual, no la selfie que quedó guardada de un registro anterior.
+  String? _shownSlotPath(
+      Map<String, dynamic> requirement, _DocumentDraft draft, String slot) {
+    final path = _slotPath(draft, slot);
+    if (slot != 'selfie' || !_identityRequirement(requirement)) return path;
+    return driverFaceShownPath(
+      selfiePath: path,
+      savedSelfiePath: draft.originalSelfiePath,
+      profilePath: profilePhotoPath,
+    );
+  }
+
   String? _slotPath(_DocumentDraft draft, String slot) => switch (slot) {
         'front' => draft.frontPath,
         'back' => draft.backPath,
@@ -2194,7 +2207,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       if (draft == null) continue;
       final specs = _slotSpecs(requirement);
       for (final spec in specs) {
-        final path = _slotPath(draft, spec.$1);
+        final path = _shownSlotPath(requirement, draft, spec.$1);
         if (path == null || path.isEmpty) continue;
         final state = _slotState(requirement, draft, spec.$1);
         final look = _slotLook(state);
@@ -2326,7 +2339,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     final slots = <DriverDocumentFormSlot>[
       for (final spec in specs)
         () {
-          final path = _slotPath(draft, spec.$1);
+          final path = _shownSlotPath(requirement, draft, spec.$1);
           final has = path != null && path.isNotEmpty;
           final state = states[spec.$1] ?? 'missing';
           final look = _slotLook(state);

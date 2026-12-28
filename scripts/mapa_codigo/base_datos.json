@@ -1,5 +1,5 @@
 {
- "huella": "3ec9d229f91cfdf7962ed3fa2b42447d8d9dc5ee66a1eba93a2da66f80764345",
+ "huella": "f8d06ffc87fd71ce0984cc018337e2ce3b34527de5db4c403281f0eb94879420",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -2406,6 +2406,11 @@
   "derive_rating_role": [
    "delivery_requests",
    "trips"
+  ],
+  "didit_emergency_v1": [
+   "app_settings",
+   "document_review_jobs",
+   "driver_auto_approval_decisions"
   ],
   "didit_month_usage_v1": [
    "app_settings",

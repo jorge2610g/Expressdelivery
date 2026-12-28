@@ -87,10 +87,9 @@ async function callGemini(key: string, images: { mime: string; b64: string }[], 
 }
 
 
-// Segundo lector de carnets: Didit (ID Verification API, unos $0.20 por carnet). Gemini lee primero; Didit solo
-// entra si Gemini falla, si su lectura es dudosa (needsSecondReader) o si el carnet tiene un aspecto raro
-// (document_look.mjs), si el interruptor «didit_id_reader_enabled» está encendido para esa cuenta y si hay secreto
-// DIDIT_API_KEY. Va con la revisión de falsificación de Didit (foto de pantalla, copia impresa, foto cambiada).
+// Didit (ID Verification API, unos $0.20 por carnet) es solo para emergencias. Gemini lee primero y, si duda, el conductor
+// vuelve a subir el carnet. Didit entra si Gemini no responde en el último intento o si tras dos repeticiones sigue dudoso
+// (didit_emergency_v1), con el interruptor «didit_id_reader_enabled» encendido para esa cuenta y el secreto DIDIT_API_KEY. Va con la revisión de falsificación de Didit (foto de pantalla, copia impresa, foto cambiada).
 // Devuelve { data, approved, fraud }, o null si Didit no está disponible o falla (entonces queda lo de Gemini).
 const DIDIT_URL = 'https://verification.didit.me/v3/id-verification/';
 const DIDIT_COST_USD = 0.2;
@@ -139,12 +138,14 @@ export function mapDiditResult(iv: any) {
   };
 }
 
-async function readWithDidit(admin: any, job: any, front: Uint8Array, back: Uint8Array | null) {
+async function readWithDidit(admin: any, job: any, front: Uint8Array, back: Uint8Array | null, technical: boolean) {
   const key = Deno.env.get('DIDIT_API_KEY');
   if (!key || job.kind !== 'identity_card') return null;
   try {
     const { data: on } = await admin.rpc('feature_switch_enabled_v1', { p_key: 'didit_id_reader_enabled', p_user: job.driver_id });
     if (on !== true) return null;
+    const { data: urgent } = await admin.rpc('didit_emergency_v1', { p_job: job.job_id, p_technical: technical });
+    if (urgent !== true) return null;
     // Tope mensual: al llegar a «didit_monthly_cap_usd» (por defecto US$9) queda solo Gemini hasta el mes siguiente.
     // Si no se puede comprobar el gasto, también queda solo Gemini (nunca se arriesga el tope).
     const { data: usage, error: usageError } = await admin.rpc('didit_month_usage_v1');
@@ -247,13 +248,14 @@ async function processJob(admin: any, job: any, geminiKey: string, pepper: strin
         ? mergeCheck(seen, checkCard(copy, d, d.number ? normalizeReadNumber(d.number, d.complement, d.country).core : null, { cardType }))
         : { odd: true, reasons: ['sin_comprobar'] };
     }
-    // Carnet que Gemini no pudo leer, leyó con dudas o vio raro: lo revisa Didit (si puede). Si no, sigue lo de Gemini.
+    // Carnet que Gemini no pudo leer, leyó con dudas o vio raro: se le pide otra vez al conductor; Didit solo en emergencia.
     // Si el carnet se contradice o algo no se ve, no hay nada que consultar: el conductor toma otra foto.
     let odd = false;
     let oddReasons: string[] = [];
     if (look?.hard) ({ odd, reasons: oddReasons } = look);
     else if (job.kind === 'identity_card' && (look?.odd || needsSecondReader(d, job.typed_number ?? null))) {
-      const second = await readWithDidit(admin, job, bytes, backBytes);
+      // Si la foto no es un carnet no hay nada que consultar.
+      const second = d?.is_identity_document === false ? null : await readWithDidit(admin, job, bytes, backBytes, !d || look?.reasons[0] === 'sin_comprobar');
       if (second) {
         readerModel = 'didit-id-verification';
         cost += DIDIT_COST_USD;
