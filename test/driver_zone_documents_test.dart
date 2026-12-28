@@ -188,6 +188,11 @@ void main() {
               selfiePath: 'tomada', savedSelfiePath: 'vieja', profilePath: 'actual'),
           'tomada');
       expect(driverFaceShownPath(profilePath: 'actual'), isNull);
+      // Selfie de Socure rechazada como foto de perfil: se ve la foto buena, también antes de enviar.
+      expect(
+          driverFaceShownPath(
+              selfiePath: 'u/documents/socure-1/selfie.jpg', profilePath: 'buena'),
+          'buena');
       // La lista, el visor y el registro usan esa foto.
       final source = File('lib/driver_setup.dart').readAsStringSync();
       expect(RegExp(r'_shownSlotPath\(requirement, draft').allMatches(source).length, 3);

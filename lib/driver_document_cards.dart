@@ -51,7 +51,11 @@ String? driverFaceShownPath({
   String? profilePath,
 }) {
   final selfie = _s(selfiePath);
-  if (selfie.isEmpty || selfie != _s(savedSelfiePath)) return selfiePath;
+  // La selfie de Socure es solo para comparar: la foto de perfil se revisa aparte.
+  final fromSocure = selfie.contains('/socure-');
+  if (selfie.isEmpty || (selfie != _s(savedSelfiePath) && !fromSocure)) {
+    return selfiePath;
+  }
   return _s(profilePath).isEmpty ? selfiePath : profilePath;
 }
 
