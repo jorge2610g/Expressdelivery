@@ -56,8 +56,8 @@ const hay=s=>emp()?['inicio','enviar','envios','dirs','reportes','perfil','sopor
 const NUE=['pending','awaiting_payment','awaiting_merchant','awaiting_transfer','payment_review'],PRE=['confirmed','preparing'],LIS=['ready','searching_driver','driver_assigned'],CAM=['picked_up','delivering'];
 const grupo=s=>NUE.includes(s)?'new':PRE.includes(s)?'preparing':s==='ready'?'ready':['searching_driver','driver_assigned',...CAM].includes(s)?'delivery':s==='delivered'?'done':'cancelled';
 const COL={new:AM,preparing:AZ,ready:VE,delivery:MO,done:GR,cancelled:RO};
-const LST={awaiting_payment:'Esperando pago QR',pending:'Nuevo',awaiting_merchant:'Nuevo',awaiting_transfer:'Pago por revisar',payment_review:'Pago por revisar',confirmed:'Confirmado',preparing:'En preparación',ready:'Listo para recoger',searching_driver:'Buscando repartidor',driver_assigned:'Repartidor asignado',picked_up:'Pedido recogido',delivering:'En camino',delivered:'Entregado',cancelled:'Cancelado'};
-const LPS={pending:'Pendiente',paid:'Pagado',cancelled:'Cancelado',refunded:'Reembolsado',awaiting_receipt:'Esperando comprobante',under_review:'En revisión',rejected:'Rechazado',awaiting_merchant:'awaiting merchant'};
+const LST={awaiting_payment:'Esperando pago',pending:'Nuevo',awaiting_merchant:'Nuevo',awaiting_transfer:'Pago por revisar',payment_review:'Pago por revisar',confirmed:'Confirmado',preparing:'En preparación',ready:'Listo para recoger',searching_driver:'Buscando repartidor',driver_assigned:'Repartidor asignado',picked_up:'Pedido recogido',delivering:'En camino',delivered:'Entregado',cancelled:'Cancelado'};
+const LPS={pending:'Pendiente',paid:'Pagado',cancelled:'Cancelado',refunded:'Reembolsado',awaiting_receipt:'Esperando comprobante',under_review:'En revisión',rejected:'Rechazado',awaiting_merchant:'Por aceptar'};
 // Sin cuenta activa el cliente no ve Transferencia (solo Producción y fuera de Bolivia).
 const sinCuenta=()=>!S.bo&&!S.ctas.some(a=>a.a);
 const LPA={cash:'Efectivo',transfer:'Transferencia',mercado_pago:'Mercado Pago'};

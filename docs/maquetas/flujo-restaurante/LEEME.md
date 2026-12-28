@@ -101,7 +101,5 @@ Pedido y aclarado por el propietario el 23 de diciembre. Es la **misma app mostr
 
 ## Detalles del código actual que se copiaron tal cual
 
-- Un pedido por transferencia recién llegado muestra «awaiting merchant», en inglés (C4).
-- Un pedido de Mercado Pago sin pagar dice «Esperando pago QR» (C8).
 - Un pedido con repartidor asignado está en «Listos» en Inicio y en «En camino» en Pedidos (B1 y C1).
 - En el teléfono, los nombres de la barra de avance salen de distinto tamaño (C3).
