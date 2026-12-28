@@ -122,6 +122,8 @@ Se pregunta antes de enviar nada; si el servicio se canceló o cambió con la ho
 
 La barra inferior ya navega entre las cinco pantallas y se oculta al bajar, como en el pasajero. «Ver detalle diario y semanal» del Inicio abre Ganancias en «Semana».
 
+**Servicios (propietario, 2026-12-28).** «Mis servicios autorizados» es donde se encienden, se apagan y se solicitan; siempre queda uno encendido. «Datos del vehículo» solo muestra los aprobados, en verde y sin tocarlos. Moto Express y Moto Plus no son servicios: la sombrilla se pregunta al conectarse.
+
 **Regla general (propietario, 2026-12-22): lo que no está activo en la ciudad no se nombra.** Con solo viajes activos no hay «Servicio» en el filtro, ni «Por servicio» en Ganancias, ni otros servicios en «Mis servicios autorizados»; nunca se escribe «No disponible» o «Próximamente». Se ve en 5k, 5l, 6f y 9i. Los demás pasos muestran una ciudad con todo activo. **Ya está en la app** (con el diseño de hoy).
 
 **Verificación automática (propietario, 2026-12-22):** Gemini lee carnet y licencia, con Didit para los carnets dudosos (auténtico, vigente, datos propios) y Luxand compara la cara con la del carnet. Si todo coincide se aprueba solo; si no se lee, se pide otra foto; si algo no coincide o es dudoso, primero se le pide al conductor que lo corrija y Didit entra solo en emergencias; al administrador llega solo lo que no se puede resolver así.

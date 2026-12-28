@@ -32,7 +32,7 @@ DriverRequestView _view({
       priceLabel: fixed ? 'Precio fijo' : 'Ofrece',
       price: _money(1500),
       fixed: fixed,
-      category: 'Moto Express',
+      category: 'Mototaxi',
       notes: notes,
       from: '18 de Septiembre con Sotomayor',
       to: 'Vivar con Serrano',
@@ -216,7 +216,7 @@ void main() {
       DriverRequestList(onClose: () {}, rows: [
         (
           icon: Icons.two_wheeler_rounded,
-          title: 'Moto Express',
+          title: 'Mototaxi',
           near: 'A 350 m de ti',
           price: '\$ 1.500',
           from: '18 de Septiembre con Sotomayor',
@@ -226,7 +226,7 @@ void main() {
         ),
       ]),
     );
-    await t.tap(find.text('Moto Express'));
+    await t.tap(find.text('Mototaxi'));
     expect(opened, 1);
     await _pump(t, DriverRequestList(onClose: () {}, rows: const []));
     expect(find.text('No hay solicitudes activas'), findsOneWidget);

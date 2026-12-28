@@ -4,84 +4,67 @@ import 'design/passenger_palette.dart';
 import 'driver_document_preview.dart';
 import 'driver_notice_sheet.dart';
 import 'driver_page_kit.dart';
+import 'driver_work_permissions_page.dart';
 import 'express_motion.dart';
 
 /// Piezas del registro de conductor (maqueta, capturas 31 a 31g): una pantalla por paso.
 
-/// En qué trabaja el conductor. Agrupa las tarifas: Moto Express y Moto Plus son «Mototaxi».
+/// Un servicio que se ofrece al registrarse: los mismos de «Mis servicios
+/// autorizados», y solo los activos en la ciudad.
 class DriverServiceOption {
-  final List<String> keys;
-  final String title;
+  final String key;
   final String subtitle;
-  final IconData icon;
-  final String vehicleType;
+  const DriverServiceOption(this.key, this.subtitle);
 
-  const DriverServiceOption({
-    required this.keys,
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.vehicleType,
-  });
-
-  /// Lo que se registra al elegirla: la primera tarifa del grupo.
-  String get key => keys.first;
-  bool selectedIn(Set<String> selected) => keys.any(selected.contains);
+  String get title => driverWorkServiceLabels[key] ?? key;
+  IconData get icon => driverWorkServiceIcons[key] ?? Icons.work_rounded;
 }
 
-List<DriverServiceOption> driverServiceOptions(List<Map<String, dynamic>> services) {
-  final byKey = <String, Map<String, dynamic>>{
-    for (final row in services) row['service_key']?.toString() ?? '': row,
-  }..remove('');
-  String type(String key) =>
-      byKey[key]?['vehicle_type']?.toString().trim().toLowerCase() ?? '';
-  final moto = ['motorcycle', 'motorcycle_comfort'].where(byKey.containsKey).toList();
-  var motoAdded = false;
-  final out = <DriverServiceOption>[];
-  for (final key in byKey.keys) {
-    if (moto.contains(key)) {
-      if (motoAdded) continue;
-      motoAdded = true;
-      out.add(DriverServiceOption(
-        keys: moto,
-        title: 'Mototaxi',
-        subtitle: 'Llevas pasajeros en tu moto',
-        icon: Icons.two_wheeler_rounded,
-        vehicleType: type(moto.first),
-      ));
-      continue;
-    }
-    final name = byKey[key]?['name']?.toString().trim() ?? '';
-    final (title, subtitle, icon) = switch (key) {
-      'economy' => (
-          'Auto',
-          'Llevas pasajeros en tu auto',
-          Icons.directions_car_rounded
-        ),
-      'comfort' => (
-          'Confort',
-          'Autos con mayor comodidad',
-          Icons.airline_seat_recline_extra_rounded
-        ),
-      'delivery' => ('Delivery', 'Llevas pedidos', Icons.delivery_dining_rounded),
-      _ => (
-          name.isEmpty ? key : name,
-          byKey[key]?['description']?.toString().trim() ?? '',
-          type(key) == 'motorcycle'
-              ? Icons.two_wheeler_rounded
-              : Icons.directions_car_rounded
-        ),
+const _driverServiceOptions = [
+  DriverServiceOption('ride', 'Llevas pasajeros'),
+  DriverServiceOption('parcel', 'Llevas paquetes y documentos'),
+  DriverServiceOption('market', 'Llevas pedidos de los locales'),
+];
+
+List<DriverServiceOption> driverServiceOptions(Iterable<String> active) => [
+      for (final option in _driverServiceOptions)
+        if (active.contains(option.key)) option,
+    ];
+
+/// Tarifa que se guarda por cada servicio, según el vehículo. Moto Plus no está:
+/// la sombrilla no es un servicio y se pregunta al conectarse.
+const _rideTariffs = ['motorcycle', 'economy', 'comfort', 'xl'];
+
+/// Tarifas de la ciudad para [work] con ese vehículo. El servidor exige al menos
+/// una: si el servicio no tiene tarifa propia, va la primera del vehículo.
+List<String> driverServiceTariffs(
+  Iterable<String> work,
+  List<Map<String, dynamic>> services,
+  String vehicleType,
+) {
+  if (work.isEmpty) return const [];
+  final available = {
+    for (final row in services)
+      if (row['vehicle_type']?.toString().trim().toLowerCase() == vehicleType)
+        row['service_key']?.toString() ?? '',
+  };
+  final ride = _rideTariffs.where(available.contains).take(1);
+  final out = {
+    if (work.contains('ride')) ...ride,
+    if ((work.contains('parcel') || work.contains('market')) &&
+        available.contains('delivery'))
+      'delivery',
+  };
+  return (out.isEmpty ? ride : out).toList();
+}
+
+/// Lo contrario, para registros guardados con las tarifas de antes.
+Set<String> driverWorkFromTariffs(Iterable<String> tariffs) => {
+      if (tariffs.any((key) =>
+          key == 'motorcycle_comfort' || _rideTariffs.contains(key)))
+        'ride',
+      if (tariffs.contains('delivery')) 'parcel',
     };
-    out.add(DriverServiceOption(
-      keys: [key],
-      title: title,
-      subtitle: subtitle,
-      icon: icon,
-      vehicleType: type(key),
-    ));
-  }
-  return out;
-}
 
 String driverVehicleTypeLabel(String type) => switch (type) {
       'motorcycle' => 'Moto',

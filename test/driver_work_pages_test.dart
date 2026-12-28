@@ -235,16 +235,52 @@ void main() {
             'status': 'not_requested',
             'enabled': true,
           },
+          {
+            'service_key': 'market',
+            'city': 'Trinidad',
+            'status': 'approved',
+            'enabled': false,
+          },
         ],
       ),
     );
-    await tester.tap(find.text('Taxi y pasajeros'));
-    await tester.pumpAndSettle();
+    // Es el único aprobado: no se puede apagar.
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+    expect(find.textContaining('Deja al menos un servicio encendido'), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    expect(find.text('Pedidos de restaurantes'), findsNothing);
     expect(find.text('Enviar solicitud'), findsNothing);
     await tester.tap(find.text('Solicitar'));
     await tester.pumpAndSettle();
     expect(find.text('Solicitar Paquetería y documentos'), findsOneWidget);
     expect(find.text('Enviar solicitud'), findsOneWidget);
+  });
+
+  testWidgets('servicios: con dos aprobados se apaga uno; si falla, vuelve',
+      (tester) async {
+    await show(
+      tester,
+      DriverWorkPermissionsPage(
+        loader: () async => [
+          for (final key in ['ride', 'parcel'])
+            {
+              'service_key': key,
+              'city': 'Trinidad',
+              'status': 'approved',
+              'enabled': true,
+              'on': key == 'ride',
+            },
+        ],
+      ),
+    );
+    final parcel = find.byKey(const ValueKey('driver-work-parcel'));
+    expect(find.text('Apagado'), findsOneWidget);
+    await tester.tap(parcel);
+    await tester.pumpAndSettle();
+    // Sin servidor en la prueba: el interruptor vuelve a como estaba.
+    expect(find.text('Apagado'), findsOneWidget);
+    expect(find.textContaining('No se pudo cambiar este servicio'), findsOneWidget);
   });
 
   testWidgets('campeonato: hay que aceptar las reglas antes de participar',
