@@ -153,7 +153,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 {en_curso.home(VEH, TILE_D)}
 <div style="position:sticky;top:0;z-index:4;background:#FFFFFF;padding:14px 18px 8px;flex:none">
 <div style="display:flex;align-items:center;gap:8px;min-height:58px;border-radius:29px;background:#F1F3F6;padding:0 6px 0 0">
-<button type="button" onClick="{{{{openPlan}}}}" style="flex:1;min-height:58px;border:none;background:transparent;display:flex;align-items:center;gap:12px;padding:0 0 0 18px;cursor:pointer;text-align:left">{ic("search",22)}<span style="font-size:18px;font-weight:700">¿A dónde vas?</span></button>
+<button type="button" onClick="{{{{openPlan}}}}" style="flex:1;min-height:58px;border:none;background:transparent;display:flex;align-items:center;gap:12px;padding:0 0 0 18px;cursor:pointer;text-align:left">{ic("search",22)}<span style="font-size:{{{{homeSearchSize}}}};font-weight:700;white-space:nowrap">{{{{homeSearchText}}}}</span></button>
 <sc-if value="{{{{ncHay}}}}" hint-placeholder-val="{{{{true}}}}"><button type="button" onClick="{{{{openSchedule}}}}" style="min-height:44px;padding:0 14px;border-radius:22px;border:none;background:#FFFFFF;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer">{ic("clock",16)}{{{{whenLabel}}}}</button></sc-if>
 </div>
 </div>
@@ -163,7 +163,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 </div>
 <sc-if value="{{{{showServices}}}}" hint-placeholder-val="{{{{true}}}}"><div style="padding:12px 18px 0;display:flex;flex-direction:column;gap:10px">
 <div style="display:flex;align-items:center;justify-content:space-between"><p style="margin:0;font-size:18px;font-weight:800">Servicios</p>{arranque.XSIM}</div>
-<div class="{{{{lnCls}}}}" style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:10px"><sc-if value="{{{{svcOn_ride}}}}" hint-placeholder-val="{{{{true}}}}">{tile('ride','Viajes')}</sc-if><sc-if value="{{{{svcOn_delivery}}}}" hint-placeholder-val="{{{{true}}}}">{tile('delivery','Envíos')}</sc-if><sc-if value="{{{{svcOn_restaurants}}}}" hint-placeholder-val="{{{{true}}}}">{tile('restaurants','Restaurante')}</sc-if><sc-if value="{{{{svcOn_markets}}}}" hint-placeholder-val="{{{{true}}}}">{tile('markets','Súper')}</sc-if><sc-if value="{{{{svcSoon}}}}" hint-placeholder-val="{{{{false}}}}">{arranque.soon('restaurants','Restaurante')}{arranque.soon('markets','Súper')}</sc-if></div>
+<div class="{{{{lnCls}}}} {{{{svcTri}}}}" style="display:grid;grid-template-columns:{{{{svcCols}}}};gap:10px"><sc-if value="{{{{svcOn_ride}}}}" hint-placeholder-val="{{{{true}}}}">{tile('ride','Viajes')}</sc-if><sc-if value="{{{{svcOn_delivery}}}}" hint-placeholder-val="{{{{true}}}}">{tile('delivery','Envíos')}</sc-if><sc-if value="{{{{svcOn_restaurants}}}}" hint-placeholder-val="{{{{true}}}}">{tile('restaurants','Restaurante')}</sc-if><sc-if value="{{{{svcOn_markets}}}}" hint-placeholder-val="{{{{true}}}}">{tile('markets','Súper')}</sc-if><sc-if value="{{{{svcSoon}}}}" hint-placeholder-val="{{{{false}}}}">{arranque.soon('restaurants','Restaurante')}{arranque.soon('markets','Súper')}</sc-if></div>
 </div></sc-if>
 <sc-if value="{{{{ncHay}}}}" hint-placeholder-val="{{{{true}}}}"><div style="padding:12px 18px 0;display:flex;flex-direction:column;gap:10px">
 {cerca.CARD}
@@ -695,7 +695,7 @@ class Component extends DCLogic {{
     const rowSt = (on) => 'box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font-family: inherit; color: #111827; padding: 10px 10px 10px 8px; margin-bottom: 4px; border-radius: 18px; background: #FFFFFF; ' + (on ? 'border: 2px solid #A9C2F0; box-shadow: 0 0 0 3px #E6EEFC;' : 'border: 2px solid transparent;');
     const tileSt = (on) => 'width: 54px; height: 44px; border-radius: 12px; flex: none; display: flex; align-items: center; justify-content: center; background: ' + (on ? '#E6EEFC' : '#F1F3F6');
     const priceSt = (on) => 'white-space: nowrap; ' + (on ? 'font-size: 20px; font-weight: 900; color: {BLUE};' : 'font-size: 15px; font-weight: 800; color: #111827;');
-    const HOME_SETS = [['ride', 'restaurants', 'delivery', 'markets'], ['ride'], ['ride', 'restaurants'], ['ride', 'delivery', 'markets'], ['ride', 'delivery'], ['restaurants', 'markets'], ['ride'], ['ride']];
+    const HOME_SETS = [['ride', 'restaurants', 'delivery', 'markets'], ['ride'], ['delivery', 'restaurants'], ['ride', 'delivery', 'restaurants'], ['ride', 'delivery'], ['restaurants', 'markets'], ['ride'], ['ride']];
     // 4: «Muy pronto» puesto en el panel. 5: sin Viajes ni Envíos no hay inicio; la portada trae el selector.
     const homeSoon = st.homeSet === 4, duo = st.homeSet === 5;
     const duoSt = (on) => 'flex: 1; min-height: 44px; border: none; border-radius: 22px; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: inherit; font-size: 15px; cursor: pointer; ' + (on ? 'background: #FFFFFF; color: {BLUE}; font-weight: 800; box-shadow: 0 1px 2px rgba(17,24,39,0.18)' : 'background: transparent; color: #4B5563; font-weight: 600');
@@ -831,7 +831,7 @@ class Component extends DCLogic {{
       planStyle: 'position: absolute; inset: 0; background: #FFFFFF; z-index: 5; transform: translateY(' + (st.plan ? '0' : '100%') + ');',
       schedStyle: 'position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 28px 28px 0 0; box-shadow: 0 -10px 40px rgba(17,24,39,0.25); z-index: 6; user-select: none; -webkit-user-select: none; transform: translateY(' + (st.sched ? '0' : '110%') + ');',
       times: ['Ahora', 'Hoy 18:00', 'Hoy 18:30', 'Hoy 19:00'].map((t) => ({{ label: t, pick: () => set(t === 'Ahora' ? {{ when: t, sched: false }} : {{ when: t, sched: false, service: 'ride', screen: 'map', plan: false, focus: 'dest', back: null, pinMoved: false, mx: 0, my: 0 }}), style: 'min-height: 52px; border-radius: 14px; font-size: 16px; font-weight: 700; cursor: pointer; text-align: left; padding: 0 16px; border: 2px solid ' + (st.when === t ? '{BLUE}' : '#E5E7EB') + '; background: ' + (st.when === t ? '#E6EEFC' : '#FFFFFF') }})),
-      openPlan: () => set({{ screen: 'map', plan: false, focus: 'dest', query: '', service: 'ride', back: null, pinMoved: false, mx: 0, my: 0 }}),
+      openPlan: () => set({{ screen: 'map', plan: false, focus: 'dest', query: '', service: st.homeSet === 2 ? 'delivery' : 'ride', back: null, pinMoved: false, mx: 0, my: 0 }}),
       typeHere: () => set({{ plan: true, query: '' }}),
       typeOther: () => set({{ plan: true, query: '', focus: st.focus === 'origin' ? 'dest' : 'origin' }}),
       otherLabel: st.focus === 'origin' ? 'Hasta' : 'Desde',
@@ -904,12 +904,13 @@ class Component extends DCLogic {{
         reject: () => {{ const r = [...(st.rejected || []), o.id]; set(r.length >= OFFERS.length ? {{ rejected: r, screen: 'searching' }} : {{ rejected: r }}); }} }})),
       umbHours: !st.night && !delivery, toggleNight: () => set({{ night: !st.night }}),
       nightSimLabel: st.night ? 'Simular: de día (6:00 a 18:00) ›' : 'Simular: de noche (después de las 18:00) ›',
+      homeSearchText: HOME_SETS[st.homeSet || 0].includes('delivery') && !HOME_SETS[st.homeSet || 0].includes('ride') ? '¿A dónde enviamos?' : '¿A dónde vas?', homeSearchSize: st.homeSet === 2 ? '16px' : '18px', svcTri: HOME_SETS[st.homeSet || 0].length === 3 ? 'tri' : '', svcCols: HOME_SETS[st.homeSet || 0].length === 3 ? 'repeat(3, minmax(0, 1fr))' : 'repeat(2, minmax(0, 1fr))',
       showServices: HOME_SETS[st.homeSet || 0].length >= 2,
       svcOn_ride: HOME_SETS[st.homeSet || 0].includes('ride'), svcOn_delivery: HOME_SETS[st.homeSet || 0].includes('delivery'), svcOn_restaurants: mkR, svcOn_markets: mkS,
       svcSoon: homeSoon, evMore: !(delivery && homeSoon), mkDuo: duo, mkHasHome: !duo, mkDuoR: () => {{ if (st.mkSvc !== 'restaurants') v.go_restaurants(); }}, mkDuoS: () => {{ if (st.mkSvc !== 'markets') v.go_markets(); }},
       mkDuoRSt: duoSt(st.mkSvc !== 'markets'), mkDuoSSt: duoSt(st.mkSvc === 'markets'), mkDuoRSel: st.mkSvc !== 'markets' ? 'true' : 'false', mkDuoSSel: st.mkSvc === 'markets' ? 'true' : 'false', duoOut: () => set({{ homeSet: 6, screen: 'home', ncSheet: false }}),
       cycleSvcs: () => {{ const n = ((st.homeSet || 0) + 1) % HOME_SETS.length; set({{ homeSet: n, ...(n === 5 ? {{ screen: 'market', mkSvc: 'restaurants', mkCat: '', mkQ: '', mkSh: '' }} : {{}}) }}); }},
-      svcSimLabel: ['Simular: todos los servicios ›', 'Simular: solo Viajes activo ›', 'Simular: Viajes y Restaurante ›', 'Simular: sin Restaurante ›', 'Simular: muy pronto ›', '', 'Simular: sin cobertura ›', 'Simular: sin servicios ›'][st.homeSet || 0],
+      svcSimLabel: ['Simular: todos los servicios ›', 'Simular: solo Viajes activo ›', 'Simular: Envíos y Restaurante ›', 'Simular: sin Súper ›', 'Simular: muy pronto ›', '', 'Simular: sin cobertura ›', 'Simular: sin servicios ›'][st.homeSet || 0],
       toggleAuto: () => set({{ auto: !st.auto }}),
       autoChecked: st.auto ? 'true' : 'false',
       autoTrack: 'width: 48px; height: 28px; border-radius: 14px; flex: none; box-sizing: border-box; display: flex; align-items: center; padding: 0 4px; border: 2px solid ' + (st.auto ? '{BLUE}' : '#6B7280') + '; background: ' + (st.auto ? '{BLUE}' : '#F1F3F6') + '; justify-content: ' + (st.auto ? 'flex-end' : 'flex-start'),

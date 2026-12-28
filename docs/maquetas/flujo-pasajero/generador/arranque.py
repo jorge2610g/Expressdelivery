@@ -11,7 +11,8 @@ from cuenta import img
 CATS = ('rperson', 'rmoto', 'rcar', 'delivery', 'restaurants', 'markets')
 CSS_IMG = ''.join(f'.cat-{k}{{background-image:url({img("cat_" + k)})}}.nav .cat-{k}{{background-image:url({img("cat_" + k + "_navidad")})}}' for k in CATS)
 # Viajes: la persona queda fija y el vehículo cambia según los tipos activos (vm solo moto, vb moto y auto, va solo auto)
-CSS_IMG += '''.cat-rmoto,.cat-rcar{opacity:0}.vm .cat-rmoto,.va .cat-rcar{opacity:1}.vb .cat-rmoto{opacity:1;animation:lnVeh 6s linear infinite}.vb .cat-rcar{animation:lnVeh 6s -3s linear infinite}
+CSS_IMG += '''.tri button>span:first-child{height:54px!important}.tri button>span:first-child>span:first-child{height:40px!important;border-radius:17px!important}
+.cat-rmoto,.cat-rcar{opacity:0}.vm .cat-rmoto,.va .cat-rcar{opacity:1}.vb .cat-rmoto{opacity:1;animation:lnVeh 6s linear infinite}.vb .cat-rcar{animation:lnVeh 6s -3s linear infinite}
 @keyframes lnVeh{0%{opacity:0;transform:translateX(-22px)}8%,42%{opacity:1;transform:none}50%{opacity:0;transform:translateX(18px)}50.1%,100%{opacity:0;transform:translateX(-22px)}}
 @media (prefers-reduced-motion:reduce){.vb .cat-rmoto,.vb .cat-rcar{animation:none}}
 '''

@@ -127,7 +127,7 @@ En la app hoy: `PassengerMapHome` y `_PassengerInitialPanel` (`lib/video_style_h
 
 - Fondo blanco, sin mapa. De arriba hacia abajo, con 18 px a los lados:
   1. **«Express»**, 26 px, peso 800; a la derecha, campana de avisos de 44 px con contador rojo (4.19).
-  2. **Buscador**: píldora `#F1F3F6` de 58 px de alto y radio 29.
+  2. **Buscador**: píldora `#F1F3F6` de 58 px de alto y radio 29. Dice «¿A dónde vas?»; si la ciudad tiene Envíos y no Viajes, «¿A dónde enviamos?», porque abre un envío.
      - A la izquierda: lupa y **«¿A dónde vas?»** (18 px, peso 700). Al tocar, abre 2 «Fija tu destino».
      - A la derecha: botón blanco de 44 px de alto y radio 22, con reloj y el texto de cuándo («Ahora» o la hora elegida), 13 px, peso 700. Al tocar, abre la hoja «¿Cuándo lo necesitas?» (4.1.1).
   3. **Lugares guardados**, filas de 56 px con línea inferior `#F0F1F3`:
@@ -135,7 +135,7 @@ En la app hoy: `PassengerMapHome` y `_PassengerInitialPanel` (`lib/video_style_h
      - nombre (15 px, peso 600) y dirección (13 px, `#4B5563`, una línea con «…»);
      - flecha › a la derecha.
      - Ejemplo: Casa · Bolívar 471, Iquique / Trabajo · Av. Arturo Prat 1050 / Mall Zofri. Al tocar, va directo a 4 «Tu ruta y pedir» con ese destino.
-  4. **«Servicios»** (18 px, peso 800): cuadrícula de 2 columnas (separación 10). Cada una: dibujo 3D de 84 px de alto que sobresale de una base `#F1F3F6` de 62 px (radio 26) y nombre de 15 px centrado abajo. Dibujos navideños y versión para el resto del año (`01-inicio`, `01c-inicio-sin-navidad`; ver 4.24).
+  4. **«Servicios»** (18 px, peso 800): cuadrícula de 2 columnas (separación 10); **con 3 servicios, los tres en una fila**, con el dibujo y su base achicados en proporción. Cada una: dibujo 3D de 84 px de alto que sobresale de una base `#F1F3F6` de 62 px (radio 26) y nombre de 15 px centrado abajo. Dibujos navideños y versión para el resto del año (`01-inicio`, `01c-inicio-sin-navidad`; ver 4.24).
      - Viajes: abre 2 «Fija tu destino».
      - Envíos: abre 2 en modo envío (4.17).
      - Restaurante y Súper: cada uno abre su propia portada (4.16). **No se fusionan** (decisión del propietario, 2026-12-21).
