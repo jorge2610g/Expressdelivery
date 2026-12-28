@@ -1,5 +1,6 @@
 import 'driver_floating_offer_policy.dart';
 import 'driver_floating_offers.dart';
+import 'driver_merchant_logo.dart';
 import 'driver_request_passenger.dart';
 import 'map_provider.dart';
 import 'ride_price_mode.dart';
@@ -215,13 +216,15 @@ FloatingOfferCard? driverFloatingCardFromRow(
       : const <String>[];
 
   final note = noteOf?.call(row)?.trim();
+  final shop = driverOfferMerchant(row);
   return FloatingOfferCard(
     offerId: id,
     service: market ? FloatingOfferService.market : service,
     priceLabel: priceLabel,
     routeLabel: '$passengerPrefix$pickup → $destination',
     expiresAt: expiry,
-    passengerPhotoUrl: passengerPhotoFor(passenger),
+    passengerPhotoUrl: shop == null ? passengerPhotoFor(passenger) : null,
+    merchantLogoUrl: shop == null ? null : shop.logoUrl ?? '',
     pickupLabel: pickup,
     destinationLabel: destination,
     passengerChip: chipParts.join(' · '),
@@ -245,8 +248,9 @@ FloatingOfferCard? driverFloatingCardFromRow(
         ? (merchant.isEmpty ? null : merchant)
         : passenger?.displayName ?? (parcel ? 'Envíos' : null),
     personSub: market
-        ? 'Recoger un pedido'
-        : passenger?.shortRatingLabel ?? (parcel ? 'Llevar un paquete' : null),
+        ? 'Recoger pedido'
+        : (shop == null ? passenger?.shortRatingLabel : null) ??
+            (parcel ? 'Llevar un paquete' : null),
     personVerified: passenger?.verified == true,
     // Sin precio del pasajero no «ofrece» nada.
     priceCaption: agreed

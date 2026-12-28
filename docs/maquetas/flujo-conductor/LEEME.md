@@ -108,6 +108,7 @@ Se pregunta antes de enviar nada; si el servicio se canceló o cambió con la ho
 ## Pantalla 4: ofertas fuera de la app (Android)
 
 - **Burbuja:** solo con Express en segundo plano, conductor en línea y disponible, y con el permiso. Se arrastra, al tocarla abre Express y al soltarla en la ✕ se quita sin desconectarlo. Con una oferta, el anillo verde se vacía con el tiempo.
+- **Logo del local:** en un pedido de Restaurante o Supermercado, y en un envío pedido por un local, su logo va en un círculo donde iría la foto, también en la oferta sobre otra aplicación y mientras el conductor va al local. Sin logo, sus iniciales (paso 2o2). `generador/logos.py`.
 - **Oferta sobre otra aplicación:** la misma tarjeta de la pantalla 2, con el logo de Express y «Abrir Express». Mismo plazo que dentro de la app. Deslizarla la quita sin rechazar.
 - **Pantalla de bloqueo:** enciende la pantalla, hora, «Nueva oferta de Express» y la misma tarjeta. Rechazar funciona sin desbloquear; aceptar, pedir más o abrir piden huella o PIN. **En Android desde la 207** (en la 206 salía sin tarjeta). Android 14 o posterior pide además el permiso «Ofertas con el teléfono bloqueado».
 - **Sin el permiso:** la notificación normal de hoy.

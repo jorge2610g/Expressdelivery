@@ -59,6 +59,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'android_exit_report.dart';
 import 'app_error_reporter.dart';
 import 'merchant_courier_cash.dart';
+import 'driver_merchant_logo.dart';
 import 'driver_shipment_proof.dart';
 import 'delivery_photo_card.dart';
 import 'cancellation_debt_messages.dart';
@@ -16771,6 +16772,7 @@ class _DriverRequestPopup extends StatelessWidget {
         ? DriverRequestPassenger.fromRide(ride)
         : null;
     final merchant = ride['merchant_name']?.toString().trim() ?? '';
+    final shop = driverOfferMerchant(ride);
     final scheduledAt = _driverScheduledAt(ride);
     final scheduleLabel =
         scheduledAt == null ? null : _driverScheduleLabel(scheduledAt);
@@ -16817,15 +16819,17 @@ class _DriverRequestPopup extends StatelessWidget {
                 : null,
         onExpired: onExpired,
       ),
+      merchant: shop,
       photoPath: passenger?.verified == true
           ? passenger?.profilePhotoPath
           : null,
       name: passenger?.displayName ??
           (marketplaceOrder && merchant.isNotEmpty ? merchant : category),
       verified: passenger?.verified == true,
-      subtitle: passenger?.shortRatingLabel ??
+      // Un local no tiene calificación de pasajero.
+      subtitle: (shop == null ? passenger?.shortRatingLabel : null) ??
           (marketplaceOrder
-              ? 'Recoger un pedido'
+              ? 'Recoger pedido'
               : parcel
                   ? 'Llevar un paquete'
                   : ''),
@@ -21510,6 +21514,9 @@ class _DriverActiveTripCard extends StatelessWidget {
 
   /// Local o paquete: icono en vez de la inicial.
   final IconData? orderIcon;
+
+  /// Yendo a un local o en él: su logo o sus iniciales.
+  final ({String name, String? logoUrl})? merchant;
   final bool? toPickup;
   final List<Widget> orderNotes;
   final List<Widget> extraDetails;
@@ -21537,6 +21544,7 @@ class _DriverActiveTripCard extends StatelessWidget {
     this.pickupText,
     this.destinationText,
     this.orderIcon,
+    this.merchant,
     this.toPickup,
     this.orderNotes = const [],
     this.extraDetails = const [],
@@ -21649,8 +21657,25 @@ class _DriverActiveTripCard extends StatelessWidget {
     final shipmentReference =
         isParcel ? merchantShipmentReference(ride) : null;
 
+    // Envío pedido por un local: su logo mientras va a recoger.
+    final courierShop = isParcel &&
+            goesToPickup &&
+            ride['merchant_courier'] == true &&
+            sender.isNotEmpty
+        ? sender
+        : null;
+
     return DriverServiceCard(
-      avatar: TripTappablePhoto(
+      avatar: merchant != null
+          ? DriverMerchantLogo(
+              name: merchant!.name, url: merchant!.logoUrl, size: 48)
+          : courierShop != null
+          ? DriverCourierMerchantLogo(
+              rideId: ride['id']?.toString() ??
+                  trip['ride_request_id']?.toString() ??
+                  '',
+              name: courierShop)
+          : TripTappablePhoto(
         onTap: photo.isEmpty
             ? null
             : () => showTripPhotoViewer(
@@ -24628,6 +24653,9 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
       subtitleText: atLocal ? name : customerName,
       priceText: _rideMoney(earn, currency),
       photoUrl: atLocal ? null : widget.customer?['avatar_url']?.toString(),
+      merchant: atLocal && _info['merchant_name'] != null
+          ? (name: name, logoUrl: _info['merchant_image_url']?.toString())
+          : null,
       pickupText: '${d['pickup_address'] ?? name}',
       destinationText: '${d['dropoff_address'] ?? ''}',
       orderIcon: atLocal

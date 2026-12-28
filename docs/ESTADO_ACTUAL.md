@@ -20,6 +20,11 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 - Desde el 2026-12-28 (`20270203000000_servicios_del_conductor_por_zona`, Prueba y Producción): «activo en la zona» sale de `work_permission_service_enabled`, también para taxi. Trinidad Producción: taxi y paquetería. Iquique Producción: paquetería y restaurantes (el taxi es solo de Prueba).
 - `driver_profiles.work_off` guarda lo que el conductor apagó con `driver_set_work_service_v1`. Todos empezaron encendidos. No corta un servicio en curso. Falta probarlo en teléfono.
 
+## Logo del local para el conductor
+
+- Desde el 2026-12-28: sale en la solicitud y en el servicio en curso (web, y Android con el próximo APK). La oferta ya traía la imagen; en un envío de un local ya aceptado la da `driver_ride_merchant_logo_v1`, solo al conductor asignado. `express-push-dispatch` v142 manda `merchant_logo_url`; las versiones de Android anteriores lo ignoran.
+- Falta verlo en teléfono: la ventana sobre otra aplicación (`MerchantLogo.kt`) solo se compiló.
+
 ## Express Plus y entrega prioritaria: apagados
 
 - Desde el 2026-12-28, por orden del propietario y hasta arreglarlos. No encender sin su orden. Nadie estaba suscrito.
