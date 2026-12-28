@@ -31,7 +31,7 @@ void main() {
 
     await tester.tap(find.text('Iniciar verificación manual'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Carga el frente de tu carné'), findsOneWidget);
+    expect(find.textContaining('Carga el frente de tu carnet'), findsOneWidget);
     for (final slot in <String>['front','back','selfie']) {
       await tester.ensureVisible(find.text('Abrir cámara').first);
       await tester.tap(find.text('Abrir cámara').first);

@@ -100,7 +100,7 @@ void main() {
 
     expect(
       missing,
-      contains('Documento de identidad: falta enviar el carné.'),
+      contains('Documento de identidad: falta enviar el carnet.'),
     );
     expect(
       missing.where((item) => item.startsWith('Suscripción:')),
@@ -148,7 +148,7 @@ void main() {
 
     expect(missing, contains('Foto de perfil: rechazado · Foto borrosa'));
     expect(
-      missing.where((item) => item.startsWith('Carné ·')),
+      missing.where((item) => item.startsWith('Carnet ·')),
       isEmpty,
     );
   });

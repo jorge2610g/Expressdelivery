@@ -339,7 +339,7 @@ class DriverRegistrationIntro extends StatelessWidget {
           const DriverSheetCard(children: [
             DriverRow(
               icon: Icons.badge_rounded,
-              title: 'Tu carné de identidad',
+              title: 'Tu carnet de identidad',
               subtitle: 'Frente, reverso y tu foto de perfil',
             ),
             DriverRow(
