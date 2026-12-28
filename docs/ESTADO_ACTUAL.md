@@ -10,10 +10,10 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 |---|---|---|
 | Web de pasajeros y conductores `https://expressviajes.online/` | 1.6.28+217, con todo lo de `main` | Sola, al unir en `main` |
 | Portal de comercios `https://expressviajes.online/restaurantes/` y menú propio `/local/<nombre>` | El mismo despliegue de la web | Sola, al unir en `main` |
-| Panel `https://admin.expressviajes.online/` | 1.1.13+61 | Al unir en Adminexpress con `[deploy-admin-central]` |
-| Android Express `com.express.usuario1` | 1.6.26 (215), en Google Play Producción al 100 %, marcada crítica y avisada el 2026-12-26 (290 destinatarios) | Solo si el propietario escribe «genera APK» |
-| Android del panel `com.expressdelivery.admin` | 1.1.13 (61), desde el 2026-12-27 | Se ofrece dentro de la app. No está en Google Play |
-| Android de comercios «Express Aliados» (antes Express Restaurante) `com.expressdelivery.restaurante` | 2.0.12 (2012), en prueba interna desde el 2026-12-27 | 2.0.7 (2007) en Producción de Google Play, todavía con el nombre anterior bajo el icono |
+| Panel `https://admin.expressviajes.online/` | 1.1.14+62 | Al unir en Adminexpress con `[deploy-admin-central]` |
+| Android Express `com.express.usuario1` | 1.6.27 (216) en Google Play Producción al 100 %, obligatoria (comprobado el 2026-12-28); 1.6.28 (217) en Prueba interna desde el 2026-12-28 | Solo si el propietario escribe «genera APK» |
+| Android del panel `com.expressdelivery.admin` | 1.1.14 (62), desde el 2026-12-28 | Se ofrece dentro de la app. No está en Google Play |
+| Android de comercios «Express Aliados» (antes Express Restaurante) `com.expressdelivery.restaurante` | 2.0.13 (2013), en prueba interna desde el 2026-12-28 | 2.0.7 (2007) en Producción de Google Play, todavía con el nombre anterior bajo el icono |
 
 ## Formas nuevas de pedir
 
@@ -25,7 +25,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## En espera del próximo APK
 
-- **Tres versiones pedidas el 2026-12-28 («genera APK de las 3 apps»):** Express 1.6.28 (217) y Express Aliados 2.0.13 (2013), a Prueba interna; Express Admin 1.1.14 (62), dentro de la app. Lo que abajo dice «con el próximo APK» va en estas. Falta la prueba en teléfono; Producción no cambia.
+- **Tres versiones entregadas el 2026-12-28 («genera APK de las 3 apps»), comprobado en los registros:** Express 1.6.28 (217) y Express Aliados 2.0.13 (2013), a Prueba interna; Express Admin 1.1.14 (62), dentro de la app. Lo que abajo dice «con el próximo APK» va en estas. Falta la prueba en teléfono; Producción no cambia.
 - **Revisión completa antes del próximo APK (2026-12-28).** El contador (`app_release_gate`) está listo para la 217. Funciones, consultas y migraciones que usa la app existen en la base; las cuatro maquetas se generan igual que lo guardado. Lo que no coincidía se corrigió: en un envío se dice «repartidor», «remitente» y «punto de recogida»; «carnet» en toda la app; las maquetas ya no muestran la revisión manual antigua. También se corrigió que Socure y Mercado Pago se abrían fuera de Express en Android 11 o superior. Falta la prueba en teléfono.
 - **Cobros separados por entorno, cupones de Trinidad sin tope y de 6:00 a 22:00, Prueba sin tarifa nocturna (#1307 y Adminexpress #434, 2026-12-28).** Es del servidor y del panel: ya rige en todas las versiones.
 - **Una sola foto del conductor (#1303 a #1306).** Todas las pantallas del conductor con el diseño del registro. En la web, ya; en Android, con el próximo APK.
