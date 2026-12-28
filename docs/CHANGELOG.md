@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1313) **Documentación: tres versiones entregadas el 2026-12-28.** Express 1.6.28 (217) y Express Aliados 2.0.13 (2013) en la prueba interna; Express Admin 1.1.14 (62) ofrecida dentro de la app. Producción de Express está en la 216. Ninguna de las nuevas probada en teléfono.
 - (PR #1312) **Express Aliados 2.0.13 (2013) a la prueba interna de Google Play.** Estados del pago en español y control de sesión cerrada igual que en Express. Nunca Producción.
 - (PR #1311) **Versión Android 1.6.28+217 solicitada para Prueba interna**, por orden «genera APK» del propietario, junto con Express Aliados 2.0.13 y Express Admin 1.1.14. No se promueve a Producción ni se avisa a usuarios.
 - (PR #1310) **Estados del pago siempre en español.** El local veía «awaiting merchant» en una transferencia nueva y «refunded» o «disabled» en otros casos; el cliente, «refunded». Ahora «Por aceptar», «Reembolsado» y «Pago deshabilitado». «Esperando pago» ya no dice QR cuando es Mercado Pago. En la web, al unir; en Android, con el próximo APK de cada app.
