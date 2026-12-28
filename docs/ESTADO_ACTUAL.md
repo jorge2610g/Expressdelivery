@@ -22,7 +22,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## Quién puede registrarse como conductor
 
-- Desde el 2026-12-28: Iquique cerrado (Prueba y Producción), por orden del propietario; Trinidad abierto. Es `service_zones.driver_registration_enabled`, que se cambia en el panel, en la zona.
+- Lo decide el propietario con el botón de la zona en el panel (`service_zones.driver_registration_enabled`, Prueba y Producción a la vez). Encendido: cualquiera se registra. Apagado: «Conducir con Express» no sale y solo entran los que registra el administrador; quien ya es conductor conserva «Cambiar de modo». El 2026-12-28 a las 19:26 UTC, Trinidad e Iquique estaban encendidos.
 - Con la ciudad cerrada solo ve la opción de conducir quien ya es conductor o tiene una fila en `driver_admin_invites`, que solo escriben `admin_make_driver_v1` («Pasar a conductor» en la ficha del cliente) y `admin-create-app-user` («Crear cuenta»). Un `driver_profiles` pendiente no basta: lo puede crear el propio usuario. La regla única es `driver_registration_allowed_v1`; la app pregunta con `my_driver_signup_state_v1`.
 - Android 218 todavía muestra la opción, pero el servidor no deja registrarse. Se oculta con el próximo APK. Nadie ha creado aún un conductor real por esta vía.
 
