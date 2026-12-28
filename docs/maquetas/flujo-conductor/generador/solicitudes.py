@@ -4,6 +4,7 @@ Fuente de los datos y reglas en la app (lib/video_style_home.dart): _DriverReque
 _DriverOfferWaitingOverlay, _showDriverRequests, _driverWalletNote; y driverCounterOfferRules (lib/driver_floating_offer_data.dart).
 """
 from pedidos import B, I, IF, FOR, BT, SIM
+import logos
 INK, MUT, LINE, SOFT = '#111827', '#4B5563', '#E5E7EB', '#E6EEFC'
 SH = 'box-shadow:0 3px 12px rgba(17,24,39,.18);'
 CUT = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
@@ -22,7 +23,7 @@ def big(h):
     import re
     return re.sub(r'font-size:([\d.]+)px', r'font-size:calc(var(--f,1)*\1px)', h)
 PHOTO = f'<span role="img" aria-label="Foto del pasajero" style="width:44px;height:44px;flex:none;border-radius:22px;background:{SOFT};color:#0B3E91;font-size:15px;font-weight:900;display:flex;align-items:center;justify-content:center">{{{{j.ini}}}}</span>'
-HEAD = f'''<div style="flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px">{ring(56)}{IF('j.ok', PHOTO, 'true')}<div style="flex:1;min-width:{{{{nameW}}}};display:flex;flex-direction:column;gap:3px"><span style="display:flex;align-items:center;gap:5px;font-size:18px;font-weight:900"><span style="{CUT}">{{{{j.name}}}}</span>{IF('j.ok', I('verified', 18, B), 'true')}</span><span style="font-size:13px;color:{MUT};{CUT}">{{{{j.sub}}}}</span></div><div style="{{{{priceBox}}}}"><span style="font-size:12px;font-weight:700;color:{MUT}">{{{{j.priceL}}}}</span><span style="{{{{j.priceSt}}}}">{{{{j.price}}}}</span></div></div>'''
+HEAD = f'''<div style="flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px">{ring(56)}{IF('j.ok', PHOTO, 'true')}{IF('j.local', logos.HTML)}<div style="flex:1;min-width:{{{{nameW}}}};display:flex;flex-direction:column;gap:3px"><span style="display:flex;align-items:center;gap:5px;font-size:18px;font-weight:900"><span style="{CUT}">{{{{j.name}}}}</span>{IF('j.ok', I('verified', 18, B), 'true')}</span><span style="font-size:13px;color:{MUT};{CUT}">{{{{j.sub}}}}</span></div><div style="{{{{priceBox}}}}"><span style="font-size:12px;font-weight:700;color:{MUT}">{{{{j.priceL}}}}</span><span style="{{{{j.priceSt}}}}">{{{{j.price}}}}</span></div></div>'''
 MID = f'''<div data-mid="1" class="nosb" tabindex="0" aria-label="Detalle de la solicitud" style="flex:0 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;{{{{fade}}}}">
 {IF('j.under', '<span style="flex:none;font-size:14.5px;line-height:1.35;font-weight:800;color:#14522C;text-align:center;text-wrap:balance">{{{{j.under}}}}</span>'.replace('{{{{', '{{').replace('}}}}', '}}'))}
 {IF('j.hasTag', '<div style="flex:none;display:flex;flex-wrap:wrap;gap:6px">' + FOR('j.tags', 't', '<span style="{{t.st}}">{{t.t}}</span>', 1) + '</div>')}
@@ -51,9 +52,9 @@ LIST = IF('isList', BT('closeList', 'position:absolute;inset:0;width:100%;border
 
 WAIT = big(WAIT)
 HTML = POP + WAIT + LIST + OFFER
-STEPS = [('list', '2. Solicitudes activas (solo ofertados)'), ('empty', '2b. No hay solicitudes'), ('offer', '2c. Llega un viaje ofertado'), ('counter', '2d. El conductor pide más'), ('wait', '2e. Esperando al pasajero'), ('fixed', '2f. Llega un viaje a precio fijo'), ('coupon', '2g. Precio fijo con cupón'), ('gratis', '2h. Viaje gratis con cupón'), ('wallet', '2i. Pagado con billetera'), ('sched', '2j. Viaje programado'), ('wet', '2k. Con adicional por lluvia'), ('queued', '2l. Viaje en espera'), ('parcel', '2m. Llega un envío ofertado'), ('parcelfix', '2n. Llega un envío a precio fijo'), ('market', '2o. Llega un pedido de restaurante'), ('super', '2p. Llega un pedido de supermercado'), ('parcelshop', '2q. Llega un envío de un local'), ('quote', '2r. Llega un viaje sin precio'), ('qtype', '2s. Pon tu precio'), ('qwait', '2t. Esperando al pasajero'), ('low', '2u. Ofrece menos de lo sugerido'), ('nodest', '2v. Llega un viaje sin destino')]
+STEPS = [('list', '2. Solicitudes activas (solo ofertados)'), ('empty', '2b. No hay solicitudes'), ('offer', '2c. Llega un viaje ofertado'), ('counter', '2d. El conductor pide más'), ('wait', '2e. Esperando al pasajero'), ('fixed', '2f. Llega un viaje a precio fijo'), ('coupon', '2g. Precio fijo con cupón'), ('gratis', '2h. Viaje gratis con cupón'), ('wallet', '2i. Pagado con billetera'), ('sched', '2j. Viaje programado'), ('wet', '2k. Con adicional por lluvia'), ('queued', '2l. Viaje en espera'), ('parcel', '2m. Llega un envío ofertado'), ('parcelfix', '2n. Llega un envío a precio fijo'), ('market', '2o. Llega un pedido de restaurante'), ('nologo', '2o2. Restaurante sin logo'), ('super', '2p. Llega un pedido de supermercado'), ('parcelshop', '2q. Llega un envío de un local'), ('quote', '2r. Llega un viaje sin precio'), ('qtype', '2s. Pon tu precio'), ('qwait', '2t. Esperando al pasajero'), ('low', '2u. Ofrece menos de lo sugerido'), ('nodest', '2v. Llega un viaje sin destino')]
 
-JS = r"""
+JS = logos.JS + r"""
     // ---- Solicitudes ---- metros en el mapa; go: del conductor a la recogida, trip: de A a B
     const M = (n) => (st.bs || st.md ? 'Bs ' : '$ ') + String(n).replace(/\B(?=(\d{3})+$)/g, '.');
     const R = { a: { go: [[0, 0], [0, -45], [-310, -45], [-310, -165]], trip: [[-310, -165], [290, -165], [290, -525]], from: '18 de Septiembre con Sotomayor', to: 'Vivar con Serrano', pick: '350 m', km: '1,0 km', min: '3 min' },
@@ -71,10 +72,11 @@ JS = r"""
       adi: { ...F, fare: 5, plus: 2, note: ['add_circle', 'Adicional de la zona: + Bs 2 a tu billetera. Ganas Bs 7 en total.', 1] },
       queued: { ...P, title: 'Viaje en espera', r: 'c', name: 'Rosa T.', ok: false, sub: 'Sin calificaciones aún', note: ['hourglass_top', 'Empieza cuando dejes a tu pasajero actual. Si rechazas, sigues con tu viaje.', 2] },
       parcel: { ...P, r: 'b', title: 'Solicitud de envío', name: 'Envíos', ok: false, sub: 'Llevar un paquete', kind: 'Envíos', drop: true, fare: 1200, priceL: 'Tarifa del envío' },
-      market: { ...F, r: 'd', title: 'Solicitud de restaurante', name: 'La Caleta', ok: false, sub: 'Recoger un pedido', kind: 'Restaurante', fare: 1800, priceL: 'Tarifa del pedido', shop: true } };
+      market: { ...F, r: 'd', title: 'Solicitud de restaurante', name: 'La Caleta', ok: false, sub: 'Recoger pedido', kind: 'Restaurante', fare: 1800, priceL: 'Tarifa del pedido', shop: true, local: true } };
     J.super = { ...J.market, r: 'b', title: 'Solicitud de supermercado', name: 'Súper Norte', kind: 'Supermercado', fare: 1600 };
     J.parcelfix = { ...J.parcel, free: false, fixed: true };
-    J.parcelshop = { ...J.parcelfix, name: 'La Caleta', secs: 15, note: ['payments', 'Adelantas $ 9.500 al local al recoger. Al entregar cobras $ 10.700.', 1] };
+    J.nologo = { ...J.market, name: 'Donde Marta' };
+    J.parcelshop = { ...J.parcelfix, name: 'La Caleta', local: true, secs: 15, note: ['payments', 'Adelantas $ 9.500 al local al recoger. Al entregar cobras $ 10.700.', 1] };
     // formas de pedir nuevas: sin precio (cada conductor dice el suyo), por debajo de lo sugerido y sin destino
     J.quote = { ...P, free: false, quote: true, fare: 0, priceL: '' };
     J.low = { ...P, fare: 1000 };
@@ -108,7 +110,7 @@ JS = r"""
     if (job) {
       const shown = job.fare;
       Object.assign(v, { busy: false, quiet: false, dGo: D(r.go), dTrip: D(r.trip), rA: at(r.trip[0]), rB: at(r.trip[2]),
-        j: { ...job, hasDest: !job.nodest, from: r.from, to: job.nodest ? 'Sin destino' : r.to, pick: r.pick, km: r.km, fromL: job.shop ? 'Recoger en el local' : 'Recogida', toL: job.shop || job.drop ? 'Entrega' : 'Destino', price: job.quote ? 'Pon tu precio' : job.nodest ? 'lo acuerdan ustedes' : M(shown), priceSt: 'font-size:' + px(job.quote ? 17 : job.nodest ? 12.5 : 26) + ';line-height:1.1;font-weight:900;white-space:nowrap;color:' + (job.fixed ? green : '#0B57D0').replace(green, '#0F7A37') + (job.quote || job.nodest ? ';white-space:normal;text-align:right;max-width:' + (job.quote ? 76 : 82) + 'px' : ''),
+        j: { ...job, logoSt: logoSt(job.name), logoIni: logoIni(job.name), hasDest: !job.nodest, from: r.from, to: job.nodest ? 'Sin destino' : r.to, pick: r.pick, km: r.km, fromL: job.shop ? 'Recoger en el local' : 'Recogida', toL: job.shop || job.drop ? 'Entrega' : 'Destino', price: job.quote ? 'Pon tu precio' : job.nodest ? 'lo acuerdan ustedes' : M(shown), priceSt: 'font-size:' + px(job.quote ? 17 : job.nodest ? 12.5 : 26) + ';line-height:1.1;font-weight:900;white-space:nowrap;color:' + (job.fixed ? green : '#0B57D0').replace(green, '#0F7A37') + (job.quote || job.nodest ? ';white-space:normal;text-align:right;max-width:' + (job.quote ? 76 : 82) + 'px' : ''),
           hasTag: !job.shop && !job.drop, tags: [tag(job.kind), ...(job.pill ? [tag('Precio fijo'), tag(job.pill, 1)] : [])], noTx: job.fixed || job.nodest ? 'Rechazar' : 'Ignorar oferta',
           notes: job.note ? [{ ic: job.note[0], t: job.note[1], st: 'padding:9px 12px;border-radius:14px;display:flex;align-items:center;gap:9px;flex:none;font-size:' + px(13) + ';line-height:1.35;font-weight:700;' + ['background:#E6EEFC;color:#0B3E91', 'background:#ECFDF3;color:#14522C', 'background:#FEF3C7;color:#92400E'][job.note[2]] }] : [] },
         steps: up.map((n, i) => ({ t: '+ ' + M(n), on: st.ask === i, pick: () => set({ ask: st.ask === i ? null : i }), st: 'flex:1;min-width:0;min-height:44px;border-radius:22px;padding:0;white-space:nowrap;font-size:' + px(14.5) + ';font-weight:800;color:' + (st.ask === i ? '#0B57D0' : '#111827') + ';background:' + (st.ask === i ? '#E6EEFC' : '#FFFFFF') + ';border:' + (st.ask === i ? '2px solid #0B57D0' : '1px solid #D1D5DB') })),
