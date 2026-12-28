@@ -28,7 +28,7 @@ Copia en el repositorio de la maqueta interactiva «Express · Editar origen y d
 | `generador/registro.py` | Registro de conductor rediseñado. |
 | `generador/vehdoc.py` | Vehículo y documentos: corregir lo rechazado. |
 | `generador/cerca.py` | «Cerca de ti» y «Fija tu destino»: mapa vivo con conductores. También el inicio sin cobertura o sin servicios activos (pasos «1q» y «1r», y el botón «Simular» del inicio). |
-| `generador/inicio4.py` | Inicio con los 4 servicios: secciones debajo del mapa. |
+| `generador/inicio4.py` | Inicio con Restaurante o Súper activo: secciones debajo del mapa. |
 | `generador/perfil.py` | Editar perfil, foto y verificación por WhatsApp. |
 | `generador/precio.py` | Propuesta (sin aprobar): «Tarifa propuesta por el conductor» y aviso bajo lo sugerido. |
 | `generador/sin_destino.py` | Propuesta (sin aprobar): «Pedir sin destino»: Express solo conecta, de la recogida a calificar. |

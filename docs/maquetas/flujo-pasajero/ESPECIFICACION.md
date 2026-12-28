@@ -160,11 +160,11 @@ En la app hoy: `PassengerMapHome` y `_PassengerInitialPanel` (`lib/video_style_h
   - **Se oculta al deslizar** (propietario, 2026-12-22, según su video): al deslizar para ver más abajo, la barra baja y sale de la pantalla (0,24 s); al deslizar hacia arriba vuelve (captura `13b-barra-oculta`). Al cambiar de pestaña o de pantalla siempre se ve. Si el contenido no se desliza, no se oculta. No se oculta con lector de pantalla. En la app: `PassengerBarAutoHide` (`lib/passenger_service_bar.dart`).
   - Ver la decisión pendiente D2 sobre la convivencia con la barra de servicios.
 
-#### 4.1.0a Inicio con los 4 servicios: sigue hacia abajo (captura `01p-inicio-4-servicios-abajo`)
+#### 4.1.0a Inicio con Restaurante o Súper activo: sigue hacia abajo (captura `01p-inicio-4-servicios-abajo`)
 
 **Pedido del propietario (2026-12-24, con video). Visto bueno dado el mismo día; en la app desde #1179.**
 
-- Solo con Viajes, Envíos, Restaurante y Súper **activos**. Si falta uno, o está en «Muy pronto», el inicio queda como en 4.1.
+- **Con Restaurante o Súper activo, aunque falten los demás** (propietario, 2026-12-28; antes pedía los 4). Sale solo lo del que está activo, también sus banners: con Envíos y Súper, únicamente Súper. Sin ninguno de los dos, o en «Muy pronto», el inicio queda como en 4.1.
 - El buscador «¿A dónde vas?» queda fijo arriba al bajar.
 - Después del banner de viaje gratis, en este orden de fábrica: banners principales; «¿Qué se te antoja?» (categorías de Restaurante); «Restaurantes destacados»; «Descuentos en restaurantes»; banner publicitario; «Ofertas del súper»; «Pasillos del súper»; «Supermercados cerca de ti».
 - Tarjetas de `lib/market_cover.dart`, sin diseño nuevo. Los productos van sin «+»: se tocan y se agregan desde su ficha.
