@@ -146,7 +146,7 @@ La barra inferior ya navega entre las cinco pantallas y se oculta al bajar, como
 **7. Billetera**
 - «Recargar» y «Retirar» quedan juntos en la tarjeta del saldo. Si los retiros están apagados (`driver_withdrawals_enabled`), no se ven «Retirar», los montos retirables ni la lista de retiros.
 - «Retirable / No retirable» pasa a «Puedes retirar / Solo para usar en la app». Se conservan avisos, reglas y pasos de recarga y retiro. En Bolivia el banco se elige de una lista.
-- **Por decidir:** la recarga acepta de 1 a 5000 también en pesos chilenos, o sea, máximo $ 5.000.
+- **Recarga en pesos chilenos: de $ 1.000 a $ 100.000** (propietario, 2026-12-28; en bolivianos, de 1 a 5.000). Si había una sin pagar, la nueva la reemplaza.
 
 **8. Perfil**
 - Las mismas opciones, agrupadas en Trabajo, Dinero, Cuenta y Soporte y seguridad. No se quita ninguna. «Métodos de pago» pasa a «Métodos de cobro», y las filas muestran su estado.

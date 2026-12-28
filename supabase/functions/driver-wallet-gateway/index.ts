@@ -36,6 +36,8 @@ function assertNoError<T>(x:{data:T,error:any}, fallback:string):T {
   return x.data;
 }
 function amountNumber(v:unknown){return Math.round(Number(v)*100)/100;}
+// Recarga de billetera: en pesos chilenos de $ 1.000 a $ 100.000 (propietario, 2026-12-28).
+const topupLimits=(currency:string)=>currency==='CLP'?[1000,100000]:[1,5000];
 function safeCheckout(row:any) {
   return {
     checkout_id:row.id,
@@ -190,6 +192,42 @@ async function inspectPayment(row:any,cfg:any) {
     amount:amountNumber(match.transaction_amount),currency:'CLP'};
   return {paid:false,rejected:false};
 }
+// Cierra el enlace viejo en Mercado Pago. Si falla, no importa: una recarga
+// reemplazada que igual se pague se acredita en settleReplaced.
+async function closeCheckout(row:any,cfg:any) {
+  if(row.provider!=='mercado_pago'||!row.provider_order_id)return;
+  await fetch('https://api.mercadopago.com/checkout/preferences/'+
+    encodeURIComponent(String(row.provider_order_id)),{
+    method:'PUT',
+    headers:{Authorization:'Bearer '+String(cfg.access_token),
+      'Content-Type':'application/json',Accept:'application/json'},
+    body:JSON.stringify({expires:true,
+      expiration_date_to:new Date().toISOString().replace('Z','+00:00')}),
+  }).then((r)=>{if(!r.ok)console.error('old checkout not closed',r.status);})
+    .catch(()=>console.error('old checkout not closed'));
+}
+async function settleTopup(root:any,row:any,result:any) {
+  return assertNoError(await root.rpc('service_finalize_verified_wallet_gateway',{
+    p_checkout_id:row.id,p_provider_order_id:result.reference,
+    p_verified_amount:result.amount,p_verified_currency:result.currency,
+  }),'No se pudo acreditar el pago confirmado') as any;
+}
+// Alguien pudo pagar el enlace o QR viejo después de pedir otro: ese dinero
+// se acredita igual. Nunca interrumpe lo que el conductor está haciendo.
+async function settleReplaced(root:any,userId:string) {
+  try {
+    const {data}=await root.from('wallet_gateway_checkouts').select('*')
+      .eq('user_id',userId).eq('status','replaced')
+      .gte('replaced_at',new Date(Date.now()-3*86400000).toISOString())
+      .order('replaced_at',{ascending:false}).limit(3);
+    await Promise.all((data||[]).map(async(row:any)=>{
+      try {
+        const result=await inspectPayment(row,await getProvider(root,row));
+        if(result.paid)await settleTopup(root,row,result);
+      }catch(_){console.error('replaced checkout not checked',row.id);}
+    }));
+  }catch(_){console.error('replaced checkouts not checked');}
+}
 Deno.serve(async (req:Request)=>{
   if(req.method==='OPTIONS')return new Response('ok',{headers:cors});
   if(req.method!=='POST')return reply({ok:false,error:'Método no admitido'},405);
@@ -248,8 +286,14 @@ Deno.serve(async (req:Request)=>{
         if(!debtIds.length||amount<=0)throw Error('No tienes deudas de cancelación pendientes en esta zona');
       }else{
         amount=amountNumber(body.amount);
-        if(!Number.isFinite(amount)||amount<1||amount>5000)
-          throw Error('Monto permitido: entre 1 y 5.000 de la moneda local');
+        const [min,max]=purpose==='wallet_topup'
+          ?topupLimits(String(context.currency_code)):[1,5000];
+        if(!Number.isFinite(amount)||amount<min||amount>max)
+          throw Error(min===1000
+            ?'Monto permitido: entre $ 1.000 y $ 100.000'
+            :'Monto permitido: entre 1 y 5.000 de la moneda local');
+        if(context.currency_code==='CLP'&&!Number.isInteger(amount))
+          throw Error('El monto en pesos va sin decimales');
         if(purpose==='extra_trip_prepay'){
           // Interruptor por alcance (entorno + país + zona) de la persona que paga.
           const sw=assertNoError(await root.rpc('feature_switch_enabled_v1',
@@ -295,7 +339,33 @@ Deno.serve(async (req:Request)=>{
         .eq('user_id',user.id).eq('status','pending')
         .order('created_at',{ascending:false}).limit(1),
         'No se pudo comprobar pagos pendientes');
-      if((pending||[]).length){
+      // Una recarga nueva reemplaza a las que quedaron sin pagar.
+      let replaced:any[]=[];
+      if(purpose==='wallet_topup'&&
+         (!(pending||[]).length||pending[0].purpose===purpose)){
+        await settleReplaced(root,user.id);
+        replaced=assertNoError(await root.from('wallet_gateway_checkouts')
+          .select('*').eq('user_id',user.id).eq('status','pending')
+          .eq('purpose','wallet_topup').order('created_at',{ascending:false}),
+          'No se pudo comprobar recargas pendientes')||[];
+        for(const old of replaced){
+          if(!old.provider_order_id)continue;
+          let result:any;
+          try {
+            old.cfg=await getProvider(root,old);
+            result=await inspectPayment(old,old.cfg);
+          }catch(e){
+            // Vencida: no puede bloquear para siempre una recarga nueva.
+            if(new Date(old.expires_at).getTime()<Date.now())continue;
+            throw Error('No pudimos revisar tu recarga anterior. Intenta de nuevo en un momento.');
+          }
+          // Ya estaba pagada: se acredita y se le muestra, sin cobrarle otra.
+          if(result.paid){
+            await settleTopup(root,old,result);
+            return reply({ok:true,...safeCheckout({...old,status:'paid'})});
+          }
+        }
+      }else if((pending||[]).length){
         const existing=pending[0];
         if(existing.purpose===purpose &&
            existing.country_code===context.country_code &&
@@ -324,6 +394,13 @@ Deno.serve(async (req:Request)=>{
           .from('wallet_gateway_checkouts')
           .update(payment).eq('id',created.id).eq('status','pending')
           .select('*').single(),'No se pudo guardar el pago');
+        // Solo cuando la nueva ya existe: si falla, la anterior sigue sirviendo.
+        for(const old of replaced){
+          const {error}=await root.from('wallet_gateway_checkouts')
+            .update({status:'replaced',replaced_at:new Date().toISOString()})
+            .eq('id',old.id).eq('status','pending');
+          if(!error&&old.cfg)await closeCheckout(old,old.cfg);
+        }
         return reply({ok:true,...safeCheckout(saved)});
       }catch(e){
         await root.from('wallet_gateway_checkouts')
@@ -333,6 +410,7 @@ Deno.serve(async (req:Request)=>{
     }
     if(action==='status'||action==='pending'){
       if(action==='pending'){
+        await settleReplaced(root,user.id);
         const {data,error}=await root.from('wallet_gateway_checkouts')
           .select('*').eq('user_id',user.id).eq('status','pending')
           .order('created_at',{ascending:false}).limit(1);
@@ -348,7 +426,7 @@ Deno.serve(async (req:Request)=>{
       if(!row)throw Error('Recarga no encontrada');
       if(row.status==='paid')return reply({ok:true,approved:true,
         ...safeCheckout(row)});
-      if(row.status!=='pending')return reply({ok:true,approved:false,
+      if(!['pending','replaced'].includes(row.status))return reply({ok:true,approved:false,
         ...safeCheckout(row)});
       if(!row.provider_order_id)throw Error('Pago aún no iniciado');
       const cfg=await getProvider(root,row);
@@ -377,7 +455,7 @@ Deno.serve(async (req:Request)=>{
           .update({status:'failed'}).eq('id',row.id).eq('status','pending');
       }
       return reply({ok:true,approved:false,
-        ...safeCheckout({...row,status:result.rejected?'failed':'pending'})});
+        ...safeCheckout({...row,status:result.rejected?'failed':row.status})});
     }
     return reply({ok:false,error:'Acción desconocida'},400);
   }catch(e) {

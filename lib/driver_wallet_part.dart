@@ -334,7 +334,11 @@ class _DriverWalletView extends StatelessWidget {
   }
 }
 
-/// Hoja «Recargar billetera». Devuelve el monto (de 1 a 5000).
+/// Mínimo y máximo por recarga. El servidor aplica los mismos.
+(int, int) driverTopupLimits(String currency) =>
+    expressCurrencyCode(currency) == 'CLP' ? (1000, 100000) : (1, 5000);
+
+/// Hoja «Recargar billetera». Devuelve el monto dentro de [driverTopupLimits].
 class DriverTopupForm extends StatefulWidget {
   final String currency;
   const DriverTopupForm({super.key, required this.currency});
@@ -344,7 +348,6 @@ class DriverTopupForm extends StatefulWidget {
 }
 
 class _DriverTopupFormState extends State<DriverTopupForm> {
-  static const _max = 5000;
   final _amount = TextEditingController();
 
   @override
@@ -367,8 +370,9 @@ class _DriverTopupFormState extends State<DriverTopupForm> {
   @override
   Widget build(BuildContext context) {
     final value = _value;
-    final valid = value != null && value >= 1 && value <= _max;
-    final quick = _clp ? const [1000, 3000, 5000] : const [20, 50, 100];
+    final (min, max) = driverTopupLimits(widget.currency);
+    final valid = value != null && value >= min && value <= max;
+    final quick = _clp ? const [5000, 10000, 20000] : const [20, 50, 100];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -390,8 +394,10 @@ class _DriverTopupFormState extends State<DriverTopupForm> {
           onChanged: (q) => setState(() => _amount.text = '$q'),
         ),
         const SizedBox(height: 12),
-        DriverText(value != null && value > _max
-            ? 'El máximo por recarga es ${driverMoney(_max, widget.currency)}.'
+        DriverText(value != null && value > max
+            ? 'El máximo por recarga es ${driverMoney(max, widget.currency)}.'
+            : _clp && value != null && value < min
+            ? 'El mínimo por recarga es ${driverMoney(min, widget.currency)}.'
             : 'Ingresa el monto que deseas agregar a tu billetera.'),
         const SizedBox(height: 14),
         DriverSheetButton(
