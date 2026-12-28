@@ -42,6 +42,19 @@ DriverDocState driverFaceReviewState({
   return DriverDocState.pending;
 }
 
+/// Foto que se ve en la fila «Foto de perfil» del carné: la recién tomada si aún no
+/// se guardó y, si no, la foto de perfil actual. La selfie guardada en el carné puede
+/// ser de un registro anterior y solo se usa si no hay foto de perfil.
+String? driverFaceShownPath({
+  String? selfiePath,
+  String? savedSelfiePath,
+  String? profilePath,
+}) {
+  final selfie = _s(selfiePath);
+  if (selfie.isEmpty || selfie != _s(savedSelfiePath)) return selfiePath;
+  return _s(profilePath).isEmpty ? selfiePath : profilePath;
+}
+
 /// Motivo de rechazo de la foto de perfil unificada (el de la parte rechazada).
 String driverFaceRejectionReason({
   required String selfieStatus,

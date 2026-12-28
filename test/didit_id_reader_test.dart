@@ -6,7 +6,17 @@ void main() {
   final fn = File('supabase/functions/document-review-run/index.ts').readAsStringSync();
   final sql = File('supabase/migrations/20261209010000_didit_id_reader_switch.sql').readAsStringSync();
 
-  test('Gemini lee primero; Didit solo con su interruptor y si hay dudas', () {
+  test('Gemini lee primero; Didit solo con su interruptor y en emergencia', () {
+    final urgent = File('supabase/migrations/20270130000000_didit_solo_emergencia.sql').readAsStringSync();
+    // Un carnet dudoso vuelve al conductor; Didit entra tras dos repeticiones (una vez) o si Gemini no responde.
+    expect(fn, contains("admin.rpc('didit_emergency_v1', { p_job: job.job_id, p_technical: technical })"));
+    expect(fn, contains('if (urgent !== true) return null;'));
+    expect(fn.indexOf("'didit_emergency_v1'"), lessThan(fn.indexOf('await fetch(DIDIT_URL')));
+    expect(fn, contains('d?.is_identity_document === false ? null : await readWithDidit('));
+    expect(urgent, contains("d.decision = 'document_retry'"));
+    expect(urgent, contains('>= 2'));
+    expect(urgent, contains('return j.attempts >= coalesce(v_max, 3);'));
+    expect(urgent, contains('from public, anon, authenticated;'));
     expect(fn, contains("p_key: 'didit_id_reader_enabled'"));
     expect(fn, contains("Deno.env.get('DIDIT_API_KEY')"));
     expect(
@@ -75,5 +85,11 @@ void main() {
     expect(fix, contains("= 'BO')) then return 0; end if;")); // Producción en Bolivia
     // La duplicada y la imagen repetida siguen yendo a una persona.
     expect(fix, isNot(contains('_number_duplicate')));
+  });
+
+  test('carnet repetido: solo se permite entre dos cuentas de Prueba', () {
+    final sql = File('supabase/migrations/20270129000000_carnet_repetido_entre_pruebas.sql').readAsStringSync();
+    expect(sql, contains("feature_switch_env_v1(p_a) = 'preview' and public.feature_switch_env_v1(p_b) = 'preview'"));
+    expect(sql, contains('and not public.both_test_accounts_v1('));
   });
 }

@@ -174,6 +174,24 @@ void main() {
               currentProfilePath: 'nueva'),
           DriverDocState.pending);
     });
+    test('se ve la foto de perfil actual, no la selfie de un registro anterior', () {
+      expect(
+          driverFaceShownPath(
+              selfiePath: 'vieja', savedSelfiePath: 'vieja', profilePath: 'nueva'),
+          'nueva');
+      expect(
+          driverFaceShownPath(selfiePath: 'vieja', savedSelfiePath: 'vieja'),
+          'vieja');
+      // Recién tomada, todavía sin guardar: se ve esa.
+      expect(
+          driverFaceShownPath(
+              selfiePath: 'tomada', savedSelfiePath: 'vieja', profilePath: 'actual'),
+          'tomada');
+      expect(driverFaceShownPath(profilePath: 'actual'), isNull);
+      // La lista, el visor y el registro usan esa foto.
+      final source = File('lib/driver_setup.dart').readAsStringSync();
+      expect(RegExp(r'_shownSlotPath\(requirement, draft').allMatches(source).length, 3);
+    });
     test('sin foto está faltando y el motivo viene de la parte rechazada', () {
       expect(driverFaceReviewState(selfieStatus: 'missing'),
           DriverDocState.missing);
