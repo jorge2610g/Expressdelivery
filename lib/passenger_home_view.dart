@@ -155,6 +155,10 @@ class PassengerHomeView extends StatelessWidget {
     this.sectionsShown,
   });
 
+  /// Sin Viajes, el buscador abre un envío y lo dice.
+  bool get _onlyParcels =>
+      services.contains('delivery') && !services.contains('ride');
+
   bool get _allServices => passengerServiceBarOrder.every(services.contains);
 
   static const EdgeInsets _side = EdgeInsets.symmetric(horizontal: 18);
@@ -258,14 +262,17 @@ class PassengerHomeView extends StatelessWidget {
                   Icon(Icons.search_rounded, size: 24, color: text),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      '¿A dónde vas?',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: text,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _onlyParcels ? '¿A dónde enviamos?' : '¿A dónde vas?',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: text,
+                        ),
                       ),
                     ),
                   ),
@@ -366,6 +373,30 @@ class PassengerHomeView extends StatelessWidget {
         ),
       );
 
+  int get _tileCount =>
+      services.length + soonServices.where((k) => !services.contains(k)).length;
+
+  /// Con tres en la fila, el dibujo entero se achica en proporción.
+  Widget _art(String key) => _tileCount == 3
+      ? FittedBox(
+          fit: BoxFit.fitWidth,
+          child: SizedBox(width: 172, child: artBuilder(key)),
+        )
+      : artBuilder(key);
+
+  Widget _tileName(String name, Color color) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          name,
+          maxLines: 1,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
+      );
+
   Widget _tile(BuildContext context, String key) {
     final name = passengerServiceBarLabels[key] ?? key;
     return Semantics(
@@ -380,19 +411,9 @@ class PassengerHomeView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             // El dibujo trae su propia base gris.
-            artBuilder(key),
+            _art(key),
             const SizedBox(height: 6),
-            Text(
-              name,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: PassengerPalette.text(context),
-              ),
-            ),
+            _tileName(name, PassengerPalette.text(context)),
           ],
         ),
       ),
@@ -412,7 +433,7 @@ class PassengerHomeView extends StatelessWidget {
           Stack(
             alignment: Alignment.topRight,
             children: [
-              Opacity(opacity: .45, child: artBuilder(key)),
+              Opacity(opacity: .45, child: _art(key)),
               Container(
                 margin: const EdgeInsets.all(4),
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
@@ -432,17 +453,7 @@ class PassengerHomeView extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Text(
-            name,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: PassengerPalette.muted(context),
-            ),
-          ),
+          _tileName(name, PassengerPalette.muted(context)),
         ],
       ),
     );
@@ -454,31 +465,36 @@ class PassengerHomeView extends StatelessWidget {
           if (!services.contains(key)) _soonTile(context, key),
       ];
 
-  Widget _services(BuildContext context, List<Widget> tiles) => Padding(
+  Widget _services(BuildContext context, List<Widget> tiles) {
+    // Tres caben en una fila, sin dejar un hueco.
+    final columns = tiles.length == 3 ? 3 : 2;
+    return Padding(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
         child: Column(
           key: const ValueKey('passenger-home-services'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _title(context, 'Servicios'),
-            for (var i = 0; i < tiles.length; i += 2) ...[
+            for (var i = 0; i < tiles.length; i += columns) ...[
               const SizedBox(height: 10),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: tiles[i]),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: i + 1 < tiles.length
-                        ? tiles[i + 1]
-                        : const SizedBox.shrink(),
-                  ),
+                  for (var c = 0; c < columns; c++) ...[
+                    if (c > 0) const SizedBox(width: 10),
+                    Expanded(
+                      child: i + c < tiles.length
+                          ? tiles[i + c]
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
                 ],
               ),
             ],
           ],
         ),
       );
+  }
 
   @override
   Widget build(BuildContext context) {
