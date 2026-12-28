@@ -2153,7 +2153,7 @@ class ExpressService {
       'pickup_address': routeAddresses[0],
       'pickup_latitude': pickupLatitude,
       'pickup_longitude': pickupLongitude,
-      // El servidor comprueba la distancia y borra la ubicación del teléfono.
+      // El servidor comprueba la distancia y guarda este punto aparte 90 días, solo para el panel.
       if (pickupPointKind != null) 'pickup_point_kind': pickupPointKind,
       if (pickupPointKind != null &&
           deviceLatitude != null &&

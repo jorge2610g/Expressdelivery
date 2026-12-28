@@ -8,7 +8,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 | Qué | Versión | Cómo llega |
 |---|---|---|
-| Web de pasajeros y conductores `https://expressviajes.online/` | 1.6.29+218, con todo lo de `main` | Sola, al unir en `main` |
+| Web de pasajeros y conductores `https://expressviajes.online/` | 1.6.30+219, con todo lo de `main` | Sola, al unir en `main` |
 | Portal de comercios `https://expressviajes.online/restaurantes/` y menú propio `/local/<nombre>` | El mismo despliegue de la web | Sola, al unir en `main` |
 | Panel `https://admin.expressviajes.online/` | 1.1.14+62 | Al unir en Adminexpress con `[deploy-admin-central]` |
 | Android Express `com.express.usuario1` | 1.6.29 (218) en Google Play Producción al 100 % desde el 2026-12-28 (antes, 1.6.27 (216)) | Solo si el propietario escribe «genera APK» |
@@ -47,6 +47,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## En espera del próximo APK
 
+- **Dos versiones pedidas el 2026-12-28 («genere el APK»):** Express 1.6.30 (219), a Prueba interna, y Express Admin 1.1.16 (64), dentro de la app, con el mapa del viaje. Express Aliados no cambió. Falta la prueba en teléfono; Producción sigue en la 218.
 - **Dos versiones entregadas el 2026-12-28 («haz el APK»):** Express 1.6.29 (218), en Producción por orden del propietario, y Express Admin 1.1.15 (63), dentro de la app. Express Aliados no cambió. No es obligatoria. El aviso «Actualización disponible» se encendió solo unos 8 minutos sin orden del propietario y se apagó; desde la migración `20270204080000` solo se enciende en el panel. La 2.0.12 de Express Aliados está en Producción (comprobado el 2026-12-28); la 2.0.13, en prueba interna.
 - **Tres versiones entregadas el 2026-12-28 («genera APK de las 3 apps»), comprobado en los registros:** Express 1.6.28 (217) y Express Aliados 2.0.13 (2013), a Prueba interna; Express Admin 1.1.14 (62), dentro de la app. Lo que abajo dice «con el próximo APK» va en estas. Falta la prueba en teléfono; Producción no cambia.
 - **Revisión completa antes del próximo APK (2026-12-28).** El contador (`app_release_gate`) está listo para la 217. Funciones, consultas y migraciones que usa la app existen en la base; las cuatro maquetas se generan igual que lo guardado. Lo que no coincidía se corrigió: en un envío se dice «repartidor», «remitente» y «punto de recogida»; «carnet» en toda la app; las maquetas ya no muestran la revisión manual antigua. También se corrigió que Socure y Mercado Pago se abrían fuera de Express en Android 11 o superior. Falta la prueba en teléfono.
