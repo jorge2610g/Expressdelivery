@@ -46,7 +46,7 @@ void main() {
     final card = File('lib/fixed_dispatch_search_card.dart').readAsStringSync();
     expect(card, contains('Seguir buscando'));
     expect(card, contains(r'El $_who está respondiendo'));
-    expect(card, contains('Este conductor no está disponible'));
+    expect(card, contains(r'Este $_who no está disponible'));
     expect(card, contains('restartFixedDispatch'));
   });
 
