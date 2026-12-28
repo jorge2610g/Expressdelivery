@@ -157,7 +157,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('Motivo: Foto borrosa'), findsOneWidget);
+    expect(find.text('Foto borrosa'), findsOneWidget);
     expect(find.text('PXKT-41'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     await tester.tap(find.text('Tomar foto'));

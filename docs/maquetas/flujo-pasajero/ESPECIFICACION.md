@@ -942,6 +942,8 @@ Pedido del propietario (2026-12-21). Fuente en la maqueta: `generador/vehdoc.py`
    - **Decidido por el propietario (2026-12-21): el vehículo no se revisa ni se rechaza.** Lo que el conductor ingrese queda visible y aprobado automáticamente, porque no hay forma de comprobar con la placa si el color o los datos son verdaderos. No agregar al panel botones para rechazar vehículos.
 5. **En revisión** (`32d-documentos-revision`): solo cuando no queda nada por corregir. En la app, la foto de perfil o del vehículo pedida otra vez sale en la lista con su motivo.
 
+**En la app (2026-12-28):** cada documento por corregir es una tarjeta con sus partes rechazadas y el motivo; el botón abre su formulario, con las mismas piezas del registro. Las pantallas exactas están en `flujo-conductor`, sección «14. Bolivia».
+
 La maqueta no muestra lo que sigue y debe conservarse: los avisos de vencimiento («Documento vencido», «Tu documento se vencerá pronto») y los demás documentos de la zona (licencia en Chile), que se corrigen de la misma forma por frente y reverso.
 
 **Una sola foto: perfil y reconocimiento facial**

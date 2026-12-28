@@ -5,7 +5,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'design/express_skeleton.dart';
+import 'driver_notice_sheet.dart';
+import 'driver_page_kit.dart';
 import 'driver_photo_reupload_banner.dart';
+import 'driver_registration_kit.dart';
 import 'driver_setup.dart';
 import 'phone_country_location.dart';
 import 'whatsapp_verification_gate.dart';
@@ -292,244 +295,178 @@ class _ExpressDriverRegistrationWebPortalState
   @override
   Widget build(BuildContext context) {
     final email = _supabase.auth.currentUser?.email ?? '';
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Registro de conductor'),
+    return DriverFormTheme(
+      child: DriverPage(
+        title: 'Registro de conductor',
+        tabBar: false,
         actions: [
-          IconButton(
-            tooltip: 'Cerrar sesión',
-            onPressed: _signOut,
-            icon: const Icon(Icons.logout_rounded),
-          ),
+          DriverPageAction(Icons.logout_rounded, 'Cerrar sesión', _signOut),
         ],
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
-          child: _loading
-              ? const ExpressSkeleton(ExpressSkeletonKind.form)
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
-                  children: [
-                    if (_approvalStatus != 'approved') ...[
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Icon(
-                                Icons.local_taxi_rounded,
-                                color: Color(0xFF0B57D0),
-                                size: 38,
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                'Conduce con Express',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .headlineSmall
-                                    ?.copyWith(fontWeight: FontWeight.w900),
-                              ),
-                              const SizedBox(height: 8),
-                              Text('Cuenta: $email'),
-                              const SizedBox(height: 12),
-                              const Text(
-                                'Completa tu información y carga los documentos solicitados para tu zona. El equipo revisará tu solicitud y recibirás un correo cuando se apruebe.',
-                              ),
-                            ],
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: _loading
+                ? const ExpressSkeleton(ExpressSkeletonKind.form)
+                : Builder(
+                    builder: (context) => ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 20, 16, 36),
+                      children: [
+                        if (_approvalStatus != 'approved') ...[
+                          const DriverStepTitle(
+                            'Conduce con Express',
+                            'Completa tus datos y sube los documentos que pide tu '
+                                'ciudad. Te avisaremos por correo cuando se apruebe.',
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    if (_error != null)
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(18),
-                          child: Column(
-                            children: [
-                              Text(_error!, textAlign: TextAlign.center),
-                              const SizedBox(height: 10),
-                              OutlinedButton.icon(
+                          DriverSheetCard(children: [
+                            DriverRow(
+                              icon: Icons.account_circle_rounded,
+                              title: 'Tu cuenta',
+                              subtitle: email,
+                            ),
+                          ]),
+                          const SizedBox(height: 16),
+                        ],
+                        if (_error != null)
+                          _message(
+                            icon: Icons.wifi_off_rounded,
+                            tone: DriverTone.off,
+                            title: 'No pudimos consultar tu registro',
+                            text: _error!,
+                            buttons: [
+                              DriverSheetButton(
+                                label: 'Reintentar',
+                                icon: Icons.refresh_rounded,
                                 onPressed: _refresh,
-                                icon: const Icon(Icons.refresh_rounded),
-                                label: const Text('Reintentar'),
                               ),
                             ],
-                          ),
-                        ),
-                      )
-                    else
-                      _statusCard(context),
-                  ],
-                ),
+                          )
+                        else
+                          ..._status(context),
+                      ],
+                    ),
+                  ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _statusCard(BuildContext context) {
+  Widget _message({
+    required IconData icon,
+    required DriverTone tone,
+    required String title,
+    required String text,
+    required List<Widget> buttons,
+  }) =>
+      DriverSheetCard(children: [
+        Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(children: [
+            DriverBadgeMessage(icon: icon, tone: tone, title: title, text: text),
+            for (final button in buttons) ...[const SizedBox(height: 12), button],
+          ]),
+        ),
+      ]);
+
+  List<Widget> _status(BuildContext context) {
+    final refresh = DriverSheetButton(
+      label: 'Actualizar estado',
+      icon: Icons.refresh_rounded,
+      outlined: true,
+      onPressed: _refresh,
+    );
+    const fixTitle = 'Falta corregir un documento o una foto';
+    const fixText = 'Revisa el motivo y vuelve a subir solo lo que se te pide.';
     switch (_approvalStatus) {
       case 'approved':
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.verified_rounded,
-                    color: Color(0xFF16803C), size: 38),
-                const SizedBox(height: 10),
-                Text(
-                  '¡Bienvenido a Express!',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Tus documentos fueron aprobados. Descarga la aplicación desde Play Store e inicia sesión con las credenciales que utilizaste para este registro.',
-                ),
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: _openOfficialApp,
-                  icon: const Icon(Icons.download_rounded),
-                  label: const Text('Descargar app'),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Si no recuerdas tu contraseña, puedes recuperarla desde el acceso de Express.',
-                ),
-                TextButton.icon(
-                  onPressed: _signOut,
-                  icon: const Icon(Icons.lock_reset_rounded),
-                  label: const Text('Recuperar contraseña'),
-                ),
-              ],
-            ),
+        return [
+          _message(
+            icon: Icons.verified_rounded,
+            tone: DriverTone.ok,
+            title: '¡Bienvenido a Express!',
+            text: 'Tus documentos fueron aprobados. Descarga la aplicación desde Play Store e inicia sesión con las credenciales que utilizaste para este registro.',
+            buttons: [
+              DriverSheetButton(
+                label: 'Descargar app',
+                icon: Icons.download_rounded,
+                onPressed: _openOfficialApp,
+              ),
+              const DriverText(
+                  'Si no recuerdas tu contraseña, puedes recuperarla desde el acceso de Express.'),
+              DriverSheetButton(
+                label: 'Recuperar contraseña',
+                icon: Icons.lock_reset_rounded,
+                outlined: true,
+                onPressed: _signOut,
+              ),
+            ],
           ),
-        );
+        ];
       case 'pending':
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.hourglass_top_rounded,
-                    color: Color(0xFF0B57D0), size: 38),
-                const SizedBox(height: 10),
-                Text(
-                  _needsCorrection
-                      ? 'Falta corregir un documento o una foto'
-                      : 'Solicitud en revisión',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  _needsCorrection
-                      ? 'Revisa el motivo y vuelve a subir solo lo que se te pide.'
-                      : 'Te avisaremos por correo cuando el equipo termine la revisión.',
-                ),
-                if (_needsCorrection) ...[
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: _openDocumentReview,
-                    icon: const Icon(Icons.edit_document),
-                    label: const Text('Corregir'),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
+        return [
+          _message(
+            icon: _needsCorrection
+                ? Icons.error_outline_rounded
+                : Icons.hourglass_top_rounded,
+            tone: _needsCorrection ? DriverTone.bad : DriverTone.blue,
+            title: _needsCorrection ? fixTitle : 'Solicitud en revisión',
+            text: _needsCorrection
+                ? fixText
+                : 'Te avisaremos por correo cuando el equipo termine la revisión.',
+            buttons: [
+              if (_needsCorrection)
+                DriverSheetButton(
+                  label: 'Corregir',
+                  icon: Icons.edit_document,
                   onPressed: _openDocumentReview,
-                  icon: const Icon(Icons.description_outlined),
-                  label: const Text('Ver estado de documentos'),
                 ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: _refresh,
-                  icon: const Icon(Icons.refresh_rounded),
-                  label: const Text('Actualizar estado'),
-                ),
-              ],
-            ),
+              DriverSheetButton(
+                label: 'Ver estado de documentos',
+                icon: Icons.description_outlined,
+                outlined: _needsCorrection,
+                onPressed: _openDocumentReview,
+              ),
+              refresh,
+            ],
           ),
-        );
+        ];
       case 'rejected':
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.error_outline_rounded,
-                    color: Color(0xFFB3261E), size: 38),
-                const SizedBox(height: 10),
-                Text(
-                  'Falta corregir un documento o una foto',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Revisa el motivo y vuelve a subir solo lo que se te pide.',
-                ),
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  // Con algo concreto rechazado se corrige solo eso; si no, se envía el registro otra vez.
-                  onPressed:
-                      _needsCorrection ? _openDocumentReview : _openDriverSetup,
-                  icon: const Icon(Icons.edit_document),
-                  label: const Text('Corregir y reenviar'),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: _refresh,
-                  icon: const Icon(Icons.refresh_rounded),
-                  label: const Text('Actualizar estado'),
-                ),
-              ],
-            ),
+        return [
+          _message(
+            icon: Icons.error_outline_rounded,
+            tone: DriverTone.bad,
+            title: fixTitle,
+            text: fixText,
+            buttons: [
+              DriverSheetButton(
+                // Con algo concreto rechazado se corrige solo eso; si no, se envía el registro otra vez.
+                label: 'Corregir y reenviar',
+                icon: Icons.edit_document,
+                onPressed:
+                    _needsCorrection ? _openDocumentReview : _openDriverSetup,
+              ),
+              refresh,
+            ],
           ),
-        );
+        ];
       default:
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Antes de continuar',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Necesitamos un número de teléfono para contactarte durante el proceso.',
-                ),
-                const SizedBox(height: 14),
-                _dialFromSaved || _dialLocated
-                    ? InputDecorator(
-                        decoration: const InputDecoration(labelText: 'Código'),
-                        child: Text(_dialCode),
-                      )
-                    : DropdownButtonFormField<String>(
+        final accent = Theme.of(context).colorScheme.primary;
+        return [
+          const DriverStepHeading('Tu teléfono',
+              text: 'Lo necesitamos para contactarte durante el proceso.'),
+          _dialFromSaved || _dialLocated
+              ? InputDecorator(
+                  decoration: driverFieldDecoration(context, 'Código')
+                      .copyWith(prefixIcon: Icon(Icons.public_rounded, color: accent)),
+                  child: Text(_dialCode),
+                )
+              : DropdownButtonFormField<String>(
                   initialValue: _dialCode,
-                  decoration: const InputDecoration(labelText: 'País'),
+                  decoration: driverFieldDecoration(context, 'País')
+                      .copyWith(prefixIcon: Icon(Icons.public_rounded, color: accent)),
                   items: const [
                     DropdownMenuItem(value: '+56', child: Text('Chile (+56)')),
-                    DropdownMenuItem(
-                        value: '+591', child: Text('Bolivia (+591)')),
+                    DropdownMenuItem(value: '+591', child: Text('Bolivia (+591)')),
                   ],
                   onChanged: _savingPhone
                       ? null
@@ -542,33 +479,21 @@ class _ExpressDriverRegistrationWebPortalState
                           }
                         },
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _phone,
-                  keyboardType: TextInputType.phone,
-                  decoration: InputDecoration(
-                    labelText: 'Número de teléfono',
-                    prefixText: '$_dialCode ',
-                    prefixIcon: const Icon(Icons.phone_outlined),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: _savingPhone ? null : _savePhoneAndContinue,
-                    child: _savingPhone
-                        ? const SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Continuar al registro'),
-                  ),
-                ),
-              ],
+          const SizedBox(height: 10),
+          TextField(
+            controller: _phone,
+            keyboardType: TextInputType.phone,
+            decoration: driverFieldDecoration(context, 'Número de teléfono').copyWith(
+              prefixText: '$_dialCode ',
+              prefixIcon: Icon(Icons.phone_rounded, color: accent),
             ),
           ),
-        );
+          const SizedBox(height: 18),
+          DriverSheetButton(
+            label: _savingPhone ? 'Guardando…' : 'Continuar al registro',
+            onPressed: _savingPhone ? null : _savePhoneAndContinue,
+          ),
+        ];
     }
   }
 }

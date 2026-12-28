@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'design/passenger_palette.dart';
 import 'driver_document_cards.dart';
 import 'driver_notice_sheet.dart';
 import 'driver_page_kit.dart';
@@ -177,6 +178,102 @@ class DriverZoneDocumentRows extends StatelessWidget {
       );
 }
 
+/// Algo que el conductor tiene que corregir: qué es, el motivo y el botón que lleva a hacerlo.
+class DriverFixCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String status;
+  final String reason;
+  final String action;
+  final VoidCallback? onTap;
+  const DriverFixCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.status,
+    required this.reason,
+    required this.action,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = driverToneColors(context, DriverTone.bad);
+    final text = PassengerPalette.text(context);
+    return DriverSheetCard(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                CircleAvatar(
+                  radius: 21,
+                  backgroundColor: bg,
+                  child: Icon(icon, size: 22, color: fg),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          style: TextStyle(
+                              color: text,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 2),
+                      Text(status,
+                          style: TextStyle(
+                              color: fg,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                ),
+              ]),
+              if (reason.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                  decoration: BoxDecoration(
+                    color: driverToneColors(context, DriverTone.off).$1,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(reason,
+                      style: TextStyle(color: text, fontSize: 14, height: 1.4)),
+                ),
+              ],
+              const SizedBox(height: 12),
+              DriverSheetButton(label: action, onPressed: onTap),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// «Frente y reverso» y el motivo; si cada parte tiene el suyo, una línea por parte.
+String _identityReason(Map<String, dynamic> parts, List<String> rejected) {
+  String reason(String part) => _s(_map(switch (part) {
+        'frente' || 'número' => parts['front'],
+        'reverso' => parts['back'],
+        _ => _s(_map(parts['selfie'])['status']).toLowerCase() == 'rejected'
+            ? parts['selfie']
+            : parts['profile'],
+      })['reason']);
+  final all = {for (final part in rejected) reason(part)}..remove('');
+  if (all.length < 2) return all.isEmpty ? '' : all.first;
+  return [
+    for (final part in rejected)
+      if (reason(part).isNotEmpty)
+        '${part[0].toUpperCase()}${part.substring(1)}: ${reason(part)}',
+  ].join('\n');
+}
+
 /// Contenido de «Vehículo y documentos» con los datos ya cargados.
 List<Widget> driverDocumentsContent(
   Map<String, dynamic> data, {
@@ -201,11 +298,6 @@ List<Widget> driverDocumentsContent(
           (photo.kind == 'profile' && !rejected.contains('foto de perfil')))
         photo,
   ];
-  // Con algo por corregir no está «en revisión»: se espera al conductor.
-  final mustFix = photos.isNotEmpty ||
-      rejected.isNotEmpty ||
-      documents.any((row) => _s(row['status']).toLowerCase() == 'rejected');
-
   final brand = _s(vehicle['brand']);
   final model = _s(vehicle['model']);
   final plate = _s(vehicle['plate']);
@@ -229,12 +321,80 @@ List<Widget> driverDocumentsContent(
     switch (country) { 'CL' => 'Chile', 'BO' => 'Bolivia', _ => country },
   ].where((e) => e.isNotEmpty).join(' · ');
 
+  final zoneRequirements = [
+    for (final r in requirements)
+      if (!isDriverIdentityRequirement(r)) r,
+  ];
+  final byRequirement = {
+    for (final row in documents)
+      if (_s(row['requirement_id']).isNotEmpty) _s(row['requirement_id']): row,
+  };
+  bool bad(Map<String, dynamic> r) =>
+      driverRequirementState(byRequirement[_s(r['id'])]) == DriverDocState.rejected;
+  final numberOnly = rejected.length == 1 && rejected.first == 'número';
+  final fixes = <Widget>[
+    for (final photo in photos)
+      DriverFixCard(
+        key: ValueKey('photo-request-${photo.kind}'),
+        icon: photo.kind == 'profile'
+            ? Icons.face_rounded
+            : Icons.two_wheeler_rounded,
+        title: photo.label,
+        status: 'Rechazado',
+        reason: photo.reason.isEmpty ? 'Necesitamos otra foto.' : photo.reason,
+        action: 'Tomar otra foto',
+        onTap: () => onPhoto?.call(photo),
+      ),
+    if (identity == DriverDocState.rejected)
+      DriverFixCard(
+        key: const ValueKey('identity-card'),
+        icon: Icons.badge_rounded,
+        title: 'Documento de identidad',
+        status: 'Rechazado: ${rejected.join(', ')}',
+        reason: numberOnly
+            ? 'El número no coincide con el del carnet. Escríbelo de nuevo.'
+            : _identityReason(
+                _map(_map(data['manual_kyc'])['review_parts']), rejected),
+        action: numberOnly ? 'Corregir el número' : 'Corregir',
+        onTap: () => onOpen('identity', step: 1),
+      ),
+    for (final r in zoneRequirements)
+      if (bad(r))
+        () {
+          final doc = byRequirement[_s(r['id'])]!;
+          final front = _map(doc['review_parts'])['front'];
+          final number = driverNumberFix(front);
+          return DriverFixCard(
+            key: ValueKey('zone-doc-${_s(r['id'])}'),
+            icon: DriverZoneDocumentRows._icon('${r['code']} ${r['label']}'),
+            title: _s(r['label']).isEmpty ? 'Documento' : _s(r['label']),
+            status: number ? 'Rechazado: número' : 'Rechazado',
+            reason: _s(number ? (front as Map)['reason'] : doc['rejection_reason']),
+            action: number ? 'Corregir el número' : 'Subir de nuevo',
+            onTap: () => onOpen('documents', step: 3, requirementId: _s(r['id'])),
+          );
+        }(),
+  ];
+  final allApproved = fixes.isEmpty &&
+      notices.isEmpty &&
+      vehicleComplete &&
+      identity == DriverDocState.approved &&
+      _s(profile['approval_status']).toLowerCase() == 'approved' &&
+      zoneRequirements.every((r) =>
+          r['required'] == false ||
+          driverRequirementState(byRequirement[_s(r['id'])]) ==
+              DriverDocState.approved);
+
   return [
-    const DriverHeading('Tus datos de conductor'),
-    DriverText(zone.isEmpty
-        ? 'Aquí puedes revisar lo que ya está registrado y completar solo lo '
-            'que falta.'
-        : '$zone · Revisa lo registrado y completa solo lo que falta.'),
+    if (fixes.isNotEmpty)
+      DriverBanner(
+        tone: DriverTone.bad,
+        icon: Icons.error_rounded,
+        title: fixes.length == 1
+            ? 'Tienes 1 cosa por corregir'
+            : 'Tienes ${fixes.length} cosas por corregir',
+        text: 'Corrige solo eso. Lo que ya está aprobado no se vuelve a subir.',
+      ),
     for (final notice in notices)
       notice['expired'] == true
           ? DriverBanner(
@@ -251,71 +411,53 @@ List<Widget> driverDocumentsContent(
               text: '${_s(notice['label'])}: faltan ${notice['days_left']} '
                   'días. Puedes renovarlo en esta pantalla.',
             ),
-    if (!mustFix &&
+    if (fixes.isEmpty &&
         _s(profile['approval_status']).toLowerCase() == 'pending' &&
         _s(profile['onboarding_completed_at']).isNotEmpty)
       const DriverBanner(
-        tone: DriverTone.wait,
+        tone: DriverTone.blue,
         icon: Icons.hourglass_top_rounded,
         title: 'Tus documentos siguen en revisión',
         text: 'Puedes consultar el estado de cada documento aquí. Express te '
             'avisará si alguno necesita corrección.',
       ),
+    if (allApproved)
+      const DriverBanner(
+        tone: DriverTone.ok,
+        icon: Icons.verified_rounded,
+        title: 'Todo está aprobado',
+        text: 'No tienes que hacer nada.',
+      ),
+    if (fixes.isNotEmpty) ...[const DriverHeading('Por corregir'), ...fixes],
+    const DriverHeading('Tus datos'),
     DriverZoneDocumentRows(
-      requirements: [
-        for (final r in requirements)
-          if (!isDriverIdentityRequirement(r)) r,
-      ],
-      documentsByRequirement: {
-        for (final row in documents)
-          if (_s(row['requirement_id']).isNotEmpty)
-            _s(row['requirement_id']): row,
-      },
+      requirements: [for (final r in zoneRequirements) if (!bad(r)) r],
+      documentsByRequirement: byRequirement,
       notices: notices,
       onOpen: (r) =>
           onOpen('documents', step: 3, requirementId: _s(r['id'])),
       before: [
-        for (final photo in photos)
+        if (identity != DriverDocState.rejected)
           DriverRow(
-            key: ValueKey('photo-request-${photo.kind}'),
-            icon: Icons.photo_camera_rounded,
-            tone: DriverTone.bad,
-            title: photo.label,
-            subtitle: photo.reason.isEmpty
-                ? 'Necesitamos otra foto.'
-                : photo.reason,
-            fullText: true,
-            chip: 'Subir de nuevo',
-            chipTone: DriverTone.bad,
+            key: const ValueKey('identity-card'),
+            icon: Icons.badge_rounded,
+            title: 'Documento de identidad',
+            subtitle: photos.any((photo) => photo.kind == 'profile')
+                ? 'Frente y reverso'
+                : 'Frente, reverso y foto de perfil',
+            chip: switch (identity) {
+              DriverDocState.missing => 'Subir',
+              DriverDocState.approved => 'Aprobado',
+              _ => 'En revisión',
+            },
+            chipTone: switch (identity) {
+              DriverDocState.missing => DriverTone.blue,
+              DriverDocState.approved => DriverTone.ok,
+              _ => DriverTone.wait,
+            },
             chevron: true,
-            onTap: () => onPhoto?.call(photo),
+            onTap: () => onOpen('identity', step: 1),
           ),
-        DriverRow(
-          key: const ValueKey('identity-card'),
-          icon: Icons.badge_rounded,
-          title: 'Documento de identidad',
-          subtitle: rejected.isEmpty
-              ? photos.any((photo) => photo.kind == 'profile')
-                  ? 'Frente y reverso'
-                  : 'Frente, reverso y foto de perfil'
-              : rejected.length == 1 && rejected.first == 'número'
-                  ? 'El número no coincide con el del carnet. Escríbelo de nuevo.'
-                  : 'Rechazado: ${rejected.join(', ')}',
-          chip: switch (identity) {
-            DriverDocState.missing => 'Subir',
-            DriverDocState.rejected => 'Corregir',
-            DriverDocState.pending => 'En revisión',
-            DriverDocState.approved => 'Aprobado',
-          },
-          chipTone: switch (identity) {
-            DriverDocState.missing => DriverTone.blue,
-            DriverDocState.rejected => DriverTone.bad,
-            DriverDocState.pending => DriverTone.wait,
-            DriverDocState.approved => DriverTone.ok,
-          },
-          chevron: true,
-          onTap: () => onOpen('identity', step: 1),
-        ),
         DriverRow(
           key: const ValueKey('vehicle-card'),
           icon: moto ? Icons.two_wheeler_rounded : Icons.directions_car_rounded,
