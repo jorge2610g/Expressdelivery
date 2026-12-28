@@ -1623,6 +1623,19 @@ class ExpressService {
     return Map<String, dynamic>.from(row);
   }
 
+  /// ¿Esta persona puede ser conductor? Con el registro de su ciudad apagado, solo quien ya lo es
+  /// o a quien registró el administrador. Sin respuesta del servidor, no.
+  Future<bool> canBecomeDriver() async {
+    try {
+      final value = await supabase
+          .rpc('my_driver_signup_state_v1')
+          .timeout(const Duration(seconds: 8));
+      return value is Map && value['allowed'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<Map<String, dynamic>> ensureDriverProfile() async {
     final current = await myDriverProfile();
     if (current != null) return current;

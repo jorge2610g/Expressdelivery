@@ -46,6 +46,7 @@ class _ExpressDriverRegistrationWebPortalState
   String? _error;
   String _approvalStatus = 'not_started';
   bool _needsCorrection = false;
+  bool _closed = false;
   bool _reviewOpenedForSession = false;
   bool _openingDocumentReview = false;
   String _dialCode = '+56';
@@ -86,6 +87,9 @@ class _ExpressDriverRegistrationWebPortalState
       final nextStatus =
           profile['approval_status']?.toString().trim().toLowerCase() ??
               'not_started';
+      // Registro cerrado en su ciudad: a los conductores los registra el administrador.
+      final closed = (nextStatus == 'not_started' || nextStatus == 'pending') &&
+          !await ExpressService().canBecomeDriver();
       final documents = state['documents'];
       // La foto de perfil o del vehículo pedida otra vez no está en los documentos.
       final photos = await fetchDriverPhotoRequests();
@@ -111,6 +115,7 @@ class _ExpressDriverRegistrationWebPortalState
       if (!mounted) return;
       setState(() {
         _approvalStatus = nextStatus;
+        _closed = closed;
         _needsCorrection = needsCorrection;
         _error = null;
         if (_phone.text.trim().isEmpty) {
@@ -136,7 +141,8 @@ class _ExpressDriverRegistrationWebPortalState
           }
         }
       });
-      if ((nextStatus == 'pending' || nextStatus == 'rejected') &&
+      if (!closed &&
+          (nextStatus == 'pending' || nextStatus == 'rejected') &&
           !_reviewOpenedForSession) {
         _reviewOpenedForSession = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -311,7 +317,7 @@ class _ExpressDriverRegistrationWebPortalState
                     builder: (context) => ListView(
                       padding: const EdgeInsets.fromLTRB(16, 20, 16, 36),
                       children: [
-                        if (_approvalStatus != 'approved') ...[
+                        if (_approvalStatus != 'approved' && !_closed) ...[
                           const DriverStepTitle(
                             'Conduce con Express',
                             'Completa tus datos y sube los documentos que pide tu '
@@ -369,6 +375,25 @@ class _ExpressDriverRegistrationWebPortalState
       ]);
 
   List<Widget> _status(BuildContext context) {
+    if (_closed) {
+      return [
+        _message(
+          icon: Icons.lock_outline_rounded,
+          tone: DriverTone.off,
+          title: 'El registro está cerrado en tu ciudad',
+          text: 'Por ahora Express registra a los conductores directamente. '
+              'Si ya te registraron, entra con ese mismo correo.',
+          buttons: [
+            DriverSheetButton(
+              label: 'Entrar con otra cuenta',
+              icon: Icons.logout_rounded,
+              outlined: true,
+              onPressed: _signOut,
+            ),
+          ],
+        ),
+      ];
+    }
     final refresh = DriverSheetButton(
       label: 'Actualizar estado',
       icon: Icons.refresh_rounded,

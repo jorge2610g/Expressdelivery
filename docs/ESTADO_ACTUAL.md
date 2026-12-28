@@ -20,6 +20,12 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 - Desde el 2026-12-28 (`20270203000000_servicios_del_conductor_por_zona`, Prueba y Producción): «activo en la zona» sale de `work_permission_service_enabled`, también para taxi. Trinidad Producción: taxi y paquetería. Iquique Producción: paquetería y restaurantes (el taxi es solo de Prueba).
 - `driver_profiles.work_off` guarda lo que el conductor apagó con `driver_set_work_service_v1`. Todos empezaron encendidos. No corta un servicio en curso. Falta probarlo en teléfono.
 
+## Quién puede registrarse como conductor
+
+- Lo decide el propietario con el botón de la zona en el panel (`service_zones.driver_registration_enabled`, Prueba y Producción a la vez). Encendido: cualquiera se registra. Apagado: «Conducir con Express» no sale y solo entran los que registra el administrador; quien ya es conductor conserva «Cambiar de modo». El 2026-12-28 a las 19:26 UTC, Trinidad e Iquique estaban encendidos.
+- Con la ciudad cerrada solo ve la opción de conducir quien ya es conductor o tiene una fila en `driver_admin_invites`, que solo escriben `admin_make_driver_v1` («Pasar a conductor» en la ficha del cliente) y `admin-create-app-user` («Crear cuenta»). Un `driver_profiles` pendiente no basta: lo puede crear el propio usuario. La regla única es `driver_registration_allowed_v1`; la app pregunta con `my_driver_signup_state_v1`.
+- Android 218 todavía muestra la opción, pero el servidor no deja registrarse. Se oculta con el próximo APK. Nadie ha creado aún un conductor real por esta vía.
+
 ## Logo del local para el conductor
 
 - Desde el 2026-12-28: sale en la solicitud y en el servicio en curso (web, y Android con el próximo APK). La oferta ya traía la imagen; en un envío de un local ya aceptado la da `driver_ride_merchant_logo_v1`, solo al conductor asignado. `express-push-dispatch` v142 manda `merchant_logo_url`; las versiones de Android anteriores lo ignoran.

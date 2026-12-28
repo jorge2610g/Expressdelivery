@@ -12,7 +12,7 @@ def img(n):
     return 'data:image/webp;base64,' + base64.b64encode(open(p, 'rb').read()).decode()
 
 # ---- Caja final del Perfil ----
-ROWS = (prow('cuDrive', 'swap_horiz', '{{cuRow}}', first=True) + '<div style="height:1px;background:#E5E7EB;margin-left:55px"></div>'
+ROWS = (IF('cuShow', prow('cuDrive', 'swap_horiz', '{{cuRow}}', first=True) + '<div style="height:1px;background:#E5E7EB;margin-left:55px"></div>', 'true')
   + BT('cuOut', 'display:flex;align-items:center;width:100%;min-height:56px;border:none;background:transparent;padding:0 16px;text-align:left', f'<span class="mio" style="font-size:24px;color:#D92D20;width:24px">logout</span><span style="flex:1;margin-left:16px;font-size:16px;font-weight:700;color:#D92D20">Cerrar sesión</span>{I("chevron_right",24,"#4B5563")}'))
 SIMROW = BT('cuSim', SIM + 'align-self:center;margin-bottom:10px;', '{{cuSimLabel}}')
 
@@ -55,8 +55,9 @@ JS = r"""
     const cuS = st.cuSim || 0;
     const cuNote = (t) => oToast('(Maqueta) ' + t), cuLeave = { screen: 'profile' };
     Object.assign(v, {
-      cuRow: ['Conducir con Express', 'Continuar registro de conductor', 'Solicitud de conductor en revisión', 'Corregir documentos', 'Cambiar de modo'][cuS],
-      cuSim: () => set({ cuSim: (cuS + 1) % 5, oToast: '' }), cuSimLabel: ['Simular: no es conductor ›', 'Simular: registro a medias ›', 'Simular: registro en revisión ›', 'Simular: documentos rechazados ›', 'Simular: conductor aprobado ›'][cuS],
+      cuShow: cuS !== 5,
+      cuRow: ['Conducir con Express', 'Continuar registro de conductor', 'Solicitud de conductor en revisión', 'Corregir documentos', 'Cambiar de modo', ''][cuS],
+      cuSim: () => set({ cuSim: (cuS + 1) % 6, oToast: '' }), cuSimLabel: ['Simular: no es conductor ›', 'Simular: registro a medias ›', 'Simular: registro en revisión ›', 'Simular: documentos rechazados ›', 'Simular: conductor aprobado ›', 'Simular: registro cerrado en su ciudad ›'][cuS],
       cuDrive: () => set(cuS === 2 || cuS === 3 ? { screen: 'drvdoc', vdS: 'list', vdEd: false, drCam: '', vd: cuS === 2 ? { idF: 'rev', idB: 'rev', face: 'rev' } : { idF: 'bad' }, oToast: '' } : { screen: 'mode', oToast: '' }),
       cuMode: st.screen === 'mode', cuBack: () => set(cuLeave), cuPass: () => set(cuLeave),
       cuDrvText: cuS ? 'Entra a conducir con Express' : 'Regístrate para conducir con Express',
@@ -71,7 +72,7 @@ JS = r"""
     const auR = !!st.auR, auS = st.auS || 0, auMail = (st.auE || '').trim(), auType = (k) => (e) => set({ [k]: e.target.value }), auCl = st.auCo !== 'BO';
     const auHome = { screen: 'home', auW: '', oToast: '' };
     Object.assign(v, {
-      auIs: st.screen === 'login', auReg: auR, auLog: !auR, auTitle: auR ? 'Crea tu cuenta' : 'Bienvenido a Express', auSub: auR ? 'Crea una sola cuenta Express. Luego podrás activar el modo Conductor desde tu perfil.' : 'Ingresa con tu cuenta Express.',
+      auIs: st.screen === 'login', auReg: auR, auLog: !auR, auTitle: auR ? 'Crea tu cuenta' : 'Bienvenido a Express', auSub: auR ? 'Crea una sola cuenta Express para todos los servicios.' : 'Ingresa con tu cuenta Express.',
       auE: st.auE || '', auW: st.auW || '', auN: st.auN || '', auP: st.auP || '', auC: st.auC || '', auTE: auType('auE'), auTW: auType('auW'), auTN: auType('auN'), auTP: auType('auP'), auTC: auType('auC'),
       auCo: () => set({ auCo: auCl ? 'BO' : 'CL' }), auCoTx: auCl ? 'CL +56' : 'BO +591', auEye: () => set({ auSee: !st.auSee }), auPwT: st.auSee ? 'text' : 'password', auEyeIc: st.auSee ? 'visibility_off' : 'visibility',
       auSim: () => set({ auS: (auS + 1) % 3 }), auSimLabel: ['Simular: datos correctos ›', auR ? 'Simular: teléfono ya usado ›' : 'Simular: contraseña incorrecta ›', auR ? 'Simular: sin conexión ›' : 'Simular: correo sin confirmar ›'][auS],

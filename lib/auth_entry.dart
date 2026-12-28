@@ -660,7 +660,7 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
                   register
                       ? (widget.driverRegistrationMode
                           ? 'Crea tu cuenta o continúa con Google. Luego completa tus documentos y espera la aprobación.'
-                          : 'Crea una sola cuenta Express. Luego podrás activar el modo Conductor desde tu perfil.')
+                          : 'Crea una sola cuenta Express para todos los servicios.')
                       : 'Ingresa con tu cuenta Express.',
                   style: TextStyle(color: bodyColor, height: 1.4),
                 ),
