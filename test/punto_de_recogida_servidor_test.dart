@@ -45,4 +45,21 @@ void main() {
           'El punto de recogida está muy lejos de ti. Elige uno más cerca.'),
     );
   });
+
+  test('la ubicación al pedir se guarda aparte, sin acceso de la app y 90 días', () {
+    final sql = _read('supabase/migrations/20270206000000_mapa_del_viaje.sql');
+    expect(sql, contains('> 0.25'));
+    expect(sql, contains('new.pickup_device_latitude:=null;'));
+    expect(
+        sql,
+        contains('revoke all on table public.ride_request_device_points '
+            'from public, anon, authenticated;'));
+    expect(sql, contains('exception when others then null;'));
+    expect(sql, contains("interval '90 days'"));
+    expect(
+        sql,
+        contains('revoke all on function '
+            'public.admin_service_track_v1(text, uuid) from public, anon;'));
+    expect(_read('web/privacy.html'), contains('a los 90 días'));
+  });
 }

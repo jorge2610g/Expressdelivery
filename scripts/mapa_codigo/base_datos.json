@@ -1,5 +1,5 @@
 {
- "huella": "34c8d7bb942d8dd10408e7a4311b15b07713f88912efb79c97591ca924b27e0c",
+ "huella": "4b60e6fd982f33975532a486f87b1c93910b831bb05b8f30e3569f8eac0a4681",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -1522,6 +1522,11 @@
    "ride_requests",
    "trips",
    "users"
+  ],
+  "admin_service_track_v1": [
+   "ride_request_device_points",
+   "trip_location_points",
+   "trips"
   ],
   "admin_services_list_v1": [
    "delivery_requests",
@@ -5191,6 +5196,9 @@
    "driver_work_permissions",
    "users",
    "zone_service_catalog"
+  ],
+  "ride_pickup_near_guard_v1": [
+   "ride_request_device_points"
   ],
   "ride_request_matches_user_scope": [
    "ride_requests"
