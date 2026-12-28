@@ -7,18 +7,24 @@ const MethodChannel _channel = MethodChannel('express/floating_offers');
 bool get _android =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-/// Abre el pago encima de Express, en la ventana integrada del navegador.
+/// Abre el pago (o Socure) encima de Express, en la ventana integrada del navegador.
 /// Mercado Pago no admite WebView. En la web se abre en otra pestaña.
 Future<bool> openPaymentTab(Uri uri) async {
   if (kIsWeb) return launchUrl(uri, mode: LaunchMode.externalApplication);
+  if (_android) {
+    // Primero la ventana propia: preguntar antes si hay ventana integrada da «no» desde
+    // Android 11 (la app no puede ver el navegador) y se abría fuera de Express.
+    try {
+      final ok = await _channel.invokeMethod<bool>('openPaymentTab', {
+        'url': uri.toString(),
+      });
+      if (ok == true) return true;
+    } catch (_) {
+      // Sin ventana propia se prueba la del complemento.
+    }
+  }
   try {
     if (await supportsLaunchMode(LaunchMode.inAppBrowserView)) {
-      if (_android) {
-        final ok = await _channel.invokeMethod<bool>('openPaymentTab', {
-          'url': uri.toString(),
-        });
-        if (ok == true) return true;
-      }
       return await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
     }
   } catch (_) {

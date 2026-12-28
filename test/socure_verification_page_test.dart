@@ -81,11 +81,12 @@ void main() {
   });
 
   // La página sola, con un marco de mentira; `status` es lo que responde la base.
-  Future<({List<int> starts, List<bool> fallback, VoidCallback done})> page(
+  Future<({List<int> starts, List<bool> fallback, List<bool> closed, VoidCallback done})> page(
       WidgetTester tester, String? Function() status,
       {bool native = false}) async {
     final starts = <int>[];
     final fallback = <bool>[];
+    final closed = <bool>[];
     VoidCallback? done;
     await tester.pumpWidget(MaterialApp(
       home: Builder(
@@ -104,6 +105,7 @@ void main() {
                 return native ? null : const Text('Socure dentro');
               },
               openTab: (_) async => true,
+              closeTab: () async => closed.add(true),
             ),
           )),
           child: const Text('Subir documento'),
@@ -113,7 +115,7 @@ void main() {
     await tester.tap(find.text('Subir documento'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    return (starts: starts, fallback: fallback, done: () => done?.call());
+    return (starts: starts, fallback: fallback, closed: closed, done: () => done?.call());
   }
 
   testWidgets('al tocar se abre Socure dentro de Express y vuelve solo al terminar',
@@ -159,12 +161,17 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('sin marco usa la ventana integrada', (tester) async {
-    await page(tester, () => 'pending', native: true);
+  testWidgets('sin marco usa la ventana integrada y la cierra al tener resultado', (tester) async {
+    String? status = 'pending';
+    final p = await page(tester, () => status, native: true);
     expect(find.text('Abrir otra vez'), findsOneWidget);
     await tester.tap(find.text('Ya terminé, revisar resultado'));
     await tester.pump();
     expect(find.textContaining('Estamos revisando'), findsOneWidget);
+    expect(p.closed, isEmpty);
+    status = 'accepted';
+    await tester.pump(const Duration(seconds: 10));
+    expect(p.closed, [true]);
     await tester.pumpWidget(const SizedBox());
   });
 
