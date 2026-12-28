@@ -1,5 +1,5 @@
 {
-  "version_name": "1.6.27",
-  "build_number": 216,
-  "changelog": "Express 1.6.27 build 216 para Prueba interna. El mapa ya no queda en blanco al volver al Inicio. Menos errores cuando falla la conexión. Si el local cancela un pedido pagado, el seguimiento dice qué pasa con tu dinero. Incluye todo lo de la 215. QA manual en Android pendiente."
+  "version_name": "1.6.28",
+  "build_number": 217,
+  "changelog": "Express 1.6.28 build 217 para Prueba interna. Registro del conductor con diseño nuevo, una pantalla por paso. Verificación con Socure en Chile y revisión de la foto de perfil al momento. Pagos y verificación se abren dentro de Express. Nuevas formas de pedir un viaje, solo en Prueba. En los envíos se habla de repartidor y punto de recogida. Incluye todo lo de la 216. QA manual en Android pendiente."
 }
