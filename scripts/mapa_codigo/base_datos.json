@@ -1,5 +1,5 @@
 {
- "huella": "06f202495311d6b43b54cfece63ccb1ab13a63faa23b37e66977e939db0659a0",
+ "huella": "34c8d7bb942d8dd10408e7a4311b15b07713f88912efb79c97591ca924b27e0c",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -804,6 +804,12 @@
   "admin_log_action": [
    "admin_audit_log",
    "admin_users",
+   "users"
+  ],
+  "admin_make_driver_v1": [
+   "driver_admin_invites",
+   "driver_profiles",
+   "service_zones",
    "users"
   ],
   "admin_map_follow_cards_set_v1": [
@@ -2874,6 +2880,13 @@
   "driver_quick_offer_steps": [
    "driver_quick_offer_rules"
   ],
+  "driver_registration_allowed_v1": [
+   "driver_admin_invites",
+   "driver_profiles",
+   "identity_verifications",
+   "service_countries",
+   "service_zones"
+  ],
   "driver_release_scheduled_ride_v1": [
    "driver_profiles",
    "ride_requests",
@@ -4481,6 +4494,12 @@
    "driver_trip_commissions",
    "ride_dispatch_attempts",
    "ride_requests"
+  ],
+  "my_driver_signup_state_v1": [
+   "driver_admin_invites",
+   "driver_profiles",
+   "service_zones",
+   "users"
   ],
   "my_driver_subscription_state": [
    "driver_subscription_history"

@@ -2326,6 +2326,9 @@ class _PaymentMethodSummary extends StatelessWidget {
 class _ProfileBundle {
   final Map<String, dynamic>? user;
   final Map<String, dynamic>? driverProfile;
+
+  /// Ya es conductor, lo registró el administrador o su ciudad acepta registros.
+  final bool canDrive;
   final List<Map<String, dynamic>> trips;
   final Map<String, dynamic> settings;
   final Map<String, dynamic> manualKyc;
@@ -2337,6 +2340,7 @@ class _ProfileBundle {
   const _ProfileBundle({
     required this.user,
     required this.driverProfile,
+    this.canDrive = false,
     required this.trips,
     this.settings = const <String, dynamic>{},
     this.manualKyc = const <String, dynamic>{},
@@ -2523,6 +2527,9 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
       // onboarding/estado de aprobación sin crear otra identidad.
       driverProfile = await widget.service.myDriverProfile(forceRefresh: true);
     } catch (_) {}
+    final canDrive = driverProfile?['approval_status']?.toString() == 'approved' ||
+        widget.driver ||
+        await widget.service.canBecomeDriver();
     Map<String,dynamic> manualKyc=const <String,dynamic>{};
     if(driverProfile?['country_code']?.toString().isNotEmpty == true){
       try {
@@ -2536,6 +2543,7 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
     return _ProfileBundle(
       user: await userFuture,
       driverProfile: driverProfile,
+      canDrive: canDrive,
       trips: await tripsFuture,
       settings: await settingsFuture,
       manualKyc:manualKyc,
@@ -2726,7 +2734,9 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
               avatarUrl: user?['avatar_url']?.toString(),
               completedTrips: completed,
               memberYear: memberYear,
-              modeTitle: (!kIsWeb || ExpressRuntimeChannel.webDriverModeAllowed)
+              // Registro cerrado en su ciudad y no es conductor: sin opción de conducir.
+              modeTitle: data.canDrive &&
+                      (!kIsWeb || ExpressRuntimeChannel.webDriverModeAllowed)
                   ? (data.driverProfile == null
                       ? 'Conducir con Express'
                       : driverApproval == 'approved'

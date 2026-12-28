@@ -57,6 +57,11 @@ class _FakeService extends ExpressService {
   Future<Map<String, dynamic>> myWallet() async =>
       {'balance': 4500, 'currency': 'CLP'};
 
+  bool registrationOpen = true;
+
+  @override
+  Future<bool> canBecomeDriver() async => registrationOpen;
+
   @override
   Future<List<Map<String, dynamic>>> walletTransactions() async => [
         {
@@ -205,6 +210,17 @@ void main() {
     expect(find.text('Historial de viajes'), findsNothing);
     // Sin la pantalla de Calificaciones no se muestra una fila muerta.
     expect(find.text('Calificaciones'), findsNothing);
+  });
+
+  testWidgets('registro cerrado en su ciudad: el Perfil no ofrece conducir',
+      (tester) async {
+    await _size(tester);
+    await tester.pumpWidget(profile(_FakeService()..registrationOpen = false));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Cerrar sesión'), 300,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('Conducir con Express'), findsNothing);
+    expect(find.text('Cambiar de modo'), findsNothing);
   });
 
   testWidgets('Perfil: los callbacks nuevos abren Avisos, Calificaciones y Ayuda',

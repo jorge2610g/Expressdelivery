@@ -349,7 +349,9 @@ class _ConnectedAppShellState extends State<ConnectedAppShell> {
         } else if (modeChooserCandidate(account)) {
           final profile = await service.myDriverProfile();
           if (shouldShowModeChooser(account, hasDriverProfile: profile != null)) {
-            modeChoiceRequired = true;
+            // Registro de conductores cerrado en su ciudad: entra directo como pasajero, sin
+            // marcar nada, por si se abre después.
+            modeChoiceRequired = await service.canBecomeDriver();
           } else {
             unawaited(_recordModeChosen());
           }
