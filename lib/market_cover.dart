@@ -388,11 +388,13 @@ class _DeliveryCategoryPageV2State extends State<_DeliveryCategoryPageV2> {
             selected: _deals,
             onTap: () => setState(() => _deals = !_deals),
           ),
-          _CoverChip(
-            label: 'Express Plus',
-            selected: _plus,
-            onTap: () => setState(() => _plus = !_plus),
-          ),
+          // Sin locales con Express Plus no hay nada que filtrar.
+          if (_plus || merchants.any((m) => m['plus_enabled'] == true))
+            _CoverChip(
+              label: 'Express Plus',
+              selected: _plus,
+              onTap: () => setState(() => _plus = !_plus),
+            ),
           _CoverChip(
             label: _maxEta == null ? 'Tiempo' : 'Hasta $_maxEta min',
             icon: Icons.schedule_rounded,

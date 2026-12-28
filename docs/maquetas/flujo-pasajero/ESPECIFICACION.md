@@ -680,7 +680,7 @@ De arriba hacia abajo:
 - **Botón «+»** en cada producto: lo agrega sin salir de la portada y cambia a la cantidad en azul. Si el plato tiene opciones, abre el producto. Siguen valiendo las reglas del carrito (un solo local a la vez).
 - **Local en la lista:** foto grande, «−17% hoy» en rojo y «Plus» encima, nombre, estrella y una línea «Comida casera · 20-35 min · Envío $ 1.500».
 - **Al elegir categoría, «Ver todo» o un filtro**, se quitan los anuncios y las secciones: quedan los productos y los locales que cumplen, con «Quitar filtros».
-- **Filtros** (sin cambios): Ordenar, Descuentos, Express Plus y Tiempo. Se quitan los dos botones de vista grande o compacta.
+- **Filtros**: Ordenar, Descuentos y Tiempo. «Express Plus» solo sale si algún local lo tiene (hoy apagado, igual que «Entrega prioritaria» en Último paso). Se quitan los dos botones de vista grande o compacta.
 - **Una sección sin datos no se muestra.** Las fotos de la maqueta son de relleno (Unsplash); en la app van las del local y del producto.
 - **Qué hay y qué falta en el servidor:** banners, categorías, productos destacados, etiquetas, secciones y cupones ya llegan en la portada de hoy. Falta calcular «más pedidos» y «más vendidos» con los pedidos entregados de cada ciudad, y decidir en el panel qué local aparece en los anuncios y cuándo.
 - El botón flotante «Ver carrito» baja al lugar de la barra inferior cuando esta se oculta.

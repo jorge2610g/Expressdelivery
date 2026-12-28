@@ -57,6 +57,20 @@ void main() {
     expect(plus, isNot(contains("Text('MASTERCARD")));
   });
 
+  test('Plus y la entrega prioritaria apagados no se muestran', () {
+    final page = File('lib/express_delivery_v2_page.dart').readAsStringSync();
+    final cover = File('lib/market_cover.dart').readAsStringSync();
+    expect(
+      page.indexOf("if (quote?['priority_enabled'] == true) ...["),
+      allOf(greaterThan(0), lessThan(page.indexOf("'Entrega prioritaria'"))),
+    );
+    expect(page, isNot(contains("quote?['priority_enabled'] == false")));
+    expect(
+      cover,
+      contains("if (_plus || merchants.any((m) => m['plus_enabled'] == true))"),
+    );
+  });
+
   test('Delivery labels use Restaurantes, not Mercado', () {
     final page = File('lib/express_delivery_v2_page.dart').readAsStringSync();
     final marketLegacy =

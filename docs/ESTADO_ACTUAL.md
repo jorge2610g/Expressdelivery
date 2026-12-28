@@ -20,6 +20,12 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 - Desde el 2026-12-28 (`20270203000000_servicios_del_conductor_por_zona`, Prueba y Producción): «activo en la zona» sale de `work_permission_service_enabled`, también para taxi. Trinidad Producción: taxi y paquetería. Iquique Producción: paquetería y restaurantes (el taxi es solo de Prueba).
 - `driver_profiles.work_off` guarda lo que el conductor apagó con `driver_set_work_service_v1`. Todos empezaron encendidos. No corta un servicio en curso. Falta probarlo en teléfono.
 
+## Express Plus y entrega prioritaria: apagados
+
+- Desde el 2026-12-28, por orden del propietario y hasta arreglarlos. No encender sin su orden. Nadie estaba suscrito.
+- Antes: `marketplace_zone_settings.priority_enabled` y `plus_enabled` en `true` en Trinidad e Iquique (sin entorno: valen para Prueba y Producción); plan `72a0548b-9036-431c-ae77-c56d131363d0` de Iquique activo; `marketplace_plus_merchant_benefits.enabled` en `true` para Sushi Cavancha, Sabores del Puerto, Pizzería Don Luis y Minimarket Prat.
+- Por arreglar: `delivery_fixed_dispatch_tick_all_v1` ordena por llegada y no por prioridad; los locales con etiqueta Plus (descuento 0) dan menos que los que no la tienen; no hay entrada a la pantalla de suscripción; en Prueba se cobraría de verdad; si se cierra la app después de pagar, no se activa; no hay tope de descuento ni compra mínima.
+
 ## Formas nuevas de pedir
 
 - Interruptor `ride_request_modes_enabled`: encendido en Prueba, apagado en Producción. Permite ofrecer menos de lo sugerido, «Tarifa propuesta por el conductor» (`pricing_mode = driver_offer`) y «Pedir sin destino» (`agreed`). «Precio fijo» solo con motivo vale para todos, sin interruptor.

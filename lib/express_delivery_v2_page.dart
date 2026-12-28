@@ -5289,37 +5289,38 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
             ),
           ),
           const SizedBox(height: 8),
-          _CheckoutBlock(
-            title: 'Express Plus',
-            icon: Icons.bolt_rounded,
-            child: SwitchListTile.adaptive(
-              dense: true,
-              visualDensity: VisualDensity.compact,
-              contentPadding: EdgeInsets.zero,
-              value: priority,
-              onChanged: quote?['priority_enabled'] == false
-                  ? null
-                  : (value) {
-                      setState(() => priority = value);
-                      _requote();
-                    },
-              title: Text(
-                'Entrega prioritaria',
-                style: TextStyle(
-                  color: _dText(context),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
+          // Apagada en la zona: no se muestra.
+          if (quote?['priority_enabled'] == true) ...[
+            _CheckoutBlock(
+              title: 'Express Plus',
+              icon: Icons.bolt_rounded,
+              child: SwitchListTile.adaptive(
+                dense: true,
+                visualDensity: VisualDensity.compact,
+                contentPadding: EdgeInsets.zero,
+                value: priority,
+                onChanged: (value) {
+                  setState(() => priority = value);
+                  _requote();
+                },
+                title: Text(
+                  'Entrega prioritaria',
+                  style: TextStyle(
+                    color: _dText(context),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                subtitle: Text(
+                  quote?['plus_priority_included_applied'] == true
+                      ? 'Incluida con tu beneficio.'
+                      : 'Prioriza la asignación.',
+                  style: TextStyle(color: _dMutedText(context), fontSize: 10),
                 ),
               ),
-              subtitle: Text(
-                quote?['plus_priority_included_applied'] == true
-                    ? 'Incluida con tu beneficio.'
-                    : 'Prioriza la asignación.',
-                style: TextStyle(color: _dMutedText(context), fontSize: 10),
-              ),
             ),
-          ),
-          const SizedBox(height: 8),
+            const SizedBox(height: 8),
+          ],
           _CheckoutBlock(
             title: 'Cupón',
             icon: Icons.local_offer_outlined,
