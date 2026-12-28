@@ -1,5 +1,5 @@
 {
- "huella": "e9b464871655eb0b8194431eb922fa0e660404cc286847ee492c498958bda9be",
+ "huella": "f4049290bf3f824437ab9b4a16ea6613a3736112bc2acf8545d71b78e49d2b5f",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -2586,6 +2586,12 @@
    "ride_request_views",
    "ride_requests"
   ],
+  "driver_carries_parcels_v1": [
+   "driver_parcel_vehicle_grants",
+   "driver_profiles",
+   "driver_vehicles",
+   "driver_work_permissions"
+  ],
   "driver_championships_for_driver": [
    "driver_championships",
    "driver_profiles",
@@ -4536,7 +4542,8 @@
    "audit_test_group_members",
    "audit_test_groups",
    "driver_profiles",
-   "driver_vehicles"
+   "driver_vehicles",
+   "ride_requests"
   ],
   "notification_campaign_dispatch_internal": [
    "audit_test_group_members",
@@ -4611,10 +4618,6 @@
    "ride_requests"
   ],
   "parcel_driver_can_carry": [
-   "driver_parcel_vehicle_grants",
-   "driver_profiles",
-   "driver_vehicles",
-   "driver_work_permissions",
    "ride_requests"
   ],
   "partner_add_driver": [

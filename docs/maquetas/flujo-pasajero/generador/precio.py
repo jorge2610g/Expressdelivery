@@ -57,7 +57,10 @@ JS = r"""
       showCouponBar: !delivery && !offerOnly && !driverMode, mixShow: v.mixShow && !driverMode,
       requestLabel: driverMode ? 'Pedir viaje' : v.requestLabel,
       // sin tarifa propia no hay «Ofreciendo tu tarifa» ni aceptar solo al más cercano
-      showDemand: !driverMode, srchTitle: driverMode ? 'Buscando conductor' : 'Ofreciendo tu tarifa', showAuto: !driverMode,
+      showDemand: !driverMode, showAuto: !driverMode && !fixedMode && !delivery,
+      // a precio fijo no se ofrece nada: se dice el monto y a quién se busca
+      srchTitle: delivery ? 'Buscando repartidor cerca de ti' : fixedMode ? 'Buscando conductor cerca de ti' : driverMode ? 'Buscando conductor' : 'Ofreciendo tu tarifa',
+      srchFixed: fixedMode || delivery, srchFixedText: 'Precio fijo · ' + money(delivery ? FIXED : Math.max(0, FIXED - DISC)), srchCancel: delivery ? 'Cancelar envío' : 'Cancelar búsqueda',
       doneFree: fixedMode && DISC > 0 && !delivery, doneCutName: FIXED - DISC <= 0 ? 'Viaje gratis' : 'Cupón', doneCut: '− ' + money(DISC),
     });
     for (const k of ['searching', 'offers']) jumps[k] = { ...jumps[k], pm: null, fare: null };

@@ -428,7 +428,7 @@ En la app hoy: `_PassengerSearchStatusCard` (≈ línea 22633) y `_MapSearchRada
 - Hoja con fondo `#F1F3F6`:
   1. Caja blanca:
      - círculo `#E6EEFC` con un ícono de radar;
-     - **«Ofreciendo tu tarifa»** (18 px, peso 700); con precio fijo y cupón, «Buscando conductor» (como en la app);
+     - **«Ofreciendo tu tarifa»** (18 px, peso 700); a precio fijo, «Buscando conductor cerca de ti» y debajo **«Precio fijo · $ …»**, para que no parezca una oferta (propietario, 2026-12-28);
      - «10 conductores están cerca» y el tiempo restante a la derecha;
      - barra de progreso azul de 4 px;
      - «10 vehículos disponibles cerca» (13 px, azul).
@@ -705,7 +705,7 @@ Inicio ──(Envíos)──▶ 1 Dirección de entrega ──▶ 2 Vehículo y 
    - Descripción y fotos (opcional): hasta 4 fotos.
    - Cada parte completa muestra un visto verde y su resumen. Si falta algo: «Completa remitente y destinatario para el envío.». Volver regresa al precio sin perder lo escrito.
 4. **Punto de recogida:** igual a 4.5, con «Confirma el punto de recogida», «El repartidor recoge el paquete en la calle», marcador «Recogida · …» y botón «Solicitar envío», que es el que envía la solicitud. En la app hoy «Solicitar envío» está en los datos del paquete; aquí pasa a este último paso y allí queda «Continuar».
-5. y 6. **Búsqueda y ofertas:** iguales a 4.6 y 4.7, con «repartidor» en vez de «conductor». Sin sombrilla.
+5. y 6. **Búsqueda y ofertas:** iguales a 4.6 y 4.7, con «repartidor» en vez de «conductor». Sin sombrilla. El envío va siempre a precio fijo: «Buscando repartidor cerca de ti», «Precio fijo · $ …» y «Cancelar envío». **El mapa y «Cerca de ti» solo muestran vehículos con permiso de envíos para ese paquete** (propietario, 2026-12-28); si no hay ninguno, no se dibuja ninguno.
 7. a 9. **Seguimiento:** la tarjeta de 4.8–4.10 con los textos de la app y **sin PIN** ni cuenta de espera:
 
 | Etapa | Título | Texto |

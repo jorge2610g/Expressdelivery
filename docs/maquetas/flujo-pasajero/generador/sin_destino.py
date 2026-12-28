@@ -57,7 +57,7 @@ JS = r"""
         pickupBack: () => set({ ...sdZ, screen: 'home' }),
         confirmPickup: () => { set({ screen: 'searching', origin: pkSel.name }); clearTimeout(this.t); this.t = setTimeout(() => { if (this.state.screen === 'searching' && this.state.sd) this.setState({ screen: 'assigned', drv: 1, plus: (st.svc || 0) === 0 && !st.night, umb: null, tripStart: true, tripOpen: false, ack: false }); }, 3000); },
         cancelSearch: () => set({ screen: 'pickup' }), cxYes: () => set({ ...sdZ, cxO: false, screen: 'home' }),
-        srchTitle: 'Buscando conductor', showAuto: false,
+        srchTitle: 'Buscando conductor', showAuto: false, srchFixed: false,
         showPin: false, showFarePill: false, showTripFare: false,
         doneTitle: 'Viaje finalizado', finish: () => { finish(); if (st.rating > 0 && (st.plus === false || st.umb)) set(sdZ); },
       });
