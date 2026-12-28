@@ -6345,7 +6345,7 @@ class _DeliveryOrderTrackingPageState
     final completed = (driver['completed_trips'] as num?)?.toInt() ?? 0;
     final payNote = order['payment_method'] == 'transfer'
         ? ' · ' +
-              _deliveryPaymentStatusLabel(
+              deliveryPaymentStatusLabel(
                 order['payment_status']?.toString() ?? '',
               )
         : '';
@@ -6903,7 +6903,7 @@ class _DeliveryOrderTrackingPageState
                     _trackingInfoRow(
                       context,
                       'Estado de pago',
-                      _deliveryPaymentStatusLabel(
+                      deliveryPaymentStatusLabel(
                         order['payment_status']?.toString() ?? '',
                       ),
                     ),
@@ -10545,7 +10545,7 @@ IconData _notificationIcon(String? type) {
 String _orderStatusLabel(String status) {
   switch (status) {
     case 'awaiting_payment':
-      return 'Esperando pago QR';
+      return 'Esperando pago';
     case 'awaiting_merchant':
     case 'awaiting_transfer':
       return 'Esperando transferencia';
@@ -10583,7 +10583,8 @@ String _deliveryPaymentMethodLabel(String method) => switch (method) {
   _ => method,
 };
 
-String _deliveryPaymentStatusLabel(String status) => switch (status) {
+String deliveryPaymentStatusLabel(String status) => switch (status) {
+  'refunded' => 'Reembolsado',
   'qr_pending' => 'Esperando pago',
   'paid' => 'Pagado',
   'cancelled' => 'Cancelado',

@@ -48,10 +48,14 @@ String _merchantMoney(Object? value, String currency) {
   return code + ' ' + amount.toStringAsFixed(2);
 }
 
-String _marketplacePaymentStatusLabel(String value) => switch (value.toLowerCase()) {
+/// Todos los valores que admite la base: ninguno debe llegar en inglés al local.
+String marketplacePaymentStatusLabel(String value) => switch (value.toLowerCase()) {
   'pending' => 'Pendiente',
-  'qr_pending' => 'Esperando pago QR',
+  'awaiting_merchant' => 'Por aceptar',
+  'qr_pending' => 'Esperando pago',
   'paid' => 'Pagado',
+  'refunded' => 'Reembolsado',
+  'disabled' => 'Pago deshabilitado',
   'cancelled' => 'Cancelado',
   'expired' => 'Vencido',
   'awaiting_receipt' => 'Esperando comprobante',
@@ -62,7 +66,7 @@ String _marketplacePaymentStatusLabel(String value) => switch (value.toLowerCase
 
 
 String _orderStatusLabel(String status) => switch (status) {
-  'awaiting_payment' => 'Esperando pago QR',
+  'awaiting_payment' => 'Esperando pago',
   'pending' || 'awaiting_merchant' => 'Nuevo',
   'awaiting_transfer' || 'payment_review' => 'Pago por revisar',
   'confirmed' => 'Confirmado',
@@ -1814,7 +1818,7 @@ class _MarketplaceMerchantOrderPageState
 
         final status = order['status']?.toString() ?? '';
         final paymentStatusKey = order['payment_status']?.toString() ?? '';
-        final paymentStatus = _marketplacePaymentStatusLabel(paymentStatusKey);
+        final paymentStatus = marketplacePaymentStatusLabel(paymentStatusKey);
         final paymentMethod = order['payment_method']?.toString() ?? '';
         final currency = order['currency_code']?.toString() ?? 'CLP';
 
