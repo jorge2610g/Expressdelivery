@@ -344,10 +344,8 @@ Future<void> openDriverRecharge(
       await simulateDriverTopup(context, service, amount);
       return;
     }
-    final pending = await service.pendingDriverWalletGateway();
-    final checkout = pending != null && pending['purpose'] == 'wallet_topup'
-        ? pending
-        : await service.createDriverWalletGateway(amount);
+    // Si había una recarga sin pagar, el servidor la reemplaza por esta.
+    final checkout = await service.createDriverWalletGateway(amount);
     if (!context.mounted) return;
     await showDriverSheet<void>(
       context,

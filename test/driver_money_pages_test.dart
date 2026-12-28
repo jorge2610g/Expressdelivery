@@ -454,7 +454,7 @@ void main() {
     expect(find.text('Pagar deuda'), findsNothing);
   });
 
-  testWidgets('la recarga respeta el límite de 1 a 5000', (t) async {
+  testWidgets('la recarga en pesos va de 1.000 a 100.000', (t) async {
     num? result;
     await open(
       t,
@@ -475,12 +475,18 @@ void main() {
     );
     await t.tap(find.text('abrir'));
     await settle(t);
-    await t.enterText(find.byType(TextField), '5001');
+    await t.enterText(find.byType(TextField), '100001');
     await t.pump();
     await t.tap(find.text('Continuar al pago'));
     await settle(t);
     expect(result, isNull);
     expect(find.textContaining('El máximo por recarga'), findsOneWidget);
+    await t.enterText(find.byType(TextField), '999');
+    await t.pump();
+    await t.tap(find.text('Continuar al pago'));
+    await settle(t);
+    expect(result, isNull);
+    expect(find.textContaining('El mínimo por recarga'), findsOneWidget);
     // En pesos el punto separa miles.
     await t.enterText(find.byType(TextField), '3.000');
     await t.pump();

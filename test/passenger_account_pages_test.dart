@@ -2,6 +2,7 @@ import 'package:expressdelivery/design/passenger_palette.dart';
 import 'package:expressdelivery/express_account_pages.dart';
 import 'package:expressdelivery/services/express_service.dart';
 import 'package:flutter/material.dart';
+import 'package:expressdelivery/passenger_service_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -133,6 +134,40 @@ void main() {
           ),
         ),
       );
+
+  testWidgets('Perfil: la lista pasa por detrás de la barra flotante',
+      (tester) async {
+    await _size(tester);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        extendBody: true,
+        body: ExpressProfileHubPage(
+          service: _FakeService(),
+          driver: false,
+          onSwitchMode: () {},
+          onExit: () {},
+          onSavedAddresses: () {},
+          onSafety: () {},
+          onBenefits: () {},
+        ),
+        bottomNavigationBar: PassengerTabBar(selected: 3, onSelect: (_) {}),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final screen = tester.getRect(find.byType(Scaffold).first);
+    final list = find.descendant(
+        of: find.byType(ExpressProfileHubPage), matching: find.byType(ListView));
+    // Llega hasta el borde: no queda una franja detrás de los botones.
+    expect(tester.getRect(list.first).bottom, screen.bottom);
+    // Y al final de la lista nada queda tapado.
+    await tester.fling(list.first, const Offset(0, -3000), 3000);
+    await tester.pumpAndSettle();
+    final bar = tester.getRect(find.byKey(const ValueKey('passenger-tab-bar')));
+    expect(tester.getRect(find.text('Cerrar sesión')).bottom,
+        lessThan(bar.top));
+    expect(tester.getRect(find.textContaining('Versión')).bottom,
+        lessThanOrEqualTo(bar.top));
+  });
 
   testWidgets('Perfil del pasajero: grupos, filas y textos de la maqueta',
       (tester) async {

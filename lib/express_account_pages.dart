@@ -1145,7 +1145,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
     }
   }
 
-  Future<void> _payAdminAdjustmentDebt(num total) async {
+  Future<void> _payAdminAdjustmentDebt(num total, String currency) async {
     try {
       if (widget.service.runtimeChannel != 'production') {
         await widget.service.simulatePreviewAdminAdjustmentPayment();
@@ -1164,9 +1164,9 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
           'Tienes un pago pendiente. Revísalo primero en Pagos y billetera.',
         );
       }
-      final amount = total > 5000 ? 5000 : (total < 1 ? 1 : total);
-      final checkout = pending ??
-          await widget.service.createDriverWalletGateway(amount);
+      final (min, max) = driverTopupLimits(currency);
+      final checkout = await widget.service
+          .createDriverWalletGateway(total.clamp(min, max));
       if (!mounted) return;
       await _openGateway(checkout);
       if (mounted) {
@@ -1286,7 +1286,8 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
               onPayDebt: production
                   ? _payCancellationDebt
                   : _simulatePreviewCancellationDebtPayment,
-              onPayAdjustment: _payAdminAdjustmentDebt,
+              onPayAdjustment: (total) => _payAdminAdjustmentDebt(
+                  total, expressCurrencyCode(data.wallet['currency'])),
               onWithdraw: () => _withdraw(data.withdrawal),
             ),
           );
@@ -1555,6 +1556,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                                         '',
                                   ) ??
                                   0,
+                              currency,
                             ),
                             icon: const Icon(Icons.qr_code_2_rounded),
                             label: Text(
@@ -2666,7 +2668,8 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
   Widget _buildPage(BuildContext context) {
     return SafeArea(
       top: !widget.driver,
-      bottom: !widget.driver,
+      // La lista pasa por detrás de la barra flotante; su margen va dentro.
+      bottom: false,
       child: FutureBuilder<_ProfileBundle>(
         key: ValueKey(refresh),
         future: _profileFuture,
