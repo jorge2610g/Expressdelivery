@@ -25,7 +25,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## En espera del próximo APK
 
-- **Revisión completa antes del próximo APK (2026-12-28).** El contador (`app_release_gate`) está listo para la 217. Funciones, consultas y migraciones que usa la app existen en la base; las cuatro maquetas se generan igual que lo guardado. Lo que no coincidía se corrigió: en un envío se dice «repartidor», «remitente» y «punto de recogida»; «carnet» en toda la app; las maquetas ya no muestran la revisión manual antigua. Falta la prueba en teléfono.
+- **Revisión completa antes del próximo APK (2026-12-28).** El contador (`app_release_gate`) está listo para la 217. Funciones, consultas y migraciones que usa la app existen en la base; las cuatro maquetas se generan igual que lo guardado. Lo que no coincidía se corrigió: en un envío se dice «repartidor», «remitente» y «punto de recogida»; «carnet» en toda la app; las maquetas ya no muestran la revisión manual antigua. También se corrigió que Socure y Mercado Pago se abrían fuera de Express en Android 11 o superior. Falta la prueba en teléfono.
 - **Cobros separados por entorno, cupones de Trinidad sin tope y de 6:00 a 22:00, Prueba sin tarifa nocturna (#1307 y Adminexpress #434, 2026-12-28).** Es del servidor y del panel: ya rige en todas las versiones.
 - **Una sola foto del conductor (#1303 a #1306).** Todas las pantallas del conductor con el diseño del registro. En la web, ya; en Android, con el próximo APK.
 - **Otra foto de perfil: hay que tomarla de verdad (2026-12-27).** `20270118000000_foto_perfil_nueva_obligatoria` aplicada: el servidor ya rechaza la misma foto, también en las APK actuales. La pantalla corregida llega a la web al unir y a Android con el próximo APK.

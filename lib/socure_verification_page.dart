@@ -362,6 +362,9 @@ class SocureVerificationPage extends StatefulWidget {
   final Widget? Function(Uri url, VoidCallback onDone) frame;
   final Future<bool> Function(Uri url) openTab;
 
+  /// Cierra esa ventana cuando ya hay resultado; en la web no hace nada.
+  final Future<void> Function() closeTab;
+
   const SocureVerificationPage({
     super.key,
     required this.zoneId,
@@ -372,6 +375,7 @@ class SocureVerificationPage extends StatefulWidget {
     this.onSaved,
     this.frame = socureFrame,
     this.openTab = openPaymentTab,
+    this.closeTab = closePaymentTab,
   });
 
   @override
@@ -486,6 +490,7 @@ class _SocureVerificationPageState extends State<SocureVerificationPage> {
       return;
     }
     _poll?.cancel();
+    unawaited(widget.closeTab());
     setState(() {
       _status = status;
       _frame = null;
