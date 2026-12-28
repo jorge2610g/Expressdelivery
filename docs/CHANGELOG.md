@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1318) **Prueba: las motos simuladas van al final.** Ya tienen permiso de envíos y salen en el mapa, pero el turno le toca primero a cualquier conductor real.
 - (PR #1317) **Envíos: llegan a quien puede llevarlos y el mapa no engaña.** Un conductor con «Envíos» aprobado no recibía ninguno si nadie marcaba además su vehículo en el panel; ahora vale lo que el vehículo puede llevar y lo apagado en el panel se respeta. En un envío, el mapa muestra solo a quienes pueden tomarlo (permiso, vehículo y plan). La búsqueda a precio fijo dice el monto, «repartidor» y «Cancelar envío».
 - (PR #1317) **Se entra directo al splash.** Pedido del propietario, con video. En modo oscuro la web mostraba una pantalla azul mientras cargaba; ahora la página dibuja el logo desde el primer instante, una sola vez, hasta que el inicio está listo. En Android la ventana de inicio es blanca y sin ícono (desde el próximo APK).
 - (PR #1316) **El inicio muestra el menú y las promos de Restaurante o Súper, el que esté activo.** Pedido del propietario. Antes hacían falta los 4 servicios. Con Envíos y Súper sale solo lo de Súper. Migraciones `20270204000000`, `20270204010000` y `20270204020000`. En Prueba de Iquique quedaron encendidos solo Envíos y Restaurante; Producción no cambió.
