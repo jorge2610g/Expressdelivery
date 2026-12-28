@@ -45,6 +45,34 @@ String driverServiceDate(Object? raw) {
   return '${date.day} ${_months[date.month - 1]} ${date.year}';
 }
 
+/// Nombre e icono de cada servicio: los mismos al registrarse, en «Datos del
+/// vehículo» y en «Mis servicios autorizados».
+const driverWorkServiceLabels = <String, String>{
+  'ride': 'Taxi y pasajeros',
+  'parcel': 'Paquetería y documentos',
+  'market': 'Pedidos de restaurantes',
+};
+const driverWorkServiceIcons = <String, IconData>{
+  'ride': Icons.local_taxi_rounded,
+  'parcel': Icons.inventory_2_rounded,
+  'market': Icons.storefront_rounded,
+};
+
+Future<List<Map<String, dynamic>>> loadDriverVisibleServices() async {
+  final raw = await supabase.rpc(
+    'my_driver_work_permissions',
+    params: {'p_channel': ExpressRuntimeChannel.name},
+  );
+  return driverVisibleServices(raw as List);
+}
+
+/// Sube cada vez que se enciende o apaga un servicio: el inicio vuelve a leerlos.
+int driverWorkRevision = 0;
+
+/// Aprobado y encendido por el conductor: solo de esos recibe solicitudes.
+bool driverServiceReceives(Map<Object?, Object?> row) =>
+    row['status']?.toString() == 'approved' && row['on'] != false;
+
 class DriverWorkPermissionsPage extends StatefulWidget {
   /// Solo para pruebas: reemplaza la consulta al servidor.
   final Future<List<Object?>> Function()? loader;
@@ -58,38 +86,78 @@ class DriverWorkPermissionsPage extends StatefulWidget {
 class _DriverWorkPermissionsPageState
     extends State<DriverWorkPermissionsPage> {
   late Future<List<Map<String, dynamic>>> _permissions = _load();
-  String? _submitting;
-
-  static const labels = <String, String>{
-    'ride': 'Taxi y pasajeros',
-    'parcel': 'Paquetería y documentos',
-    'market': 'Pedidos de restaurantes',
-  };
-  static const icons = <String, IconData>{
-    'ride': Icons.local_taxi_rounded,
-    'parcel': Icons.inventory_2_rounded,
-    'market': Icons.storefront_rounded,
-  };
 
   Future<List<Map<String, dynamic>>> _load() async {
     final loader = widget.loader;
-    final raw = loader != null
-        ? await loader()
-        : await supabase.rpc(
-            'my_driver_work_permissions',
-            params: {'p_channel': ExpressRuntimeChannel.name},
-          );
-    return driverVisibleServices(raw as List);
+    return loader == null
+        ? loadDriverVisibleServices()
+        : driverVisibleServices(await loader());
   }
 
   void _reload() => setState(() {
         _permissions = _load();
       });
 
+  @override
+  Widget build(BuildContext context) =>
+      DriverFuturePage<List<Map<String, dynamic>>>(
+        title: 'Mis servicios autorizados',
+        future: _permissions,
+        onReload: _reload,
+        skeleton: ExpressSkeletonKind.list,
+        errorTitle: 'No pudimos consultar tus servicios autorizados',
+        builder: (context, rows) => [
+          if (rows.isEmpty)
+            const DriverBadgeMessage(
+              icon: Icons.fact_check_rounded,
+              title: 'Sin servicios por ahora',
+              text: 'Aquí verás los servicios activos en tu ciudad.',
+            )
+          else ...[
+            _ServicesCard(rows: rows, onChanged: _reload),
+            const DriverText(
+                'Solo recibes solicitudes de los servicios encendidos.'),
+          ],
+        ],
+      );
+}
+
+/// Servicios ya aprobados, solo para verlos: se encienden, se apagan y se piden
+/// en «Mis servicios autorizados».
+class DriverApprovedServices extends StatelessWidget {
+  final List<Map<String, dynamic>> rows;
+  const DriverApprovedServices(this.rows, {super.key});
+
+  @override
+  Widget build(BuildContext context) => DriverSheetCard(children: [
+        for (final row in rows)
+          DriverRow(
+            icon: driverWorkServiceIcons[row['service_key']] ?? Icons.work_rounded,
+            tone: DriverTone.ok,
+            title: driverWorkServiceLabels[row['service_key']] ?? '',
+            chip: 'Aprobado',
+            chipTone: DriverTone.ok,
+          ),
+      ]);
+}
+
+/// Los aprobados se encienden y apagan aquí; los que faltan se solicitan.
+class _ServicesCard extends StatefulWidget {
+  final List<Map<String, dynamic>> rows;
+  final VoidCallback onChanged;
+  const _ServicesCard({required this.rows, required this.onChanged});
+
+  @override
+  State<_ServicesCard> createState() => _ServicesCardState();
+}
+
+class _ServicesCardState extends State<_ServicesCard> {
+  String? _submitting;
+
   Future<void> _request(Map<String, dynamic> row) async {
     if (_submitting != null) return;
     final key = row['service_key']?.toString() ?? '';
-    final service = labels[key] ?? key;
+    final service = driverWorkServiceLabels[key] ?? key;
     final city = row['city']?.toString() ?? '';
     final confirmed = await showDriverSheet<bool>(
       context,
@@ -119,7 +187,7 @@ class _DriverWorkPermissionsPageState
         'p_channel': ExpressRuntimeChannel.name,
       });
       if (!mounted) return;
-      _reload();
+      widget.onChanged();
       final date = driverServiceDate(DateTime.now().toIso8601String());
       await showDriverSheet<void>(
         context,
@@ -150,37 +218,61 @@ class _DriverWorkPermissionsPageState
     }
   }
 
+  void _snack(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _toggle(Map<String, dynamic> row) async {
+    final on = row['on'] != false;
+    if (on && widget.rows.where(driverServiceReceives).length < 2) {
+      _snack('Deja al menos un servicio encendido. '
+          'Para no recibir solicitudes, desconéctate.');
+      return;
+    }
+    final key = row['service_key']?.toString() ?? '';
+    setState(() {
+      _submitting = key;
+      row['on'] = !on;
+    });
+    try {
+      await supabase.rpc('driver_set_work_service_v1', params: {
+        'p_service_key': key,
+        'p_on': !on,
+        'p_channel': ExpressRuntimeChannel.name,
+      });
+      driverWorkRevision++;
+    } catch (_) {
+      if (!mounted) return;
+      row['on'] = on;
+      _snack('No se pudo cambiar este servicio. Inténtalo de nuevo.');
+    } finally {
+      if (mounted) setState(() => _submitting = null);
+    }
+  }
+
   @override
   Widget build(BuildContext context) =>
-      DriverFuturePage<List<Map<String, dynamic>>>(
-        title: 'Mis servicios autorizados',
-        future: _permissions,
-        onReload: _reload,
-        skeleton: ExpressSkeletonKind.list,
-        errorTitle: 'No pudimos consultar tus servicios autorizados',
-        builder: (context, rows) => [
-          if (rows.isEmpty)
-            const DriverBadgeMessage(
-              icon: Icons.fact_check_rounded,
-              title: 'Sin servicios por ahora',
-              text: 'Aquí verás los servicios activos en tu ciudad.',
-            )
-          else ...[
-            DriverSheetCard(children: [for (final row in rows) _row(row)]),
-            const DriverText(
-                'Solo recibes solicitudes de los servicios aprobados.'),
-          ],
-        ],
-      );
+      DriverSheetCard(children: [for (final row in widget.rows) _row(row)]);
 
   Widget _row(Map<String, dynamic> row) {
     final key = row['service_key']?.toString() ?? '';
     final city = row['city']?.toString() ?? '';
     final reason = (row['reject_reason'] ?? '').toString().trim();
     final requested = driverServiceDate(row['requested_at']);
+    if (driverServiceStateOf(row) == DriverServiceState.approved) {
+      final on = row['on'] != false;
+      return DriverRow(
+        key: ValueKey('driver-work-$key'),
+        icon: driverWorkServiceIcons[key] ?? Icons.work_rounded,
+        tone: on ? DriverTone.blue : DriverTone.off,
+        title: driverWorkServiceLabels[key] ?? key,
+        subtitle: on ? 'Recibes solicitudes' : 'Apagado',
+        switchOn: on,
+        onTap: _submitting == null ? () => _toggle(row) : null,
+      );
+    }
     final (chip, tone, text, open) = switch (driverServiceStateOf(row)) {
-      DriverServiceState.approved => ('Aprobado', DriverTone.ok, city, false),
-      DriverServiceState.pending => (
+      DriverServiceState.approved || DriverServiceState.pending => (
           'En revisión',
           DriverTone.wait,
           requested.isEmpty ? city : 'Solicitada el $requested',
@@ -200,8 +292,8 @@ class _DriverWorkPermissionsPageState
         ),
     };
     return DriverRow(
-      icon: icons[key] ?? Icons.work_rounded,
-      title: labels[key] ?? key,
+      icon: driverWorkServiceIcons[key] ?? Icons.work_rounded,
+      title: driverWorkServiceLabels[key] ?? key,
       subtitle: text.isEmpty ? null : text,
       chip: _submitting == key ? 'Enviando…' : chip,
       chipTone: tone,

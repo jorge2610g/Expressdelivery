@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1314) **Servicios del conductor por zona, con interruptor.** Pedido del propietario. El registro muestra «Taxi y pasajeros», «Paquetería y documentos» y «Pedidos de restaurantes», solo los activos en la ciudad; ya no salen Moto Express y Moto Plus como servicios. En «Mis servicios autorizados» cada servicio aprobado se enciende y se apaga, y solo llegan solicitudes de los encendidos (el servidor filtra reparto, avisos y listas; siempre queda uno). «Datos del vehículo» muestra los aprobados, sin cambiarlos. Las tarjetas dicen «Mototaxi». Migración `20270203000000_servicios_del_conductor_por_zona`, aplicada. En Android llega con el próximo APK.
 - (PR #1313) **Documentación: tres versiones entregadas el 2026-12-28.** Express 1.6.28 (217) y Express Aliados 2.0.13 (2013) en la prueba interna; Express Admin 1.1.14 (62) ofrecida dentro de la app. Producción de Express está en la 216. Ninguna de las nuevas probada en teléfono.
 - (PR #1312) **Express Aliados 2.0.13 (2013) a la prueba interna de Google Play.** Estados del pago en español y control de sesión cerrada igual que en Express. Nunca Producción.
 - (PR #1311) **Versión Android 1.6.28+217 solicitada para Prueba interna**, por orden «genera APK» del propietario, junto con Express Aliados 2.0.13 y Express Admin 1.1.14. No se promueve a Producción ni se avisa a usuarios.

@@ -1,5 +1,5 @@
 {
- "huella": "372193aad77628cda1f10e4be80c54abd7b68fc81d88c40734330dc5033d966b",
+ "huella": "e01c1770db11274a925f4727c34c3d12bed91bdcb0bada7d70c141f330d15e21",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -2939,6 +2939,9 @@
    "ride_requests",
    "users"
   ],
+  "driver_set_work_service_v1": [
+   "driver_profiles"
+  ],
   "driver_shipment_photo_v1": [
    "ride_requests",
    "shipment_photos",
@@ -3024,6 +3027,9 @@
   "driver_work_permission_allowed": [
    "driver_profiles",
    "driver_work_permissions"
+  ],
+  "driver_work_service_on": [
+   "driver_profiles"
   ],
   "driver_work_settings_v1": [
    "driver_work_settings",
@@ -4901,6 +4907,10 @@
    "ratings",
    "ride_requests",
    "trips"
+  ],
+  "pg_temp.patch": [
+   "service_catalog",
+   "zone_service_catalog"
   ],
   "pg_temp.patch_fn": [
    "payment_transactions",

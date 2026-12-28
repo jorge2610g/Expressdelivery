@@ -869,7 +869,7 @@ Fuente en la maqueta: `generador/cuenta.py`. Copiado como está hoy, con la pale
 1. **Texto de la fila del Perfil** según el estado de conductor (se ve con el botón «Simular» de abajo): «Conducir con Express», «Continuar registro de conductor», «Solicitud de conductor en revisión», «Corregir documentos», «Revisar registro de conductor» y «Cambiar de modo». En revisión o rechazado abre «Vehículo y documentos» (`DriverVehicleDocumentsPage`), que es del conductor y no está en la maqueta. En la web de Producción la fila no aparece (solo cuentas de Prueba).
 2. **«¿Cómo quieres usar Express?»** (`28-elegir-modo`, `lib/mode_chooser.dart`): Pasajero, con «Modo actual», vuelve al Perfil; Conductor dice «Regístrate para conducir con Express» o «Entra a conducir con Express». Las fotos son `assets/modo/`. Es la misma pantalla que ve una cuenta nueva, sin la flecha de volver.
 3. **«Registro de conductor»**: rediseñado, ver 4.25. La captura `28a-registro-conductor` muestra cómo es hoy.
-4. **Problema de hoy en Iquique** (consulta del 2026-12-21): el registro de conductores está abierto, pero no hay ningún servicio visible para conductores en Producción, así que nadie puede pasar del paso 1. Trinidad tiene Moto Express y Moto Plus, que en el registro son «Mototaxi» (D19).
+4. **Problema de hoy en Iquique** (consulta del 2026-12-21): el registro de conductores está abierto, pero no hay ningún servicio visible para conductores en Producción, así que nadie puede pasar del paso 1. Desde el 2026-12-28 salen los servicios activos de cada ciudad (4.25).
 
 ### 4.23 Cerrar sesión, entrar y crear cuenta (capturas `29` a `29b`)
 
@@ -908,7 +908,7 @@ Fuente: `generador/arranque.py`, `generador/ilustraciones/` (modelos 3D) y `gene
 |---|---|
 | Tarjeta de estado, barra de avance y lista vertical de pasos, todo a la vez | Una pantalla por paso: título, «Paso N de M» y una barra por tramos |
 | Los servicios se eligen en Zona y otra vez en Vehículo | Solo en Zona; Vehículo muestra lo elegido |
-| Salen Moto Express y Moto Plus, y el conductor no sabe cuál apretar | Una sola opción, **Mototaxi** (pedido del propietario) |
+| Salen Moto Express y Moto Plus, y el conductor no sabe cuál apretar | Los servicios activos en la ciudad, con los nombres de «Mis servicios autorizados» (pedido del propietario, 2026-12-28) |
 | El carné se carga en Perfil y reaparece en Documentos | Se carga en Perfil; en Documentos solo figura como «Ya la cargaste» |
 | La casilla «Confirmo que…» viene marcada y bloqueada | El conductor la marca; sin marcarla no se envía |
 | Para corregir algo hay que volver paso por paso | «Editar» en cada bloque de Revisión, y «Guardar» vuelve ahí |
@@ -917,10 +917,10 @@ Fuente: `generador/arranque.py`, `generador/ilustraciones/` (modelos 3D) y `gene
 
 1. **Antes de empezar** (`31-registro-inicio`): nueva. Lista lo que hay que tener a mano. «Tu avance se guarda solo» es cierto hoy (`_persistDraftSoon`).
 2. **Zona** (`31a-registro-zona`, `31b-registro-zona-auto`): país, ciudad y «Detectar de nuevo». **Servicios:** se elige en qué trabaja, no la tarifa.
-   - `motorcycle` y `motorcycle_comfort` se agrupan en **Mototaxi**; `economy` es **Auto** y `comfort` es **Confort**. Cada uno sale solo si está activo y visible para conductores en la ciudad.
-   - Mototaxi registra `motorcycle`. No hace falta registrar `motorcycle_comfort`: el despacho mira el tipo de vehículo (`driver_vehicle_supports_ride`, `fixed_dispatch_vehicle_ok`) y la sombrilla se elige después, ya registrado (`driver_moto_mode_status_v1`). Comprobado en la base el 2026-12-21.
-   - Los envíos (`delivery`, `parcel_moto`) no están activos para conductores en ninguna ciudad; si se activan, hay que decidir su nombre aquí.
-   - Si hay uno solo, viene elegido (como hoy). Auto y Confort se pueden elegir juntos; pasar a otro tipo de vehículo reemplaza la elección, como hoy.
+   - «Taxi y pasajeros», «Paquetería y documentos» y «Pedidos de restaurantes». Sale solo lo que está activo en la ciudad (`work_services` de `driver_onboarding_catalog`); lo apagado no se nombra. Se pueden elegir varios.
+   - Moto Plus no es un servicio: es la sombrilla y se elige al conectarse. Por debajo se guarda la tarifa que pide el servidor (`driverServiceTariffs`).
+   - Si hay más de un tipo de vehículo en la ciudad, se elige aquí. Si hay un solo servicio, viene elegido.
+   - Paquetería y restaurantes quedan solicitados al enviar el registro; se ven en «Mis servicios autorizados».
 3. **Perfil** (`31c-registro-perfil`): número, frente, reverso y foto de perfil, que es una sola (4.26). Las fotos usan la cámara guiada de hoy (`lib/driver_guided_capture.dart`, `31d-registro-camara`), con sus consejos previos, linterna y galería, que la maqueta no repite.
    - **Chile con Socure encendido** (`31h-registro-socure`): primero sale «Verifica tu identidad» y nada más. Al volver aprobado, el RUT y las fotos ya están puestos. Si Socure está apagado, falla o no responde, salen las fotos a mano.
    - **Foto de perfil mal sacada** (`31i-registro-foto-rechazada`): el motivo en rojo y «Tomar otra foto». Cara y cuerpo limpios: sin audífonos, lentes, gorra, casco, capucha, mascarilla ni objetos en las manos o delante (propietario, 2026-12-27). Son 5 intentos, con los que quedan a la vista; después «Espera unos minutos» con «Entendido», 10 minutos y otros 5. Nunca pasa a revisión manual por la calidad de la foto. Si la selfie de Socure sirvió para verificar pero no para el perfil, se conserva y solo se pide la de perfil.

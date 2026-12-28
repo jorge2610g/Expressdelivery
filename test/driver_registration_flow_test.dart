@@ -34,6 +34,8 @@ class _Server {
   List<Map<String, dynamic>> services = _moto;
   Map<String, dynamic>? socure;
   Map<String, dynamic>? sent;
+  List<String> work = ['ride'];
+  final List<String> requested = [];
   List<Map<String, dynamic>> photoRequests = [];
   bool photoSaved = false;
   List<Map<String, dynamic>> documents = [];
@@ -80,11 +82,25 @@ class _Server {
           ],
           'selected_zone': {'id': 'z1', 'country_code': country},
           'services': services,
+          'work_services': work,
           'document_requirements': [
             _doc('id1', 'identity_card', country == 'CL' ? 'Cédula de identidad' : 'Carné de identidad', true),
             if (country == 'CL') _doc('lic1', 'driver_license', 'Licencia de conducir', false),
           ],
         };
+      case 'my_driver_work_permissions':
+        return [
+          for (final key in ['ride', 'parcel', 'market'])
+            {
+              'service_key': key,
+              'status': key == 'ride' ? 'approved' : 'not_requested',
+              'enabled': work.contains(key),
+              'city': 'Trinidad',
+            },
+        ];
+      case 'request_driver_work_permission':
+        requested.add((jsonDecode(request.body) as Map)['p_service_key'] as String);
+        return {'status': 'pending'};
       case 'my_socure_docv_state_v1':
         return socure ?? {'available': false};
       case 'my_pending_photo_requests_v1':
@@ -243,17 +259,18 @@ void main() {
                 });
   });
 
-  test('las tarifas de moto son una sola opción y registran la primera', () {
-    final options = driverServiceOptions([
-      ..._moto,
-      _service('economy', 'Express', 'car'),
-      _service('comfort', 'Comfort', 'car'),
-      _service('delivery', 'Delivery', 'motorcycle'),
-    ]);
-    expect([for (final o in options) o.title], ['Mototaxi', 'Auto', 'Confort', 'Delivery']);
-    expect(options.first.key, 'motorcycle');
-    expect(options.first.selectedIn({'motorcycle_comfort'}), isTrue);
-    expect(driverServiceOptions([_moto.last]).single.key, 'motorcycle_comfort');
+  test('solo los servicios activos en la zona, sin tarifas ni sombrilla', () {
+    List<String> titles(List<String> active) =>
+        [for (final o in driverServiceOptions(active)) o.title];
+    expect(titles(['ride', 'parcel']), ['Taxi y pasajeros', 'Paquetería y documentos']);
+    expect(titles(['market', 'ride', 'parcel']).last, 'Pedidos de restaurantes');
+    expect(titles([]), isEmpty);
+    final all = [..._moto, _service('delivery', 'Delivery', 'motorcycle'), _service('economy', 'Express', 'car')];
+    expect(driverServiceTariffs(['ride'], all, 'motorcycle'), ['motorcycle']);
+    expect(driverServiceTariffs(['ride', 'parcel', 'market'], all, 'motorcycle'), ['motorcycle', 'delivery']);
+    expect(driverServiceTariffs(['parcel'], all, 'car'), ['economy']);
+    expect(driverServiceTariffs([], all, 'car'), isEmpty);
+    expect(driverWorkFromTariffs(['motorcycle_comfort', 'delivery']), {'ride', 'parcel'});
   });
 
   testWidgets('Bolivia: de «Antes de empezar» a «Registro enviado»', (tester) async {
@@ -262,7 +279,8 @@ void main() {
     await next(tester, 'Empezar');
     expect(find.text('Paso 1 de 4'), findsOneWidget);
     expect(find.text('¿Dónde vas a conducir?'), findsOneWidget);
-    expect(find.text('Mototaxi'), findsOneWidget);
+    expect(find.text('Taxi y pasajeros'), findsOneWidget);
+    expect(find.text('Paquetería y documentos'), findsNothing);
     expect(find.text('Moto Plus'), findsNothing);
     await next(tester);
     expect(find.text('Confirma quién eres'), findsOneWidget);
@@ -486,19 +504,55 @@ void main() {
     });
   });
 
-  testWidgets('moto y auto no se mezclan; falta el servicio, no avanza', (tester) async {
-    _server.services = [..._moto, _service('economy', 'Express', 'car'), _service('comfort', 'Comfort', 'car')];
+  testWidgets('registro: la misma lista de la zona; lo elegido se solicita', (tester) async {
+    _server.services = [..._moto, _service('delivery', 'Delivery', 'motorcycle')];
+    _server.work = ['ride', 'parcel'];
+    await open(tester);
+    await next(tester, 'Empezar');
+    expect(find.byType(DriverOptionCard), findsNWidgets(2));
+    expect(find.textContaining('restaurantes'), findsNothing);
+    expect(find.text('¿Qué vehículo usas?'), findsNothing);
+    await next(tester);
+    expect(find.text('Selecciona al menos un servicio activo de la ciudad.'), findsOneWidget);
+    await close(tester);
+    await open(tester, draft: _draft());
+    await next(tester, 'Empezar');
+    await press(tester, find.text('Paquetería y documentos'));
+    await next(tester);
+    await next(tester);
+    expect(find.text('Taxi y pasajeros, Paquetería y documentos'), findsOneWidget);
+    await next(tester);
+    await press(tester, find.byKey(const Key('driver-confirm')));
+    await next(tester, 'Enviar para aprobación');
+    expect(_server.sent?['p_service_keys'], ['motorcycle', 'delivery']);
+    expect(_server.requested, ['parcel']);
+    await close(tester);
+  });
+
+  testWidgets('con moto y auto en la zona se elige el vehículo', (tester) async {
+    _server.services = [..._moto, _service('economy', 'Express', 'car')];
     await open(tester);
     await next(tester, 'Empezar');
     await next(tester);
-    expect(find.text('Selecciona al menos un servicio activo de la ciudad.'), findsOneWidget);
-    bool on(String key) => tester
-        .widget<DriverOptionCard>(find.byKey(ValueKey('driver-service-$key')))
-        .selected;
-    await press(tester, find.text('Mototaxi'));
-    await press(tester, find.text('Auto'));
-    await press(tester, find.text('Confort'));
-    expect((on('motorcycle'), on('economy'), on('comfort')), (false, true, true));
+    expect(find.text('Selecciona el tipo de vehículo que vas a utilizar.'), findsOneWidget);
+    await press(tester, find.widgetWithText(ChoiceChip, 'Automóvil'));
+    expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Automóvil')).selected, isTrue);
+    await close(tester);
+  });
+
+  testWidgets('editar el vehículo: solo muestra los servicios aprobados', (tester) async {
+    _server.services = [..._moto, _service('delivery', 'Delivery', 'motorcycle')];
+    _server.work = ['ride', 'parcel'];
+    await open(tester, focus: 'vehicle', size: const Size(320, 1200));
+    expect(find.text('Taxi y pasajeros'), findsOneWidget);
+    expect(find.text('Aprobado'), findsOneWidget);
+    expect(find.byType(Switch), findsNothing);
+    expect(find.textContaining('restaurantes'), findsNothing);
+    expect(find.textContaining('Moto Express'), findsNothing);
+    expect(find.textContaining('Moto Plus'), findsNothing);
+    expect(find.text('Paquetería y documentos'), findsNothing);
+    expect(find.text('Solicitar'), findsNothing);
+    expect(tester.takeException(), isNull);
     await close(tester);
   });
 

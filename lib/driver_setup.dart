@@ -22,6 +22,7 @@ import 'driver_photo_verification.dart';
 import 'driver_page_kit.dart';
 import 'driver_photo_upload.dart';
 import 'driver_registration_kit.dart';
+import 'driver_work_permissions_page.dart';
 import 'driver_registration_status_watcher.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
@@ -130,7 +131,13 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   /// Pidieron otra foto de perfil: la guardada no vale.
   DriverPhotoRequest? _photoRequest;
   final List<String> vehiclePhotoPaths = <String>[];
+  /// Tarifas que se guardan; salen de [selectedWork] y del vehículo.
   final Set<String> selectedServices = <String>{};
+
+  /// Servicios activos en la ciudad y los que elige al registrarse.
+  Set<String> activeWork = <String>{};
+  final Set<String> selectedWork = <String>{};
+  Future<List<Map<String, dynamic>>>? _workRows;
   String vehicleType = '';
 
   List<Map<String, dynamic>> countries = <Map<String, dynamic>>[];
@@ -409,6 +416,10 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       if (nextCountries.isNotEmpty) countries = nextCountries;
       zones = nextZones;
       services = _list(data['services']);
+      activeWork = {
+        for (final key in data['work_services'] as List? ?? const [])
+          key.toString(),
+      };
       requirements = nextRequirements;
       registrationAllowed = nextRegistrationAllowed;
       availabilityMessage = nextAvailabilityMessage;
@@ -449,41 +460,64 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   }
 
   void _syncServiceSelection() {
-    final allowed = services.map((e) => e['service_key']?.toString()).whereType<String>().toSet();
-    selectedServices.removeWhere((key) => !allowed.contains(key));
-    final options = driverServiceOptions(services);
-    if (selectedServices.isEmpty && options.length == 1) {
-      selectedServices.add(options.first.key);
+    if (_focusedEdit) return _syncVehicleTariffs();
+    final active = {for (final option in _serviceOptions) option.key};
+    if (selectedWork.isEmpty) {
+      selectedWork.addAll(driverWorkFromTariffs(selectedServices));
     }
-    if (!_focusedEdit) _syncVehicleType();
+    selectedWork.retainWhere(active.contains);
+    if (selectedWork.isEmpty && active.length == 1) selectedWork.addAll(active);
+    final types = _vehicleTypes;
+    if (types.length == 1) {
+      vehicleType = types.first;
+    } else if (!types.contains(vehicleType)) {
+      vehicleType = '';
+    }
+    _syncTariffs();
   }
 
-  /// En el registro el servicio elegido ya dice qué vehículo es.
-  void _syncVehicleType() {
-    final types = {
-      for (final option in driverServiceOptions(services))
-        if (option.selectedIn(selectedServices) &&
-            option.vehicleType.isNotEmpty &&
-            option.vehicleType != 'none')
-          option.vehicleType,
+  /// Tarifas de lo elegido, para el vehículo elegido.
+  void _syncTariffs() => selectedServices
+    ..clear()
+    ..addAll(driverServiceTariffs(selectedWork, services, vehicleType));
+
+  /// Al editar el vehículo los servicios no cambian: se conservan las tarifas
+  /// que valen para él y, si no queda ninguna, van las suyas.
+  void _syncVehicleTariffs() {
+    final valid = {
+      for (final row in services)
+        if (_text(row['vehicle_type']).toLowerCase() == vehicleType)
+          _text(row['service_key']),
     };
-    if (types.length == 1) vehicleType = types.first;
+    selectedServices.retainWhere(valid.contains);
+    if (selectedServices.isEmpty) {
+      selectedServices.addAll(driverServiceTariffs(
+          const ['ride', 'parcel'], services, vehicleType));
+    }
   }
+
+  List<DriverServiceOption> get _serviceOptions =>
+      driverServiceOptions(activeWork);
+
+  List<String> get _vehicleTypes => services
+      .map((service) => _text(service['vehicle_type']).toLowerCase())
+      .where((type) => type.isNotEmpty && type != 'none')
+      .toSet()
+      .toList()
+    ..sort();
 
   void _toggleOption(DriverServiceOption option) {
     setState(() {
-      if (option.selectedIn(selectedServices)) {
-        selectedServices.removeAll(option.keys);
-      } else {
-        // Un solo tipo de vehículo a la vez.
-        for (final other in driverServiceOptions(services)) {
-          if (other.vehicleType != option.vehicleType) {
-            selectedServices.removeAll(other.keys);
-          }
-        }
-        selectedServices.add(option.key);
-      }
-      _syncVehicleType();
+      if (!selectedWork.remove(option.key)) selectedWork.add(option.key);
+      _syncTariffs();
+    });
+    _persistDraftSoon();
+  }
+
+  void _selectVehicleType(String type) {
+    setState(() {
+      vehicleType = type;
+      _focusedEdit ? _syncVehicleTariffs() : _syncTariffs();
     });
     _persistDraftSoon();
   }
@@ -576,6 +610,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       services = <Map<String, dynamic>>[];
       requirements = <Map<String, dynamic>>[];
       selectedServices.clear();
+      selectedWork.clear();
     });
     await _refreshCatalog(country: value);
   }
@@ -588,38 +623,9 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       detectedLatitude = null;
       detectedLongitude = null;
       selectedServices.clear();
+      selectedWork.clear();
     });
     await _refreshCatalog(country: countryCode, zone: value);
-  }
-
-  void _toggleService(Map<String, dynamic> service, bool selected) {
-    final key = service['service_key']?.toString();
-    if (key == null) return;
-    final type = _text(service['vehicle_type'], vehicleType);
-
-    setState(() {
-      if (selected) {
-        final existingType = selectedServices.isEmpty
-            ? null
-            : _text(
-                services.firstWhere(
-                  (row) => selectedServices.contains(row['service_key']?.toString()),
-                  orElse: () => <String, dynamic>{},
-                )['vehicle_type'],
-              );
-        if (existingType != null && existingType.isNotEmpty && existingType != type) {
-          selectedServices.clear();
-        }
-        selectedServices.add(key);
-        // El servicio no elige automáticamente el vehículo. El conductor
-        // debe confirmarlo explícitamente en su formulario.
-        if (vehicleType.isNotEmpty && vehicleType != type) {
-          vehicleType = '';
-        }
-      } else {
-        selectedServices.remove(key);
-      }
-    });
   }
 
   Future<String?> _pickAndUpload({
@@ -753,6 +759,8 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
           'year': year.text.trim(),
           'photos': vehiclePhotoPaths.toList(),
           'services': selectedServices.toList(),
+          'work': selectedWork.toList(),
+          'type': vehicleType,
         },
     };
   }
@@ -828,10 +836,19 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     if (vehiclePhotoPaths.isEmpty && vehicle['photos'] is List) {
       vehiclePhotoPaths.addAll((vehicle['photos'] as List).cast<String>().take(4));
     }
-    if (selectedServices.isEmpty && vehicle['services'] is List) {
-      selectedServices.addAll((vehicle['services'] as List).cast<String>());
-      _syncServiceSelection();
+    final savedType = _text(vehicle['type']);
+    if (vehicleType.isEmpty && _vehicleTypes.contains(savedType)) {
+      vehicleType = savedType;
     }
+    final work = (vehicle['work'] as List? ?? const []).cast<String>();
+    final tariffs = (vehicle['services'] as List? ?? const []).cast<String>();
+    final savedWork = work.isEmpty ? driverWorkFromTariffs(tariffs) : work.toSet();
+    if (savedWork.any(activeWork.contains)) {
+      selectedWork
+        ..clear()
+        ..addAll(savedWork);
+    }
+    _syncServiceSelection();
   }
 
   /// Un intento interrumpido pudo dejar subidos el frente y el reverso de este conductor.
@@ -1203,8 +1220,10 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
             'Express todavía no está disponible para conductores en esta zona.';
       } else if (countryCode == null || zoneId == null) {
         message = 'No pudimos validar una zona activa de Express.';
-      } else if (selectedServices.isEmpty) {
+      } else if (selectedWork.isEmpty) {
         message = 'Selecciona al menos un servicio activo de la ciudad.';
+      } else if (_vehicleTypes.length > 1 && vehicleType.isEmpty) {
+        message = 'Selecciona el tipo de vehículo que vas a utilizar.';
       }
     } else if (flowStep == 'profile') {
       final identity = _identity;
@@ -1373,6 +1392,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         },
       );
       kickDocumentReview();
+      await _requestSelectedWork();
       await _clearDraft();
       if (!mounted) return;
       setState(() {
@@ -1384,6 +1404,19 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       _snack(friendlyActionError('No se pudo enviar el registro', e));
     } finally {
       if (mounted) setState(() => saving = false);
+    }
+  }
+
+  /// Taxi ya viene con el registro; los demás servicios elegidos se solicitan.
+  /// Si falla, queda «Solicitar» en «Mis servicios autorizados».
+  Future<void> _requestSelectedWork() async {
+    for (final key in selectedWork.where((key) => key != 'ride')) {
+      try {
+        await supabase.rpc('request_driver_work_permission', params: {
+          'p_service_key': key,
+          'p_channel': ExpressRuntimeChannel.name,
+        });
+      } catch (_) {}
     }
   }
 
@@ -1411,7 +1444,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   }
 
   Widget _locationStep() {
-    final options = driverServiceOptions(services);
+    final options = _serviceOptions;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1429,6 +1462,10 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
             text: availabilityMessage ??
                 'Express todavía no está disponible para conductores en esta zona.',
           ),
+        if (_vehicleTypes.length > 1) ...[
+          const DriverStepHeading('¿Qué vehículo usas?'),
+          _vehicleTypeChips(),
+        ],
         const DriverStepHeading('¿Qué servicios quieres ofrecer?'),
         if (options.isEmpty)
           Text(
@@ -1443,7 +1480,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
             child: DriverOptionCard(
               key: ValueKey('driver-service-${option.key}'),
               option: option,
-              selected: option.selectedIn(selectedServices),
+              selected: selectedWork.contains(option.key),
               onTap: saving ? null : () => _toggleOption(option),
             ),
           ),
@@ -1799,84 +1836,59 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     return _documentsStep(targets);
   }
 
-  Widget _vehicleStep() {
-    final types = services
-        .map((service) => _text(service['vehicle_type']).toLowerCase())
-        .where((type) => type.isNotEmpty && type != 'none')
-        .toSet()
-        .toList()..sort();
-    if (vehicleType.isNotEmpty && !types.contains(vehicleType)) {
-      types.add(vehicleType);
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const DriverStepTitle(
-            'Tu vehículo', 'Con estos datos te reconocen los pasajeros.'),
-        if (vehicleType.isNotEmpty && _selectedServicesText.isNotEmpty)
-          DriverSheetCard(children: [
-            DriverRow(
-              icon: _vehicleIcon(vehicleType),
-              title: driverVehicleTypeLabel(vehicleType),
-              value: _selectedServicesText,
+  Widget _vehicleTypeChips() => Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        children: [
+          for (final type in {
+            ..._vehicleTypes,
+            if (vehicleType.isNotEmpty) vehicleType,
+          })
+            ChoiceChip(
+              showCheckmark: false,
+              avatar: Icon(_vehicleIcon(type), size: 18),
+              label: Text(driverVehicleTypeLabel(type)),
+              selected: vehicleType == type,
+              onSelected: saving
+                  ? null
+                  : (value) {
+                      if (value) _selectVehicleType(type);
+                    },
             ),
-          ]),
-        const DriverStepHeading('¿Qué vehículo usas?',
-            text: 'Solo recibirás servicios compatibles con tu zona.'),
-        Wrap(
-          spacing: 10,
-          runSpacing: 8,
-          children: [
-            for (final type in types)
-              ChoiceChip(
-                avatar: Icon(_vehicleIcon(type), size: 18),
-                label: Text(switch(type) {
-                  'motorcycle' => 'Moto',
-                  'car' => 'Automóvil',
-                  'suv' => 'SUV',
-                  'van' => 'Van',
-                  'bicycle' => 'Bicicleta',
-                  _ => type,
-                }),
-                selected: vehicleType == type,
-                onSelected: saving ? null : (value) {
-                  if (!value) return;
-                  setState(() {
-                    vehicleType = type;
-                    selectedServices.removeWhere((key) => !services.any(
-                      (service) => service['service_key']?.toString() == key &&
-                          _text(service['vehicle_type']).toLowerCase() == type,
-                    ));
-                    final matching = services.where((service) =>
-                      _text(service['vehicle_type']).toLowerCase() == type).toList();
-                    if (selectedServices.isEmpty && matching.length == 1) {
-                      selectedServices.add(matching.first['service_key'].toString());
-                    }
-                  });
-                },
-              ),
-          ],
-        ),
-        if (vehicleType.isNotEmpty) ...[
-          const DriverStepHeading('Servicios con este vehículo'),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final service in services.where((row) =>
-                _text(row['vehicle_type']).toLowerCase() == vehicleType))
-              FilterChip(
-                label: Text(_text(service['name'],
-                    _text(service['service_key'], 'Servicio'))),
-                selected: selectedServices.contains(
-                    service['service_key']?.toString()),
-                onSelected: saving ? null
-                    : (selected) => _toggleService(service, selected),
-              ),
-          ]),
         ],
-        const DriverStepHeading('Datos del vehículo'),
-        _vehicleFields(),
-      ],
-    );
-  }
+      );
+
+  Widget _vehicleStep() => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const DriverStepTitle(
+              'Tu vehículo', 'Con estos datos te reconocen los pasajeros.'),
+          const DriverStepHeading('¿Qué vehículo usas?'),
+          _vehicleTypeChips(),
+          _workServices(),
+          const DriverStepHeading('Datos del vehículo'),
+          _vehicleFields(),
+        ],
+      );
+
+  /// Solo los aprobados y solo para verlos.
+  Widget _workServices() => FutureBuilder<List<Map<String, dynamic>>>(
+        future: _workRows ??= loadDriverVisibleServices(),
+        builder: (context, snapshot) {
+          final rows = [
+            for (final row in snapshot.data ?? const <Map<String, dynamic>>[])
+              if (driverServiceStateOf(row) == DriverServiceState.approved) row,
+          ];
+          if (rows.isEmpty) return const SizedBox.shrink();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const DriverStepHeading('Tus servicios'),
+              DriverApprovedServices(rows),
+            ],
+          );
+        },
+      );
 
   Widget _registrationVehicleStep() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1887,7 +1899,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
             DriverRow(
               icon: _vehicleIcon(vehicleType),
               title: driverVehicleTypeLabel(vehicleType),
-              value: _selectedServicesText,
+              subtitle: _selectedServicesText,
             ),
           ]),
           const SizedBox(height: 12),
@@ -1895,8 +1907,8 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         ],
       );
 
-  String get _selectedServicesText => driverServiceOptions(services)
-      .where((option) => option.selectedIn(selectedServices))
+  String get _selectedServicesText => _serviceOptions
+      .where((option) => selectedWork.contains(option.key))
       .map((option) => option.title)
       .join(', ');
 

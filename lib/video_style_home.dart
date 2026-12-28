@@ -74,6 +74,7 @@ import 'driver_blocker_actions.dart';
 import 'driver_setup.dart' show DriverVehicleDocumentsPage;
 import 'driver_subscription_page.dart' show DriverSubscriptionPage;
 import 'driver_work_modes.dart';
+import 'driver_work_permissions_page.dart';
 import 'core/driver_work_scope.dart';
 import 'express_boarding_pin_dialog.dart';
 import 'driver_payment_qr.dart';
@@ -161,9 +162,12 @@ const List<Map<String, dynamic>> _fallbackRideServices = [
 
 /// Texto de la categoría de una solicitud en las tarjetas del conductor.
 String _rideCategoryLabel(String? category) {
-  if (category == 'motorcycle_comfort') return 'Moto Plus';
-  if (category == 'motorcycle') return 'Moto Express';
-  return category ?? 'Viaje';
+  return switch (category) {
+    'motorcycle' || 'motorcycle_comfort' => 'Mototaxi',
+    'economy' => 'Auto',
+    'comfort' => 'Confort',
+    _ => category ?? 'Viaje',
+  };
 }
 
 IconData _rideServiceIcon(Map<String, dynamic> service) {
@@ -10837,6 +10841,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
   // Work-service approval belongs to Admin, not the selected vehicle category.
   Set<String> driverApprovedWorkKeys = {'ride'};
   DateTime? driverApprovedWorkCheckedAt;
+  int driverApprovedWorkRevision = 0;
   String? driverDeliveryPopupId;
   bool driverDeliveryPopupAutomatic = false;
   int driverDeliveryPopupRemaining = 0;
@@ -10847,10 +10852,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
   Future<void> _loadDriverApprovedWork() async {
     final now = DateTime.now().toUtc();
     if (driverApprovedWorkCheckedAt != null &&
+        driverApprovedWorkRevision == driverWorkRevision &&
         now.difference(driverApprovedWorkCheckedAt!) < const Duration(minutes: 2)) {
       return;
     }
     driverApprovedWorkCheckedAt = now;
+    driverApprovedWorkRevision = driverWorkRevision;
     try {
       final raw = await supabase.rpc('my_driver_work_permissions',
           params: {'p_channel': ExpressRuntimeChannel.name});
@@ -10858,9 +10865,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
       // Restaurant deliveries use the same driver experience and require the
       // separate `market` approval just like parcels require `parcel`.
       final approved = expressPrimaryDriverApprovedServices(
-        raw.whereType<Map>().where(
-          (row) => row['status']?.toString() == 'approved',
-        ).map((row) => row['service_key']?.toString() ?? ''),
+        raw.whereType<Map>().where(driverServiceReceives).map((row) => row['service_key']?.toString() ?? ''),
       );
       driverApprovedWorkKeys = approved;
     } catch (_) {

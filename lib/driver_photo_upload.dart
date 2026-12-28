@@ -135,6 +135,8 @@ Map<String, dynamic>? sanitizeDriverFormDraft(
             if (_ownPath(path, userId) != null) path,
         ],
         'services': texts(rawVehicle['services']),
+        'work': texts(rawVehicle['work']),
+        'type': (rawVehicle['type']?.toString() ?? '').trim(),
       },
   };
 }

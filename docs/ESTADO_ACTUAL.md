@@ -15,6 +15,11 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 | Android del panel `com.expressdelivery.admin` | 1.1.14 (62), desde el 2026-12-28 | Se ofrece dentro de la app. No está en Google Play |
 | Android de comercios «Express Aliados» (antes Express Restaurante) `com.expressdelivery.restaurante` | 2.0.13 (2013), en prueba interna desde el 2026-12-28 | 2.0.7 (2007) en Producción de Google Play, todavía con el nombre anterior bajo el icono |
 
+## Servicios del conductor
+
+- Desde el 2026-12-28 (`20270203000000_servicios_del_conductor_por_zona`, Prueba y Producción): «activo en la zona» sale de `work_permission_service_enabled`, también para taxi. Trinidad Producción: taxi y paquetería. Iquique Producción: paquetería y restaurantes (el taxi es solo de Prueba).
+- `driver_profiles.work_off` guarda lo que el conductor apagó con `driver_set_work_service_v1`. Todos empezaron encendidos. No corta un servicio en curso. Falta probarlo en teléfono.
+
 ## Formas nuevas de pedir
 
 - Interruptor `ride_request_modes_enabled`: encendido en Prueba, apagado en Producción. Permite ofrecer menos de lo sugerido, «Tarifa propuesta por el conductor» (`pricing_mode = driver_offer`) y «Pedir sin destino» (`agreed`). «Precio fijo» solo con motivo vale para todos, sin interruptor.

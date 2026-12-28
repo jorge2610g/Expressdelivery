@@ -31,6 +31,13 @@ void main() {
         DriverServiceState.notRequested);
   });
 
+  test('apagado por el conductor no recibe; sin el campo, sí', () {
+    expect(driverServiceReceives({'status': 'approved', 'on': false}), isFalse);
+    expect(driverServiceReceives({'status': 'approved', 'on': true}), isTrue);
+    expect(driverServiceReceives({'status': 'approved'}), isTrue);
+    expect(driverServiceReceives({'status': 'pending', 'on': true}), isFalse);
+  });
+
   test('fecha corta en español', () {
     expect(driverServiceDate('2026-12-06T15:00:00Z'), contains('dic 2026'));
     expect(driverServiceDate(null), '');
