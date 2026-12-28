@@ -69,7 +69,7 @@ void main() {
       final portal = File(
         'lib/driver_registration_web_portal.dart',
       ).readAsStringSync();
-      expect(portal, contains("if (_approvalStatus != 'approved') ...["));
+      expect(portal, contains("if (_approvalStatus != 'approved' && !_closed) ...["));
       expect(portal, contains('¡Bienvenido a Express!'));
       expect(portal, contains('Descargar app'));
     },
