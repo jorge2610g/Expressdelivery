@@ -219,6 +219,7 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
                     .putExtra(FloatingOfferService.EXTRA_PRICE, args["priceLabel"] as? String)
                     .putExtra(FloatingOfferService.EXTRA_ROUTE, args["routeLabel"] as? String)
                     .putExtra(FloatingOfferService.EXTRA_PASSENGER_PHOTO, args["passengerPhotoUrl"] as? String)
+                    .putExtra(FloatingOfferService.EXTRA_MERCHANT_LOGO, args["merchantLogoUrl"] as? String)
                     .putExtra(FloatingOfferService.EXTRA_PICKUP_LABEL, args["pickupLabel"] as? String)
                     .putExtra(FloatingOfferService.EXTRA_DESTINATION_LABEL, args["destinationLabel"] as? String)
                     .putExtra(FloatingOfferService.EXTRA_PASSENGER_CHIP, args["passengerChip"] as? String)

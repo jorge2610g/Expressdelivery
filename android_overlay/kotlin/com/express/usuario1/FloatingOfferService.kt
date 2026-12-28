@@ -151,7 +151,7 @@ class FloatingOfferService : Service() {
             clipToOutline = true
         }
 
-        // Quién pide: pasajero con iniciales, o el local en un pedido (sin foto).
+        // Quién pide: pasajero con iniciales, o el local con su logo (sin logo, sus iniciales).
         val category = extra(EXTRA_SERVICE_TAG)
         val person = extra(EXTRA_PERSON_NAME)
         view.findViewById<TextView>(R.id.offer_person_name).text =
@@ -170,8 +170,14 @@ class FloatingOfferService : Service() {
                 ?.joinToString("") { it.take(1).uppercase() }
             text = initials ?: ""
             background = box(SOFT_BLUE, 22, null, 0)
-            visibility =
-                if (service == "taxi" && !initials.isNullOrEmpty()) View.VISIBLE else View.GONE
+            // El extra del logo llega vacío si el local no tiene: igual es un local.
+            val shop = market || intent.getStringExtra(EXTRA_MERCHANT_LOGO) != null
+            visibility = if ((service == "taxi" || shop) && !initials.isNullOrEmpty())
+                View.VISIBLE else View.GONE
+            if (shop) {
+                contentDescription = "Logo de ${person ?: "local"}"
+                extra(EXTRA_MERCHANT_LOGO)?.let { MerchantLogo.into(this, it) }
+            }
         }
         // Servicio: viaje «Mototaxi», pedido «Restaurante» o «Supermercado». Un envío ya
         // lo dice en el nombre.
@@ -821,6 +827,7 @@ class FloatingOfferService : Service() {
         const val EXTRA_PRICE = "priceLabel"
         const val EXTRA_ROUTE = "routeLabel"
         const val EXTRA_PASSENGER_PHOTO = "passengerPhotoUrl"
+        const val EXTRA_MERCHANT_LOGO = "merchantLogoUrl"
         const val EXTRA_PICKUP_LABEL = "pickupLabel"
         const val EXTRA_DESTINATION_LABEL = "destinationLabel"
         const val EXTRA_PASSENGER_CHIP = "passengerChip"

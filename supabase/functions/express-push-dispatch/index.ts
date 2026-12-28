@@ -938,7 +938,7 @@ Deno.serve(async (req: Request) => {
         ]);
         const shopId = String((shopResult.data as { merchant_id?: unknown } | null)?.merchant_id ?? "");
         const { data: shop } = shopId
-          ? await supabase.from("marketplace_merchants").select("name").eq("id", shopId).maybeSingle()
+          ? await supabase.from("marketplace_merchants").select("name,image_url").eq("id", shopId).maybeSingle()
           : { data: null };
         if (extra) {
           const parcel = String(ride?.service_mode ?? "taxi") === "parcel";
@@ -1014,6 +1014,7 @@ Deno.serve(async (req: Request) => {
           if (shopName) {
             cardFields.person_name = shopName;
             cardFields.person_sub = "Llevar un paquete";
+            cardFields.merchant_logo_url = String((shop as { image_url?: unknown }).image_url ?? "").trim();
           }
           cardFields.passenger_chip = chip.join(" · ");
           cardFields.dispatch_style = sequential ? "sequential" : "bidding";
@@ -1158,7 +1159,7 @@ Deno.serve(async (req: Request) => {
         const { data: shop } = order?.merchant_id
           ? await supabase
             .from("marketplace_merchants")
-            .select("name,category_key")
+            .select("name,category_key,image_url")
             .eq("id", String(order.merchant_id))
             .maybeSingle()
           : { data: null };
@@ -1172,7 +1173,7 @@ Deno.serve(async (req: Request) => {
           offer_id: deliveryId,
           service: "market",
           dispatch_style: "sequential",
-          person_sub: "Recoger un pedido",
+          person_sub: "Recoger pedido",
           price_caption: "Tarifa del pedido",
           service_tag: shop?.category_key === "markets" ? "Supermercado" : "Restaurante",
           price_label: price,
@@ -1187,6 +1188,8 @@ Deno.serve(async (req: Request) => {
         };
         const shopName = String(shop?.name ?? "").trim();
         if (shopName) out.person_name = shopName;
+        // Vacío: el local no tiene logo y la tarjeta muestra sus iniciales.
+        out.merchant_logo_url = String(shop?.image_url ?? "").trim();
         const km = Number(row.route_distance_km);
         if (Number.isFinite(km) && km > 0) out.trip_label = formatOfferKm(km);
         const method = String(row.payment_method ?? "").trim();

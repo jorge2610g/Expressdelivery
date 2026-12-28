@@ -128,7 +128,7 @@ void main() {
       expect(card.toMap()['service'], 'market');
       expect(card.expiresAt, turn);
       expect(card.personName, 'La Caleta');
-      expect(card.personSub, 'Recoger un pedido');
+      expect(card.personSub, 'Recoger pedido');
       expect(card.serviceTag, 'Restaurante');
       expect(card.priceCaption, 'Tarifa del pedido');
       expect(card.pickupDistanceLabel, '200 m');

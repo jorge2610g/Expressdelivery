@@ -17,6 +17,7 @@ DriverRequestView _view({
   VoidCallback? onAccept,
   ValueChanged<num>? onQuickOffer,
   Widget Function(Widget)? wrapCard,
+  ({String name, String? logoUrl})? merchant,
 }) =>
     DriverRequestView(
       title: 'Solicitud de viaje',
@@ -47,6 +48,7 @@ DriverRequestView _view({
       onAccept: onAccept ?? () {},
       onQuickOffer: onQuickOffer ?? (_) {},
       wrapCard: wrapCard,
+      merchant: merchant,
     );
 
 Future<void> _pump(WidgetTester t, Widget child,
@@ -65,6 +67,16 @@ Future<void> _pump(WidgetTester t, Widget child,
 }
 
 void main() {
+  for (final width in [320.0, 390.0]) {
+    testWidgets('Pedido de un local: su logo o sus iniciales a $width', (t) async {
+      await _pump(t, _view(fixed: true, merchant: (name: 'La Caleta', logoUrl: null)),
+          size: Size(width, 700), text: 1.3);
+      expect(find.byKey(const Key('driver-request-merchant-logo')), findsOneWidget);
+      expect(find.text('LC'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+
   testWidgets('ofertado: sin monto acepta, con monto contraoferta', (t) async {
     var accepted = 0;
     num? offered;

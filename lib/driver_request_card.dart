@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'design/passenger_palette.dart';
 import 'driver_home_pieces.dart';
+import 'driver_merchant_logo.dart';
 import 'driver_request_passenger.dart';
 import 'map_vehicle_marker.dart';
 import 'ride_price_mode.dart';
@@ -258,6 +259,9 @@ class DriverRequestView extends StatefulWidget {
 
   /// Foto verificada del pasajero, solo si la tiene.
   final String? photoPath;
+
+  /// Pedido o envío de un local: su logo (o iniciales) en el lugar de la foto.
+  final ({String name, String? logoUrl})? merchant;
   final String name;
   final bool verified;
   final String subtitle;
@@ -306,6 +310,7 @@ class DriverRequestView extends StatefulWidget {
     required this.title,
     required this.ring,
     this.photoPath,
+    this.merchant,
     required this.name,
     this.verified = false,
     required this.subtitle,
@@ -465,7 +470,15 @@ class _DriverRequestViewState extends State<DriverRequestView> {
       children: [
         w.ring,
         const SizedBox(width: 10),
-        if (w.photoPath != null) ...[
+        if (w.merchant != null) ...[
+          DriverMerchantLogo(
+            key: const Key('driver-request-merchant-logo'),
+            name: w.merchant!.name,
+            url: w.merchant!.logoUrl,
+            size: 48,
+          ),
+          const SizedBox(width: 10),
+        ] else if (w.photoPath != null) ...[
           DriverVerifiedPassengerPhoto(path: w.photoPath!),
           const SizedBox(width: 10),
         ],

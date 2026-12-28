@@ -154,6 +154,7 @@ class FloatingOfferCard {
     required this.expiresAt,
     this.displayDurationSeconds = 30,
     this.passengerPhotoUrl,
+    this.merchantLogoUrl,
     this.pickupLabel,
     this.destinationLabel,
     this.passengerChip,
@@ -187,6 +188,7 @@ class FloatingOfferCard {
         expiresAt: expiresAt,
         displayDurationSeconds: displayDurationSeconds,
         passengerPhotoUrl: passengerPhotoUrl,
+        merchantLogoUrl: merchantLogoUrl,
         pickupLabel: pickupLabel,
         destinationLabel: destinationLabel,
         passengerChip: passengerChip,
@@ -217,6 +219,10 @@ class FloatingOfferCard {
   /// Foto del pasajero para la ventana nativa. Null si no hay o no es https.
   final String? passengerPhotoUrl;
 
+  /// Solicitud de un local: su logo https; vacío si no tiene (salen sus iniciales). Null si no
+  /// es de un local.
+  final String? merchantLogoUrl;
+
   /// Native display only. The server's offer expiry stays unchanged.
   final int displayDurationSeconds;
 
@@ -243,7 +249,7 @@ class FloatingOfferCard {
   /// Pasajero («Camila R.») o local («La Caleta»). Null = se muestra el servicio.
   final String? personName;
 
-  /// «★ 4.9 (37)», «Recoger un pedido» o «Llevar un paquete».
+  /// «★ 4.9 (37)», «Recoger pedido» o «Llevar un paquete».
   final String? personSub;
   final bool personVerified;
 
@@ -268,6 +274,7 @@ class FloatingOfferCard {
         'expiresAtMillis': expiresAt.millisecondsSinceEpoch,
         'displayDurationSeconds': displayDurationSeconds.clamp(10, 30).toInt(),
         if (passengerPhotoUrl != null) 'passengerPhotoUrl': passengerPhotoUrl!,
+        if (merchantLogoUrl != null) 'merchantLogoUrl': merchantLogoUrl!,
         if (pickupLabel != null) 'pickupLabel': pickupLabel!,
         if (destinationLabel != null) 'destinationLabel': destinationLabel!,
         if (passengerChip != null) 'passengerChip': passengerChip!,

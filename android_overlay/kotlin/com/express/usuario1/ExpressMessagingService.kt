@@ -111,6 +111,7 @@ class ExpressMessagingService : FirebaseMessagingService() {
                             .putExtra(FloatingOfferService.EXTRA_SERVICE, data["service"] ?: "taxi")
                             .putExtra(FloatingOfferService.EXTRA_PRICE, data["price_label"])
                             .putExtra(FloatingOfferService.EXTRA_ROUTE, data["route_label"])
+                            .putExtra(FloatingOfferService.EXTRA_MERCHANT_LOGO, data["merchant_logo_url"])
                             .putExtra(FloatingOfferService.EXTRA_PICKUP_LABEL, data["pickup_address"])
                             .putExtra(
                                 FloatingOfferService.EXTRA_DESTINATION_LABEL,
