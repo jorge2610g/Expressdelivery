@@ -1,6 +1,6 @@
 part of 'express_delivery_v2_page.dart';
 
-/// Inicio con los 4 servicios (docs/maquetas/flujo-pasajero, 4.1.0a): debajo
+/// Inicio con Restaurante o Súper activo (docs/maquetas/flujo-pasajero, 4.1.0a): debajo
 /// del mapa siguen las secciones de `passenger_home_feed_v1`, con las tarjetas
 /// de las portadas. Si no llega o viene apagado, no se muestra nada.
 

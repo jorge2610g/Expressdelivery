@@ -129,7 +129,7 @@ class PassengerHomeView extends StatelessWidget {
   final List<Widget> notices;
   final List<Widget> footer;
 
-  /// Portada general bajo el pie, solo con los 4 servicios activos.
+  /// Portada general bajo el pie, con Restaurante o Súper activo.
   /// [sectionsShown] dice si trae algo: entonces el buscador queda fijo arriba.
   final Widget? sections;
   final ValueListenable<bool>? sectionsShown;
@@ -159,7 +159,8 @@ class PassengerHomeView extends StatelessWidget {
   bool get _onlyParcels =>
       services.contains('delivery') && !services.contains('ride');
 
-  bool get _allServices => passengerServiceBarOrder.every(services.contains);
+  bool get _hasPortada =>
+      services.contains('restaurants') || services.contains('markets');
 
   static const EdgeInsets _side = EdgeInsets.symmetric(horizontal: 18);
 
@@ -499,7 +500,7 @@ class PassengerHomeView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shown = sectionsShown;
-    if (!_allServices || sections == null || shown == null) {
+    if (!_hasPortada || sections == null || shown == null) {
       return _page(context, pinned: false);
     }
     return ValueListenableBuilder<bool>(
@@ -597,7 +598,7 @@ class PassengerHomeView extends StatelessWidget {
                     ),
                   for (final item in footer)
                     Padding(padding: _side, child: item),
-                  if (_allServices && sections != null) sections!,
+                  if (_hasPortada && sections != null) sections!,
                   SizedBox(height: passengerBarInset(context)),
                 ],
               ),

@@ -1,6 +1,6 @@
-"""Inicio con los 4 servicios activos: debajo del mapa sigue la portada general (propuesta 2026-12-24).
+"""Inicio con Restaurante o Súper activo: debajo del mapa sigue la portada general (propuesta 2026-12-24).
 
-Solo se ve con Viajes, Envíos, Restaurante y Súper activos. Las secciones, su orden y cuáles se ven salen del
+Se ve con Restaurante o Súper activo, aunque falten otros servicios, y solo lo del que esté activo. Las secciones, su orden y cuáles se ven salen del
 panel (Restaurantes y Súper › Portada y categorías › General). Una sección sin datos no se muestra.
 Reutiliza las tarjetas de portada.py. proto.py inserta HTML y JS. Aquí las llaves van normales, sin doblar.
 """
@@ -19,22 +19,22 @@ def prod(w, img_h):
 
 HTML = IF('h4On', '<div style="padding:0 18px;display:flex;flex-direction:column">'
   + '<div style="margin-top:24px">' + strip(FOR('h4Ads', 'a', AD)) + '</div>'
-  + head('¿Qué se te antoja?', '', 'h4GoFood') + strip(FOR('h4Food', 'c', CIRCLE, 6), 8)
+  + IF('h4Rest', '<div>' + head('¿Qué se te antoja?', '', 'h4GoFood') + strip(FOR('h4Food', 'c', CIRCLE, 6), 8)
   + head('Restaurantes destacados', 'Mejor calificados por los clientes', 'h4GoBest') + strip(FOR('h4Best', 'm', shop('226px', 124)))
-  + head('Descuentos en restaurantes', 'Platos con precio rebajado', 'h4GoFoodDeals') + strip(FOR('h4FoodDeals', 'p', prod('148px', 118)))
-  + '<div style="margin-top:24px">' + strip(FOR('h4Ads2', 'a', AD)) + '</div>'
+  + head('Descuentos en restaurantes', 'Platos con precio rebajado', 'h4GoFoodDeals') + strip(FOR('h4FoodDeals', 'p', prod('148px', 118))) + '</div>', 'true')
+  + IF('h4Sup', '<div><div style="margin-top:24px">' + strip(FOR('h4Ads2', 'a', AD)) + '</div>'
   + head('Ofertas del súper', 'Precios rebajados por tiempo limitado', 'h4GoSupDeals') + strip(FOR('h4SupDeals', 'p', prod('136px', 112)))
   + head('Pasillos del súper', '', 'h4GoSup') + strip(FOR('h4Aisles', 'c', CIRCLE, 6), 8)
-  + head('Supermercados cerca de ti', '', 'h4GoSup') + strip(FOR('h4Shops', 'm', shop('226px', 124)))
+  + head('Supermercados cerca de ti', '', 'h4GoSup') + strip(FOR('h4Shops', 'm', shop('226px', 124))) + '</div>', 'true')
   + '</div>', 'true')
 
 JS = r'''
-    // ---- Inicio con los 4 servicios: portada general ----
+    // ---- Inicio con Restaurante o Súper: portada general ----
     const h4Go = (svc, x) => () => set({ screen: 'market', mkSvc: svc, mkCat: '', mkQ: '', mkSort: 0, mkD: false, mkP: false, mkEta: 0, mkSh: '', ...x });
     const h4Cat = (svc) => MKC.filter((c) => c[0] === svc).map((c) => ({ name: c[1], on: 'false', ph: 'f-' + PHC[c[1]], pick: h4Go(svc, { mkCat: c[1] }), txt: poTxt(false), ring: 'padding: 2px; border-radius: 34px; border: 2.5px solid transparent' }));
     const h4Ad = (a, w) => ({ title: a[0], shop: a[1], ph: 'f-' + a[2], btn: a[3], w, open: mkOpen(a[1]) });
-    Object.assign(v, { h4On: !st.homeSet,
-      h4Ads: [['Rolls de salmón con 20 % menos', 'Sushi Cavancha', 'sushi', 'Pedir ahora'], ['Semana de frutas y verduras', 'Frutería La Vega', 'verdura', 'Ver ofertas']].map((a) => h4Ad(a, '304px')),
+    Object.assign(v, { h4On: [0, 2, 3, 8].includes(st.homeSet || 0), h4Rest: st.homeSet !== 8, h4Sup: !st.homeSet || st.homeSet === 8,
+      h4Ads: [['Rolls de salmón con 20 % menos', 'Sushi Cavancha', 'sushi', 'Pedir ahora'], ['Semana de frutas y verduras', 'Frutería La Vega', 'verdura', 'Ver ofertas']].slice(st.homeSet === 8 ? 1 : 0, !st.homeSet || st.homeSet === 8 ? 2 : 1).map((a) => h4Ad(a, '304px')),
       h4Ads2: [['Llena tu despensa con descuento', 'Súper Central', 'super', 'Comprar']].map((a) => h4Ad(a, '100%')),
       h4Food: h4Cat('restaurants'), h4Aisles: h4Cat('markets'),
       h4Best: MKM.filter((m) => m[0] === 'restaurants').sort((a, b) => b[2] - a[2]).slice(0, 4).map(poM), h4Shops: MKM.filter((m) => m[0] === 'markets').map(poM),

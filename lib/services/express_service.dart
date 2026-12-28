@@ -81,7 +81,7 @@ class ExpressService {
 
   String get runtimeChannel => ExpressRuntimeChannel.name;
 
-  /// Secciones del inicio con los 4 servicios activos.
+  /// Secciones del inicio de Restaurante y Súper, solo del que esté activo.
   Future<Map<String, dynamic>> passengerHomeFeedV1({
     String? zoneId,
     double? lat,

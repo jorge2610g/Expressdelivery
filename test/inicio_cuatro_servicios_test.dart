@@ -202,10 +202,8 @@ void main() {
   });
 
   for (final (name, services, soon) in [
-    ('con 3 servicios', ['ride', 'delivery', 'restaurants'], <String>[]),
-    ('con uno en «Muy pronto»', ['ride', 'delivery', 'restaurants'], [
-      'markets',
-    ]),
+    ('sin Restaurante ni Súper', ['ride', 'delivery'], <String>[]),
+    ('con Restaurante en «Muy pronto»', ['ride', 'delivery'], ['restaurants']),
   ]) {
     testWidgets('$name el inicio queda como antes', (tester) async {
       final service = _Feed();
@@ -213,6 +211,26 @@ void main() {
       expect(find.text('¿Qué se te antoja?'), findsNothing);
       expect(service.calls, 0);
       expect(find.byType(PinnedHeaderSliver), findsNothing);
+      await close(tester);
+    });
+  }
+
+  for (final (name, services, soon) in [
+    ('Envíos y Restaurante', ['delivery', 'restaurants'], <String>[]),
+    ('Envíos y Súper', ['delivery', 'markets'], <String>[]),
+    ('Súper en «Muy pronto»', ['ride', 'restaurants'], ['markets']),
+  ]) {
+    testWidgets('con $name se ven las secciones', (tester) async {
+      await home(tester, _Feed(), services: services, soon: soon);
+      expect(
+        find.text('¿Qué se te antoja?', skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Descuentos en restaurantes', skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(find.byType(PinnedHeaderSliver), findsOneWidget);
       await close(tester);
     });
   }
