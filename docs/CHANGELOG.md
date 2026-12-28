@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1324) **Express Plus y «Entrega prioritaria» apagados en todas las zonas, en Prueba y Producción**, por orden del propietario, hasta arreglarlos. La prioridad cobraba $ 500 y no adelantaba el pedido. La app deja de mostrar el bloque «Entrega prioritaria» y el filtro «Express Plus» cuando están apagados. Sin migración. Cómo volver a encenderlos, en `ESTADO_ACTUAL.md`.
 - (PR #1323) **El aviso «Actualización disponible» solo se enciende en el panel.** Orden del propietario. Se encendía solo al llegar una versión a Producción, aunque Google la tuviera en revisión. Migración `20270204080000_aviso_de_version_solo_manual`, aplicada.
 - (PR #1322) **Express 1.6.29 (218) en Google Play Producción**, por orden del propietario el 2026-12-28. No es obligatoria. El aviso dentro de la app se encendió solo unos 8 minutos, sin orden del propietario, y se apagó.
 - (PR #1321) **Versión Android 1.6.29+218 solicitada para Prueba interna**, por orden «genera APK» del propietario, junto con Express Admin 1.1.15. Express Aliados no cambió. No se promueve a Producción ni se avisa a usuarios.

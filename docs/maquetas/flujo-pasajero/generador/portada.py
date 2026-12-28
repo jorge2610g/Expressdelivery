@@ -62,7 +62,7 @@ RANK = ('<div style="{{p.rowSt}}">' + BT('p.open', 'flex:1;min-width:0;min-heigh
   + f'<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:800;{ELL}">{{{{p.name}}}}</span><span style="font-size:12px;color:#4B5563;{ELL}">{{{{p.shop}}}}</span>{PRICE}</span>') + '<span style="position:relative;width:44px;height:44px;flex:none">' + add('right:0;top:0') + '</span></div>')
 
 CHIP = lambda h, st, t, ic='': BT(h, '{{' + st + '}}', (I(ic, 16) if ic else '') + t)
-CHIPS = strip(CHIP('mkOpenSort', 'mkSortSt', '{{mkSortName}}', 'swap_vert') + CHIP('mkDeals', 'mkDealsSt', 'Descuentos') + CHIP('mkPlus', 'mkPlusSt', 'Express Plus') + CHIP('mkOpenEta', 'mkEtaSt', '{{mkEtaName}}', 'schedule'), 8)
+CHIPS = strip(CHIP('mkOpenSort', 'mkSortSt', '{{mkSortName}}', 'swap_vert') + CHIP('mkDeals', 'mkDealsSt', 'Descuentos') + CHIP('mkOpenEta', 'mkEtaSt', '{{mkEtaName}}', 'schedule'), 8)
 LISTING = ('<div style="display:flex;flex-direction:column;gap:20px;margin-top:14px">' + FOR('poList', 'm', shop('100%', 138)) + '</div>'
   + IF('mkNone', '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:28px 24px;text-align:center">' + I('store_mall_directory', 44, '#4B5563') + '<span style="font-size:16px;font-weight:900">Sin locales por ahora</span><span style="font-size:13px;color:#4B5563">Prueba otro filtro o categoría.</span></div>'))
 
