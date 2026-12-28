@@ -1,6 +1,7 @@
 # Registro de cambios de Express
 
-- (PR #1322) **Express 1.6.29 (218) en Google Play Producción**, por orden del propietario el 2026-12-28. No se marcó como obligatoria ni se avisó a usuarios.
+- (PR #1323) **El aviso «Actualización disponible» solo se enciende en el panel.** Orden del propietario. Se encendía solo al llegar una versión a Producción, aunque Google la tuviera en revisión. Migración `20270204080000_aviso_de_version_solo_manual`, aplicada.
+- (PR #1322) **Express 1.6.29 (218) en Google Play Producción**, por orden del propietario el 2026-12-28. No es obligatoria. El aviso dentro de la app se encendió solo unos 8 minutos, sin orden del propietario, y se apagó.
 - (PR #1321) **Versión Android 1.6.29+218 solicitada para Prueba interna**, por orden «genera APK» del propietario, junto con Express Admin 1.1.15. Express Aliados no cambió. No se promueve a Producción ni se avisa a usuarios.
 - (PR #1320) **Recargas en Iquique: de $ 1.000 a $ 100.000, y la nueva reemplaza a la que quedó sin pagar** (propietario). Antes se reabría la vieja con el monto viejo. Si ya estaba pagada, se acredita y no se cobra otra; si pagan el enlace viejo después, también se acredita. El tope de 5.000 estaba además en `wallet_topup_requests`: un pago mayor no se habría podido acreditar.
 - (PR #1320) **Perfil del pasajero: sin franja detrás de la barra de abajo.** Pedido del propietario, con video. La lista se cortaba antes de la barra y las letras se escondían detrás de un fondo; ahora pasa por detrás de los botones, como en Inicio, Billetera e Historial.

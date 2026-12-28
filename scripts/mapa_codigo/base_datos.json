@@ -1,5 +1,5 @@
 {
- "huella": "2d4034d188d1d8991fa5273ca4aa5d21c4ae3aa7c97c884c602705bae65c73fd",
+ "huella": "22d587a71ee89f3dfde226dc88145aa9b55434b3b6e4906f680e9f4ceaef28da",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -4967,7 +4967,6 @@
    "ride_requests"
   ],
   "publish_verified_play_build": [
-   "app_releases",
    "build_jobs"
   ],
   "push_close_signed_out_devices_v1": [
