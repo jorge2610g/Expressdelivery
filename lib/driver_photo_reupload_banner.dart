@@ -76,34 +76,67 @@ Future<List<DriverPhotoRequest>> fetchDriverPhotoRequests() async {
 }
 
 const String driverPhotoBlockedText =
-    'Mientras tanto no puedes recibir solicitudes.';
+    'Corrígelo para volver a recibir solicitudes.';
 const String driverPhotoSentText = 'Foto enviada. Ya puedes conectarte.';
 
-/// Una línea por documento («Carnet: frente y reverso») y el motivo una sola vez.
-String driverPhotoRequestText(List<DriverPhotoRequest> items) {
-  String line(DriverPhotoRequest first, List<String> parts) => parts.isEmpty
-      ? first.label
-      : '${first._document}: ${parts.length == 1 ? parts.first : '${parts.sublist(0, parts.length - 1).join(', ')} y ${parts.last}'}';
+/// Una fila de la ventana: el documento, sus partes y el motivo.
+class DriverPhotoRequestGroup {
+  const DriverPhotoRequestGroup(this.item, this.title, this.lines);
 
-  final reasons = {for (final item in items) item.reason};
-  final shared = reasons.length == 1 ? reasons.first : '';
-  final groups = <(String, String), List<DriverPhotoRequest>>{};
-  for (final item in items) {
-    groups.putIfAbsent((item._document, item.reason), () => []).add(item);
+  /// Lo que se abre al tocar la fila.
+  final DriverPhotoRequest item;
+  final String title;
+  final List<String> lines;
+
+  IconData get icon {
+    if (item.kind == 'vehicle') return Icons.two_wheeler_rounded;
+    if (item.kind == 'profile') return Icons.face_rounded;
+    if (item.identity) return Icons.badge_outlined;
+    final text = '${item.requirementCode} $title'.toLowerCase();
+    return text.contains('licen')
+        ? Icons.assignment_ind_outlined
+        : Icons.description_outlined;
   }
-  return [
-    'Necesitamos que vuelvas a subir: '
-        '${items.length == 1 ? items.first.label : ''}',
-    if (items.length > 1)
+
+  /// Un solo motivo: «Frente y reverso» y debajo el motivo. Si cada parte tiene
+  /// el suyo, una línea por parte: «Frente: está borrosa».
+  static List<DriverPhotoRequestGroup> listFrom(List<DriverPhotoRequest> items) {
+    String cap(String t) =>
+        t.isEmpty ? t : '${t[0].toUpperCase()}${t.substring(1)}';
+    final groups = <String, List<DriverPhotoRequest>>{};
+    for (final item in items) {
+      groups
+          .putIfAbsent(
+              '${item.kind}|${item.requirementId}|${item._document}', () => [])
+          .add(item);
+    }
+    return [
       for (final group in groups.values)
-        '• ${line(group.first, [
+        DriverPhotoRequestGroup(group.first, group.first._document, () {
+          final reasons = {for (final item in group) item.reason};
+          final parts = [
+            for (final item in group)
+              if (item._part.isNotEmpty) item._part,
+          ];
+          if (reasons.length > 1 && parts.length == group.length) {
+            return [
               for (final item in group)
-                if (item._part.isNotEmpty) item._part,
-            ])}'
-            '${shared.isNotEmpty || group.first.reason.isEmpty ? '' : ' (${group.first.reason})'}',
-    if (shared.isNotEmpty) 'Motivo: $shared',
-    driverPhotoBlockedText,
-  ].join('\n');
+                item.reason.isEmpty
+                    ? cap(item._part)
+                    : '${cap(item._part)}: ${item.reason}',
+            ];
+          }
+          return [
+            if (parts.isNotEmpty)
+              cap(parts.length == 1
+                  ? parts.first
+                  : '${parts.sublist(0, parts.length - 1).join(', ')} y ${parts.last}'),
+            for (final reason in reasons)
+              if (reason.isNotEmpty) reason,
+          ];
+        }()),
+    ];
+  }
 }
 
 /// Va directo a la pantalla donde se sube esa foto.
@@ -133,7 +166,7 @@ Future<void> openDriverPhotoRequest(
 
 bool _windowOpen = false;
 
-/// Ventana «Tienes algo pendiente».
+/// Ventana «Tienes algo pendiente»: una fila por documento; al tocarla se va directo a ella.
 Future<void> showDriverPhotoRequestWindow(
   BuildContext context,
   List<DriverPhotoRequest> items,
@@ -141,19 +174,53 @@ Future<void> showDriverPhotoRequestWindow(
 ) async {
   if (_windowOpen || items.isEmpty) return;
   _windowOpen = true;
-  bool upload;
+  final groups = DriverPhotoRequestGroup.listFrom(items);
+  final one = groups.length == 1;
+  DriverPhotoRequest? chosen;
   try {
-    upload = await showDriverNotice(
+    chosen = await showDriverSheet<DriverPhotoRequest>(
       context,
-      icon: Icons.photo_camera_outlined,
-      title: 'Tienes algo pendiente',
-      message: driverPhotoRequestText(items),
-      primaryLabel: 'Subir foto',
+      builder: (context) => [
+        DriverBadgeMessage(
+          icon: Icons.assignment_late_outlined,
+          title: one
+              ? 'Tienes algo pendiente'
+              : 'Tienes ${groups.length} cosas pendientes',
+          text: driverPhotoBlockedText,
+        ),
+        const SizedBox(height: 6),
+        DriverSheetCard(
+          children: [
+            for (final group in groups)
+              DriverRow(
+                icon: group.icon,
+                title: group.title,
+                subtitle: group.lines.isEmpty ? null : group.lines.join('\n'),
+                fullText: true,
+                chevron: true,
+                onTap: () => Navigator.pop(context, group.item),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        DriverSheetButton(
+          label: one && items.first.kind != 'document'
+              ? 'Subir foto'
+              : 'Corregir ahora',
+          onPressed: () => Navigator.pop(context, items.first),
+        ),
+        const SizedBox(height: 10),
+        DriverSheetButton(
+          label: 'Ahora no',
+          outlined: true,
+          onPressed: () => Navigator.pop(context),
+        ),
+      ],
     );
   } finally {
     _windowOpen = false;
   }
-  if (upload) await open(items.first);
+  if (chosen != null) await open(chosen);
 }
 
 /// Vigila lo que se le pide volver a subir al conductor (foto de perfil, de documento o del
@@ -180,7 +247,10 @@ class DriverPhotoReuploadBanner extends StatefulWidget {
   static String _shown = '';
 
   @visibleForTesting
-  static void reset() => _shown = '';
+  static void reset() {
+    _shown = '';
+    _windowOpen = false;
+  }
 
   @override
   State<DriverPhotoReuploadBanner> createState() =>

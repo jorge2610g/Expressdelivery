@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1302) **«Tienes algo pendiente», ordenado.** La ventana del conductor muestra una fila por documento con su icono, sus partes y el motivo, en vez de un párrafo. Tocar una fila lleva directo a ella y «Corregir ahora», a la primera. Igual en Chile y Bolivia; en Android llega con el próximo APK.
 - (PR #1301) **Iquique Producción: verificación automática de conductores encendida.** Orden del propietario. Carnet con Socure, licencia y foto de perfil con Gemini, cara con Luxand y aprobación sola si todo está bien. La app Android 1.6.27 no trae la pantalla de Socure: llega con el próximo APK; en la web ya funciona.
 - (PR #1300) **Socure: el crédito de US$ 1.000 es de cada mes.** El sistema lo contaba una sola vez y habría apagado Socure al gastarlo. Ahora el tope es de US$ 950 al mes, con margen porque Socure cobra lo que se pase. Migración `20270128000000_socure_credito_mensual` (en la base, `20261227234640`), aplicada. Iquique Producción sigue apagado.
 - (PR #1299) **Trinidad Producción: la foto de perfil del conductor tiene que estar bien sacada.** Orden del propietario: `driver_photo_quality_enabled` encendido en esa ciudad (sin gorra, lentes ni audífonos, con polera y buena luz). Los conductores ya aprobados no cambian. En Android empieza con el próximo APK. Iquique Producción sigue apagado.
