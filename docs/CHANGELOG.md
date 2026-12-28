@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1321) **Versión Android 1.6.29+218 solicitada para Prueba interna**, por orden «genera APK» del propietario, junto con Express Admin 1.1.15. Express Aliados no cambió. No se promueve a Producción ni se avisa a usuarios.
 - (PR #1320) **Recargas en Iquique: de $ 1.000 a $ 100.000, y la nueva reemplaza a la que quedó sin pagar** (propietario). Antes se reabría la vieja con el monto viejo. Si ya estaba pagada, se acredita y no se cobra otra; si pagan el enlace viejo después, también se acredita. El tope de 5.000 estaba además en `wallet_topup_requests`: un pago mayor no se habría podido acreditar.
 - (PR #1320) **Perfil del pasajero: sin franja detrás de la barra de abajo.** Pedido del propietario, con video. La lista se cortaba antes de la barra y las letras se escondían detrás de un fondo; ahora pasa por detrás de los botones, como en Inicio, Billetera e Historial.
 - (PR #1319) **Las fotos se toman dentro de Express.** Pedido del propietario, con video: al guardar la foto del paquete se cerraba la app (y la web), porque Android la quitaba de la memoria mientras estaba abierta la cámara del teléfono. Ahora usan la cámara propia: el paquete, la recogida y la entrega, el vehículo, la foto de perfil, la verificación del pasajero y la visita del asesor.

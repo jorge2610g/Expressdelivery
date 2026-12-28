@@ -1,5 +1,5 @@
 {
-  "version_name": "1.6.28",
-  "build_number": 217,
-  "changelog": "Express 1.6.28 build 217 para Prueba interna. Registro del conductor con diseño nuevo, una pantalla por paso. Verificación con Socure en Chile y revisión de la foto de perfil al momento. Pagos y verificación se abren dentro de Express. Nuevas formas de pedir un viaje, solo en Prueba. En los envíos se habla de repartidor y punto de recogida. Incluye todo lo de la 216. QA manual en Android pendiente."
+  "version_name": "1.6.29",
+  "build_number": 218,
+  "changelog": "Express 1.6.29 build 218 para Prueba interna. Las fotos se toman dentro de Express y la app ya no se cierra al guardarlas. Se entra directo a la pantalla de inicio. El conductor elige qué servicios recibe. Los envíos llegan a quien puede llevarlos. Recargas en Iquique de $ 1.000 a $ 100.000: la nueva reemplaza a la pendiente. Perfil sin la franja de abajo. Incluye todo lo de la 217. QA manual en Android pendiente."
 }
