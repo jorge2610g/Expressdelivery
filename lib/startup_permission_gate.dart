@@ -336,7 +336,7 @@ class _ExpressStartupPermissionGateState
     return Scaffold(
       body: Stack(
         children: [
-          const Positioned.fill(child: ExpressSplashPage()),
+          const Positioned.fill(child: ExpressSplashPage(waiting: false)),
           Positioned.fill(
             child: ColoredBox(
               color: Theme.of(

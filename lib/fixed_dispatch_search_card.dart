@@ -29,7 +29,11 @@ class FixedDispatchSearchCard extends StatefulWidget {
     this.onQueuedChanged,
     this.queuedBuilder,
     this.onCurrentChanged,
+    this.priceText,
   });
+
+  /// Monto del precio fijo ya escrito con su moneda; null si no tiene.
+  final String? priceText;
 
   final ExpressService service;
   final Map<String, dynamic> ride;
@@ -341,10 +345,10 @@ class _FixedDispatchSearchCardState extends State<FixedDispatchSearchCard> {
           child: InkWell(
             onTap: widget.onCancel,
             borderRadius: BorderRadius.circular(8),
-            child: const Padding(
-              padding: EdgeInsets.fromLTRB(8, 10, 2, 4),
-              child: Text('Cancelar viaje',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 10, 2, 4),
+              child: Text('Cancelar $_what',
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
             ),
           ),
         ),
@@ -356,6 +360,10 @@ class _FixedDispatchSearchCardState extends State<FixedDispatchSearchCard> {
       ],
     );
   }
+
+  bool get _parcel => widget.ride['service_mode'] == 'parcel';
+  String get _who => _parcel ? 'repartidor' : 'conductor';
+  String get _what => _parcel ? 'envío' : 'viaje';
 
   @override
   Widget build(BuildContext context) {
@@ -384,19 +392,19 @@ class _FixedDispatchSearchCardState extends State<FixedDispatchSearchCard> {
     late final String subtitle;
     if (exhausted) {
       // Terminaron los 3 minutos: el pasajero decide si sigue o cancela.
-      title = '¿Seguimos buscando conductor?';
-      subtitle = 'Pasaron 3 minutos y ningún conductor tomó tu viaje. '
-          'Puedes buscar otros 3 minutos o cancelar el viaje.';
+      title = '¿Seguimos buscando $_who?';
+      subtitle = 'Pasaron 3 minutos y ningún $_who tomó tu $_what. '
+          'Puedes buscar otros 3 minutos o cancelar el $_what.';
     } else if (showLost) {
-      title = 'Este conductor no está disponible';
-      subtitle = 'Ya estamos buscando otro conductor';
+      title = 'Este $_who no está disponible';
+      subtitle = 'Ya estamos buscando otro $_who';
     } else if (current != null) {
-      title = 'El conductor está respondiendo';
-      subtitle = 'Tiene unos segundos para aceptar tu viaje';
+      title = 'El $_who está respondiendo';
+      subtitle = 'Tiene unos segundos para aceptar tu $_what';
     } else {
       // Nadie disponible por ahora: seguimos esperando a que se conecte alguien.
-      title = 'Buscando conductor cerca de ti';
-      subtitle = 'Te avisamos en cuanto un conductor tome tu viaje';
+      title = 'Buscando $_who cerca de ti';
+      subtitle = 'Te avisamos en cuanto un $_who tome tu $_what';
     }
 
     if (shown != null && !exhausted) {
@@ -435,6 +443,16 @@ class _FixedDispatchSearchCardState extends State<FixedDispatchSearchCard> {
         ),
         const SizedBox(height: 2),
         Text(subtitle, style: const TextStyle(fontSize: 12.5)),
+        if (widget.priceText != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'Precio fijo · ${widget.priceText}',
+              key: const ValueKey('fixed-price'),
+              style: const TextStyle(
+                  fontSize: 15, fontWeight: FontWeight.w800),
+            ),
+          ),
         if (shown != null && !exhausted) ...[
           const SizedBox(height: 12),
           Row(
@@ -530,7 +548,7 @@ class _FixedDispatchSearchCardState extends State<FixedDispatchSearchCard> {
           child: OutlinedButton.icon(
             onPressed: widget.onCancel,
             icon: const Icon(Icons.close_rounded, size: 18),
-            label: const Text('Cancelar viaje'),
+            label: Text('Cancelar $_what'),
           ),
         ),
       ],

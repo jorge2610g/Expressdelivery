@@ -4102,6 +4102,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       latitude: at.latitude,
       longitude: at.longitude,
       radiusKm: asDouble(runtimeSettings['max_driver_request_radius_km']) ?? 10,
+      // Sin viajes en la zona, «cerca» son solo quienes pueden llevar envíos.
+      vehicleType: !widget.homeServices.contains('ride') &&
+              widget.homeServices.contains('delivery')
+          ? 'parcel'
+          : null,
     ),
   );
   Map<String, dynamic>? _recentRide;
@@ -5150,7 +5155,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
 
     final requested = requestedVehicleType?.trim().toLowerCase();
-    if (requested == null || requested.isEmpty || requested == 'any') {
+    if (requested == null ||
+        requested.isEmpty ||
+        requested == 'any' ||
+        (requested.startsWith('parcel') &&
+            requested == nearbyDriversLastRequestedType)) {
       return previous
           .map((row) => Map<String, dynamic>.from(row))
           .toList();
@@ -5386,7 +5395,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         }
         final configuredVehicle =
             configuredService?['vehicle_type']?.toString();
-        requestedVehicleType = (openRide == null && !routeConfirmed) ||
+        // En un envío solo cuentan los vehículos que pueden llevarlo, también
+        // en Prueba: mostrar otros promete repartidores que no existen.
+        final parcelRequest = openRide == null
+            ? serviceType == 'delivery'
+            : openRide['service_mode'] == 'parcel';
+        requestedVehicleType = parcelRequest
+            ? 'parcel_${openRide?['parcel_kind'] ?? parcelKind ?? 'moto'}'
+            : (openRide == null && !routeConfirmed) ||
                 widget.service.runtimeChannel == 'preview'
             ? null
             : configuredVehicle == 'any'
@@ -5434,7 +5450,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         // el tipo de vehículo configurado para el servicio.
         if (nearbyDrivers.isEmpty &&
             widget.service.runtimeChannel == 'preview' &&
-            requestedVehicleType != null) {
+            requestedVehicleType != null &&
+            !parcelRequest) {
           final fallbackDrivers =
               await widget.service.nearbyOnlineDriverMarkers(
             latitude: markerLat,
@@ -8966,6 +8983,10 @@ class _PassengerBottomPanel extends StatelessWidget {
             key: ValueKey('fixed-${data.openRide!['id']}'),
             service: data.service,
             ride: data.openRide!,
+            priceText: asDouble(data.openRide!['proposed_fare']) == null
+                ? null
+                : _rideMoney(data.openRide!['proposed_fare'],
+                    data.openRide!['currency']),
             onCancel: () => onCancelRide(data.openRide!),
             onExpired: () => onFixedExpired(data.openRide!['id'].toString()),
             onAdvanced: onFixedAdvanced,

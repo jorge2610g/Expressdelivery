@@ -45,15 +45,15 @@ void main() {
   test('la tarjeta ofrece volver a buscar cuando nadie acepta', () {
     final card = File('lib/fixed_dispatch_search_card.dart').readAsStringSync();
     expect(card, contains('Seguir buscando'));
-    expect(card, contains('El conductor está respondiendo'));
-    expect(card, contains('Este conductor no está disponible'));
+    expect(card, contains(r'El $_who está respondiendo'));
+    expect(card, contains(r'Este $_who no está disponible'));
     expect(card, contains('restartFixedDispatch'));
   });
 
   test('la búsqueda dura un minuto y pregunta si sigue o cancela', () {
     final card = File('lib/fixed_dispatch_search_card.dart').readAsStringSync();
-    expect(card, contains('Buscando conductor cerca de ti'));
-    expect(card, contains('¿Seguimos buscando conductor?'));
+    expect(card, contains(r'Buscando $_who cerca de ti'));
+    expect(card, contains(r'¿Seguimos buscando $_who?'));
     expect(card, contains('window_seconds_left'));
     expect(card, contains("ValueKey('fixed-window-clock')"));
     expect(card, isNot(contains('conductores cerca')));

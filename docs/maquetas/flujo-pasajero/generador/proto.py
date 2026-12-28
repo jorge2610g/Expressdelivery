@@ -328,7 +328,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 <div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:16px;padding:14px 14px 12px;display:flex;flex-direction:column;gap:10px">
 <div style="display:flex;align-items:center;gap:12px">
 <span style="width:40px;height:40px;border-radius:20px;background:#E6EEFC;display:flex;align-items:center;justify-content:center;flex:none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{BLUE}" stroke-width="2.2"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="3.5"></circle></svg></span>
-<span style="flex:1;display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-size:18px;font-weight:700;color:#111827">{{{{srchTitle}}}}</span><span style="font-size:13px;color:#4B5563">{{{{tx3}}}}</span></span>
+<span style="flex:1;display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-size:18px;font-weight:700;color:#111827">{{{{srchTitle}}}}</span><span style="font-size:13px;color:#4B5563">{{{{tx3}}}}</span><sc-if value="{{{{srchFixed}}}}" hint-placeholder-val="{{{{false}}}}"><span style="font-size:15px;font-weight:800;color:#111827;margin-top:4px">{{{{srchFixedText}}}}</span></sc-if></span>
 <span style="font-size:16px;font-weight:700;color:#111827;align-self:flex-start">2:53</span>
 </div>
 <div style="height:4px;border-radius:2px;background:#E5E7EB;overflow:hidden"><div style="height:4px;width:96%;background:{BLUE};border-radius:2px"></div></div>
@@ -338,7 +338,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 <span style="flex:1;display:flex;flex-direction:column;gap:3px"><span style="font-size:14px;font-weight:600;color:#111827">Aceptar automáticamente al más cercano</span><span style="font-size:12px;color:#4B5563">Se elegirá la oferta con menor tiempo de llegada.</span></span>
 <span style="{{{{autoTrack}}}}"><span style="{{{{autoKnob}}}}"></span></span>
 </button></sc-if>
-<button type="button" onClick="{{{{cancelSearch}}}}" style="min-height:48px;border:1.5px solid #E8A0A0;border-radius:24px;background:#FFFFFF;font-size:16px;font-weight:600;color:#D92D20;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px"><span aria-hidden="true" style="font-size:18px">✕</span>Cancelar búsqueda</button>
+<button type="button" onClick="{{{{cancelSearch}}}}" style="min-height:48px;border:1.5px solid #E8A0A0;border-radius:24px;background:#FFFFFF;font-size:16px;font-weight:600;color:#D92D20;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px"><span aria-hidden="true" style="font-size:18px">✕</span>{{{{srchCancel}}}}</button>
 </div>
 </sc-if>
 

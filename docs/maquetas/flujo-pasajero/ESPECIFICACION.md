@@ -428,7 +428,7 @@ En la app hoy: `_PassengerSearchStatusCard` (≈ línea 22633) y `_MapSearchRada
 - Hoja con fondo `#F1F3F6`:
   1. Caja blanca:
      - círculo `#E6EEFC` con un ícono de radar;
-     - **«Ofreciendo tu tarifa»** (18 px, peso 700); con precio fijo y cupón, «Buscando conductor» (como en la app);
+     - **«Ofreciendo tu tarifa»** (18 px, peso 700); a precio fijo, «Buscando conductor cerca de ti» y debajo **«Precio fijo · $ …»**, para que no parezca una oferta (propietario, 2026-12-28);
      - «10 conductores están cerca» y el tiempo restante a la derecha;
      - barra de progreso azul de 4 px;
      - «10 vehículos disponibles cerca» (13 px, azul).
@@ -705,7 +705,7 @@ Inicio ──(Envíos)──▶ 1 Dirección de entrega ──▶ 2 Vehículo y 
    - Descripción y fotos (opcional): hasta 4 fotos.
    - Cada parte completa muestra un visto verde y su resumen. Si falta algo: «Completa remitente y destinatario para el envío.». Volver regresa al precio sin perder lo escrito.
 4. **Punto de recogida:** igual a 4.5, con «Confirma el punto de recogida», «El repartidor recoge el paquete en la calle», marcador «Recogida · …» y botón «Solicitar envío», que es el que envía la solicitud. En la app hoy «Solicitar envío» está en los datos del paquete; aquí pasa a este último paso y allí queda «Continuar».
-5. y 6. **Búsqueda y ofertas:** iguales a 4.6 y 4.7, con «repartidor» en vez de «conductor». Sin sombrilla.
+5. y 6. **Búsqueda y ofertas:** iguales a 4.6 y 4.7, con «repartidor» en vez de «conductor». Sin sombrilla. El envío va siempre a precio fijo: «Buscando repartidor cerca de ti», «Precio fijo · $ …» y «Cancelar envío». **El mapa y «Cerca de ti» solo muestran vehículos con permiso de envíos para ese paquete** (propietario, 2026-12-28); si no hay ninguno, no se dibuja ninguno.
 7. a 9. **Seguimiento:** la tarjeta de 4.8–4.10 con los textos de la app y **sin PIN** ni cuenta de espera:
 
 | Etapa | Título | Texto |
@@ -891,6 +891,7 @@ Fuente: `generador/arranque.py`, `generador/ilustraciones/` (modelos 3D) y `gene
    - Con «reducir movimiento» no rota: se queda el primero activo. Los botones «Simular: Navidad» y «Solo moto» son solo de la maqueta.
 2. **Arranque** (`30-arranque`, cuadros en `30a-arranque-cuadros`). Seis animaciones y la de hoy (`lib/express_splash.dart`). Todas se hacen con Flutter, sin paquetes nuevos: `AnimationController` más `ScaleTransition`, `ClipPath` y `CustomPainter`. La maqueta abre con la elegida; se repite con «0. Abrir la app» y se cambia con «0b». La lista «Arranque de la app» y los botones «Ver otra animación» y «Repetir» son solo de la maqueta.
    - **Elegida por el propietario (2026-12-21): «Logo que se dibuja».** Es la única que se implementa y reemplaza a la de hoy. Fondo blanco; la línea azul `#0B57D0` traza el logo en 1 s; de 0,9 a 1,25 s se rellena; de 1,1 a 1,45 s sube el nombre «Express»; de 1,75 a 2,1 s se desvanece y deja ver Inicio o Entrar. En Flutter: `CustomPainter` con `PathMetric.extractPath` sobre el trazado `D` de `arranque.py`.
+   - **Es lo primero que se ve (propietario, 2026-12-28): ninguna pantalla azul, negra ni con el ícono antes.** En la web lo dibuja `web/index.html` desde que abre la página, y se queda hasta que la app tiene qué mostrar: se dibuja una sola vez. En Android la ventana de inicio es blanca y sin ícono, también en modo oscuro (`prepare_android_branding.py`).
    - Si la app sigue cargando, se queda con el logo ya dibujado y se desvanece al terminar; nunca muestra un Inicio vacío.
    - En Navidad, a las seis se les suma un gorrito que cae sobre el logo (en la elegida, al segundo 1,05) y nieve suave; fuera de esas fechas no aparecen. Usan las mismas fechas que los dibujos.
    - Con «reducir movimiento» activado en el teléfono, solo se desvanece.

@@ -15,12 +15,15 @@ class _FakeService implements ExpressService {
 }
 
 Future<void> _pump(WidgetTester tester, Map<String, dynamic> state,
-    {VoidCallback? onExpired}) async {
+    {VoidCallback? onExpired,
+    Map<String, dynamic> ride = const {'id': 'r1'},
+    String? priceText}) async {
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(
       body: FixedDispatchSearchCard(
         service: _FakeService(state),
-        ride: const {'id': 'r1'},
+        ride: ride,
+        priceText: priceText,
         onCancel: () {},
         onExpired: onExpired,
       ),
@@ -72,6 +75,20 @@ void main() {
       'current': null,
     }, onExpired: () => expired++);
     expect(expired, 1);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('un envío busca repartidor y dice su precio fijo', (tester) async {
+    await _pump(tester, {
+      'mode': 'sequential',
+      'ride_status': 'searching',
+      'current': null,
+      'window_seconds_left': 150,
+    }, ride: const {'id': 'r1', 'service_mode': 'parcel'}, priceText: r'$ 1.638');
+    expect(find.text('Buscando repartidor cerca de ti'), findsOneWidget);
+    expect(find.text(r'Precio fijo · $ 1.638'), findsOneWidget);
+    expect(find.text('Cancelar envío'), findsOneWidget);
+    expect(find.textContaining('viaje'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 }
