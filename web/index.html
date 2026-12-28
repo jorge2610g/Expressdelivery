@@ -85,9 +85,76 @@
   <style>
     html, body { background-color: #f2efe9; }
     @media (prefers-color-scheme: dark) { html, body { background-color: #17233a; } }
+    /* Mientras carga, el mismo arranque de lib/express_splash.dart (tiempos,
+       medidas y colores): la app lo quita cuando ya tiene qué mostrar, sin otra pantalla antes. */
+    html.arranque, html.arranque body { background-color: #fff; }
+    #arranque { display: none; }
+    html.arranque #arranque { display: flex; position: fixed; inset: 0; z-index: 9; overflow: hidden;
+      flex-direction: column; align-items: center; justify-content: center; background: #fff; pointer-events: none; }
+    #arranque .logo { position: relative; width: clamp(120px, 46vw, 170px); aspect-ratio: 326 / 220; }
+    #arranque svg { display: block; width: 100%; height: 100%; overflow: visible; }
+    #arranque .linea path { fill: none; stroke: #0B57D0; stroke-width: 4; stroke-dasharray: 1; animation: arr-linea 1s ease-in-out both; }
+    #arranque .relleno { fill: #0B57D0; animation: arr-ver .35s .9s linear both; }
+    #arranque .gorro { position: absolute; left: 51%; top: calc(-.39 * clamp(120px, 46vw, 170px)); width: 67%;
+      aspect-ratio: 67 / 52; animation: arr-gorro .4s 1.05s ease-out both; }
+    #arranque .gorro img { width: 100%; height: 100%; object-fit: contain; transform: rotate(12deg); }
+    #arranque p { margin: 18px 0 0; font: 900 34px/1 Roboto, system-ui, sans-serif; letter-spacing: -1px; color: #111827;
+      animation: arr-nombre .35s 1.1s ease-out both; }
+    #arranque i { position: absolute; border-radius: 50%; background: #A9C2F0; animation: arr-nieve 2.6s linear infinite; }
+    @keyframes arr-linea { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+    @keyframes arr-ver { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes arr-nombre { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+    @keyframes arr-gorro { from { opacity: 0; transform: translateY(-120px); } to { opacity: 1; transform: translateY(9.5px); } }
+    @keyframes arr-nieve { from { transform: translateY(-40px); } to { transform: translateY(calc(100vh + 20px)); } }
+    @media (prefers-reduced-motion: reduce) {
+      #arranque * { animation: none !important; }
+      #arranque i { display: none; }
+    }
   </style>
 </head>
 <body>
+  <div id="arranque" aria-hidden="true">
+    <div class="logo"><svg viewBox="84 146 326 220"><path class="relleno" d="M 196 168 L 196 183 214 183 C 259 183, 273 192, 301 239 C 324 278, 335 288, 354 290 C 363 291, 365 292, 368 297 C 370 302, 368 307, 363 310 C 361 312, 357 312, 321 312 L 282 312 278 309 C 274 304, 274 298, 278 294 L 281 291 261 291 L 242 291 238 288 C 234 283, 234 278, 238 273 L 240 270 218 270 L 196 270 196 314 L 196 358 298 358 L 401 358 401 256 L 401 154 298 154 L 196 154 196 168 M 95 207 C 92 210, 93 212, 96 214 C 98 216, 99 216, 160 216 C 229 216, 227 216, 227 210 C 227 205, 229 205, 160 205 L 96 205 95 207 M 134 239 C 132 241, 131 244, 134 246 C 135 248, 141 248, 196 248 C 236 248, 257 248, 258 247 C 261 246, 261 241, 258 239 C 256 237, 248 237, 196 237 C 137 237, 136 237, 134 239"/><g class="linea"><path pathLength="1" d="M 196 168 L 196 183 214 183 C 259 183, 273 192, 301 239 C 324 278, 335 288, 354 290 C 363 291, 365 292, 368 297 C 370 302, 368 307, 363 310 C 361 312, 357 312, 321 312 L 282 312 278 309 C 274 304, 274 298, 278 294 L 281 291 261 291 L 242 291 238 288 C 234 283, 234 278, 238 273 L 240 270 218 270 L 196 270 196 314 L 196 358 298 358 L 401 358 401 256 L 401 154 298 154 L 196 154 196 168"/><path pathLength="1" d="M 95 207 C 92 210, 93 212, 96 214 C 98 216, 99 216, 160 216 C 229 216, 227 216, 227 210 C 227 205, 229 205, 160 205 L 96 205 95 207"/><path pathLength="1" d="M 134 239 C 132 241, 131 244, 134 246 C 135 248, 141 248, 196 248 C 236 248, 257 248, 258 247 C 261 246, 261 241, 258 239 C 256 237, 248 237, 196 237 C 137 237, 136 237, 134 239"/></g></svg></div>
+    <p>Express</p>
+  </div>
+  <script>
+    // Solo la app de Express lo quita; el portal de comercios y la presentación
+    // usan esta misma página y tienen su propio inicio.
+    (function () {
+      if (document.querySelector('base').getAttribute('href') !== '/') return;
+      var html = document.documentElement, caja = document.getElementById('arranque');
+      window.expressSplashStart = performance.now();
+      html.classList.add('arranque');
+      // Mismas fechas que passengerChristmasSeason (1/12 al 6/1).
+      var hoy = new Date(), mes = hoy.getMonth() + 1, dia = hoy.getDate();
+      if ((mes === 12 && dia >= 1) || (mes === 1 && dia <= 6)) {
+        var g = document.createElement('div'), foto = new Image();
+        g.className = 'gorro';
+        foto.alt = '';
+        foto.src = 'assets/assets/arranque/gorro.webp';
+        g.appendChild(foto);
+        caja.querySelector('.logo').appendChild(g);
+        for (var n = 0; n < 16; n++) {
+          var copo = document.createElement('i'), t = 5 + n % 4 * 2;
+          copo.style.cssText = 'width:' + t + 'px;height:' + t + 'px;top:' + -t / 2 + 'px;left:calc(' +
+            ((n * 61 + 17) % 360) / 3.6 + '% - ' + t / 2 + 'px);animation-delay:-' + (n * .37) % 2.6 + 's';
+          caja.insertBefore(copo, caja.firstChild);
+        }
+      }
+      // La llama la app (lib/express_splash.dart) cuando ya no queda nada cargando.
+      window.expressSplashEnd = function () {
+        if (window.expressSplashStart == null) return;
+        window.expressSplashStart = null;
+        caja.style.transition = 'opacity .32s ease-out';
+        caja.style.opacity = 0;
+        setTimeout(function () { caja.remove(); html.classList.remove('arranque'); }, 340);
+      };
+      // Por si algo queda esperando: el arranque de la app sigue debajo.
+      window.addEventListener('flutter-first-frame', function () {
+        setTimeout(window.expressSplashEnd, 20000);
+      }, { once: true });
+    })();
+  </script>
   <!-- Prueba del mapa vectorial (solo se carga si el interruptor del panel lo pide). -->
   <script>
     window.expressVectorMap = (function () {

@@ -110,6 +110,33 @@ values_dir.mkdir(parents=True, exist_ok=True)
 """
 )
 
+# Arranque directo: la ventana de Android queda blanca y sin ícono, también en
+# modo oscuro, hasta que la app dibuja su propio splash (lib/express_splash.dart).
+# Solo cambia LaunchTheme; NormalTheme sigue el tema del teléfono.
+res_dir = values_dir.parent
+for folder in ("values", "values-night"):
+    styles = res_dir / folder / "styles.xml"
+    style_text = styles.read_text()
+    if "@drawable/launch_background" not in style_text:
+        raise SystemExit(f"LaunchTheme background not found: {styles}")
+    styles.write_text(
+        style_text.replace("@drawable/launch_background", "@android:color/white")
+    )
+    v31_dir = res_dir / f"{folder}-v31"
+    v31_dir.mkdir(parents=True, exist_ok=True)
+    (v31_dir / "styles.xml").write_text(
+        """<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowSplashScreenBackground">@android:color/white</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
+"""
+    )
+
 # Express intentionally has no advertising SDK or Google Advertising ID.
 # This release must never insert any AdMob manifest metadata.
 if 'com.google.android.gms.ads.APPLICATION_ID' in text:

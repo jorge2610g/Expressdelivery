@@ -4,6 +4,25 @@ import 'package:flutter/material.dart';
 
 import 'design/passenger_palette.dart';
 import 'passenger_category_art.dart';
+import 'splash_start_stub.dart'
+    if (dart.library.js_interop) 'splash_start_web.dart' as web;
+
+/// Segundos que el arranque ya lleva dibujado en la página web; 0 si no hay.
+double _alreadyDrawn() => web.startupSplashSeconds() ?? 0;
+
+/// Quiénes esperan todavía al abrir la web. El arranque de la página se queda
+/// encima, sin saltos ni repetirse, hasta que no queda ninguno.
+int _waiting = 0;
+
+void _hold() => _waiting++;
+
+void _release() {
+  _waiting--;
+  // Tras el cuadro: otra pantalla de carga pudo tomar el relevo.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (_waiting == 0) web.endStartupSplash();
+  });
+}
 
 class ExpressLaunchGate extends StatefulWidget {
   final Widget child;
@@ -27,14 +46,20 @@ class _ExpressLaunchGateState extends State<ExpressLaunchGate> {
   @override
   void initState() {
     super.initState();
-    timer = Timer(widget.minimumDuration, () {
-      if (mounted) setState(() => ready = true);
+    _hold();
+    final drawn = Duration(milliseconds: (_alreadyDrawn() * 1000).round());
+    final left = widget.minimumDuration - drawn;
+    timer = Timer(left.isNegative ? Duration.zero : left, () {
+      if (!mounted) return;
+      setState(() => ready = true);
+      _release();
     });
   }
 
   @override
   void dispose() {
     timer?.cancel();
+    if (!ready) _release();
     super.dispose();
   }
 
@@ -50,7 +75,7 @@ class _ExpressLaunchGateState extends State<ExpressLaunchGate> {
             opacity: ready ? 0 : 1,
             duration: const Duration(milliseconds: 320),
             curve: Curves.easeOut,
-            child: const ExpressSplashPage(),
+            child: const ExpressSplashPage(waiting: false),
           ),
         ),
       ],
@@ -155,7 +180,10 @@ class ExpressSplashPage extends StatefulWidget {
   /// Solo para pruebas: fecha usada para decidir si es Navidad.
   final DateTime? now;
 
-  const ExpressSplashPage({super.key, this.now});
+  /// false si solo es el fondo de otra cosa: no retiene el arranque de la web.
+  final bool waiting;
+
+  const ExpressSplashPage({super.key, this.now, this.waiting = true});
 
   @override
   State<ExpressSplashPage> createState() => _ExpressSplashPageState();
@@ -171,10 +199,17 @@ class _ExpressSplashPageState extends State<ExpressSplashPage>
   @override
   void initState() {
     super.initState();
-    controller = AnimationController(vsync: this, duration: _total);
+    if (widget.waiting) _hold();
+    final drawn = _alreadyDrawn();
+    controller = AnimationController(
+      vsync: this,
+      duration: _total,
+      value: (drawn * 1000 / _total.inMilliseconds).clamp(0.0, 1.0),
+    );
     snow = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2600),
+      value: drawn / 2.6 % 1,
     );
   }
 
@@ -199,6 +234,7 @@ class _ExpressSplashPageState extends State<ExpressSplashPage>
   void dispose() {
     controller.dispose();
     snow.dispose();
+    if (widget.waiting) _release();
     super.dispose();
   }
 
