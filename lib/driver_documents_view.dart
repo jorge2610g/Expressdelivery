@@ -8,6 +8,11 @@ import 'driver_photo_reupload_banner.dart' show DriverPhotoRequest;
 
 String _s(Object? value) => value?.toString().trim() ?? '';
 
+/// «Licencia…» y «Cédula…» piden «actualízala»; «Carnet…», «actualízalo».
+bool _feminine(Map<String, dynamic> notice) =>
+    RegExp('^(licencia|cédula|cedula)', caseSensitive: false)
+        .hasMatch(_s(notice['label']));
+
 Map<String, dynamic> _map(Object? value) =>
     value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
 
@@ -401,7 +406,7 @@ List<Widget> driverDocumentsContent(
               tone: DriverTone.bad,
               icon: Icons.error_outline_rounded,
               title: 'Documento vencido',
-              text: '${_s(notice['label'])}: actualízalo para volver a recibir '
+              text: '${_s(notice['label'])}: ${_feminine(notice) ? 'actualízala' : 'actualízalo'} para volver a recibir '
                   'viajes.',
             )
           : DriverBanner(
@@ -409,7 +414,7 @@ List<Widget> driverDocumentsContent(
               icon: Icons.event_busy_rounded,
               title: 'Tu documento se vencerá pronto',
               text: '${_s(notice['label'])}: faltan ${notice['days_left']} '
-                  'días. Puedes renovarlo en esta pantalla.',
+                  'días. Puedes ${_feminine(notice) ? 'renovarla' : 'renovarlo'} en esta pantalla.',
             ),
     if (fixes.isEmpty &&
         _s(profile['approval_status']).toLowerCase() == 'pending' &&

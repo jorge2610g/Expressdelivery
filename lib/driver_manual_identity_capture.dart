@@ -159,12 +159,12 @@ class _DriverManualIdentityCapturePageState
     switch (_step) {
       case 0:
         return _captureInstructions(
-          title: 'Carga el frente de tu carné',
+          title: 'Carga el frente de tu carnet',
           hint: 'Toma una foto clara del frente.',
           slot: 'front', icon: Icons.badge_outlined, savedPath: _front);
       case 1:
         return _captureInstructions(
-          title: 'Carga el reverso de tu carné',
+          title: 'Carga el reverso de tu carnet',
           hint: 'Toma una foto clara del reverso.',
           slot: 'back', icon: Icons.flip_rounded, savedPath: _back);
       case 2:
@@ -183,7 +183,7 @@ class _DriverManualIdentityCapturePageState
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 15),
           Text('País del documento: ${widget.countryName}'),
-          const Text('Tipo: Carné de identidad'),
+          const Text('Tipo: Carnet de identidad'),
           const SizedBox(height: 16),
           TextField(
             controller: _number,
@@ -191,7 +191,7 @@ class _DriverManualIdentityCapturePageState
             decoration: const InputDecoration(
               border: OutlineInputBorder(),
               labelText: 'Número de documento *',
-              hintText: 'Escribe el número que aparece en tu carné',
+              hintText: 'Escribe el número que aparece en tu carnet',
             ),
           ),
           const SizedBox(height: 12),

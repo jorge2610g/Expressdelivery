@@ -211,7 +211,11 @@ class PassengerFlowPreview {
 
   static Widget offers({bool umbrellaHours = true}) => Column(
         children: [
-          _OffersHeaderV2(count: 2, onCancel: () {}),
+          _OffersHeaderV2(
+            worker: 'conductor',
+            count: 2,
+            onCancel: () {},
+          ),
           const SizedBox(height: 12),
           for (final umbrella in [true, false]) ...[
             _PassengerDriverOfferCardV2(

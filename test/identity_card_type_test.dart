@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('Un solo carné para todos: va directo al frente y no ofrece elegir tipo', (t) async {
+  testWidgets('Un solo carnet para todos: va directo al frente y no ofrece elegir tipo', (t) async {
     await t.pumpWidget(MaterialApp(
       home: DriverManualIdentityCapturePage(
         countryName: 'Bolivia',
@@ -13,7 +13,7 @@ void main() {
     ));
     expect(find.text('Carnet nuevo'), findsNothing);
     expect(find.text('Carnet antiguo'), findsNothing);
-    expect(find.text('Carga el frente de tu carné'), findsOneWidget);
+    expect(find.text('Carga el frente de tu carnet'), findsOneWidget);
   });
 
   testWidgets('El reverso es obligatorio: no se puede omitir', (t) async {
@@ -26,7 +26,7 @@ void main() {
     ));
     await t.tap(find.text('Continuar'));
     await t.pumpAndSettle();
-    expect(find.text('Carga el reverso de tu carné'), findsOneWidget);
+    expect(find.text('Carga el reverso de tu carnet'), findsOneWidget);
     expect(find.byKey(const Key('identity-card-skip-back')), findsNothing);
   });
 

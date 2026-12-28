@@ -124,7 +124,7 @@ La barra inferior ya navega entre las cinco pantallas y se oculta al bajar, como
 
 **Regla general (propietario, 2026-12-22): lo que no está activo en la ciudad no se nombra.** Con solo viajes activos no hay «Servicio» en el filtro, ni «Por servicio» en Ganancias, ni otros servicios en «Mis servicios autorizados»; nunca se escribe «No disponible» o «Próximamente». Se ve en 5k, 5l, 6f y 9i. Los demás pasos muestran una ciudad con todo activo. **Ya está en la app** (con el diseño de hoy).
 
-**Verificación automática (propietario, 2026-12-22):** Gemini lee carnet y licencia, con Didit para los carnets dudosos (auténtico, vigente, datos propios) y Luxand compara la cara con la del carnet. Si todo coincide se aprueba solo; si no se lee, se pide otra foto; al administrador solo llega lo sospechoso (algo que no coincide, documento repetido o tres fotos que no coinciden).
+**Verificación automática (propietario, 2026-12-22):** Gemini lee carnet y licencia, con Didit para los carnets dudosos (auténtico, vigente, datos propios) y Luxand compara la cara con la del carnet. Si todo coincide se aprueba solo; si no se lee, se pide otra foto; si algo no coincide o es dudoso, primero se le pide al conductor que lo corrija y Didit entra solo en emergencias; al administrador llega solo lo que no se puede resolver así.
 - **En la app:** al registrarse y al renovar foto, carnet o licencia (`driver-auto-approval-run`; parecido mínimo 0,85). Un conductor aprobado, con la aprobación automática real en su ciudad y sin documentos vencidos, sigue en línea con lo vigente mientras se verifica lo nuevo (`driver_renewals`): el pasajero ve la foto anterior hasta que se aprueba la nueva. Si no se puede verificar se queda lo anterior y se le pide subirlo de nuevo; si es sospechoso, o pasan 15 minutos sin decisión, va a revisión manual y queda fuera de línea (nunca en medio de un servicio). Solo una renovación a la vez.
 - **Nombre:** si coincide con la lectura vigente de su carnet (mismos mínimos que entre carnet y licencia y sin palabras de más) se aprueba solo; si no, va al administrador.
 - **Como antes:** con un documento vencido, pendiente, rechazado, foto pedida por el administrador o la aprobación apagada, el cambio de documentos deja al conductor pendiente y fuera de línea. Un suspendido o rechazado no vuelve a aprobado por esta vía. A los conductores aprobados a mano se les ponen en cola las lecturas que falten. Máximo de hoy: 3 verificaciones de cara por conductor al día.
@@ -156,7 +156,7 @@ La barra inferior ya navega entre las cinco pantallas y se oculta al bajar, como
 - **Cambiar foto:** se compara con el carnet y mientras tanto sigue trabajando con la foto actual. Si coincide, se aplica; si no, puede reintentar (3 intentos) y después revisa una persona.
 
 **9. Trabajo**
-- Mismas pantallas y reglas de hoy: documento por vencer, vencido, verificándose, en revisión manual y rechazado; servicio rechazado; aceptar las reglas del campeonato; regalo de bienvenida, sin suscripción y confirmación al pagar con la billetera.
+- Mismas pantallas y reglas de hoy: documento por vencer, vencido, verificándose, en revisión y rechazado; servicio rechazado; aceptar las reglas del campeonato; regalo de bienvenida, sin suscripción y confirmación al pagar con la billetera.
 
 **10. Menú**
 - «Beneficios Express» no se dibuja como pantalla general: Retos y Referidos se abren directo desde el menú, como hoy.

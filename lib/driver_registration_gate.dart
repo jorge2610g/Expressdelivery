@@ -27,7 +27,7 @@ List<String> driverRegistrationMissingItems({
       .toList();
 
   if (identityDocs.isEmpty) {
-    missing.add('Documento de identidad: falta enviar el carné.');
+    missing.add('Documento de identidad: falta enviar el carnet.');
   } else {
     final identity = identityDocs.first;
     final identityStatus = _value(identity['status']).toLowerCase();
@@ -51,7 +51,7 @@ List<String> driverRegistrationMissingItems({
         }
         if (status == 'approved') return;
         if (driverNumberFix(entry)) {
-          missing.add('Carné · número: $reason');
+          missing.add('Carnet · número: $reason');
           return;
         }
         if (status == 'rejected') {
@@ -63,8 +63,8 @@ List<String> driverRegistrationMissingItems({
         missing.add('$label: pendiente de aprobación.');
       }
 
-      checkPart('front', 'Carné · frente');
-      checkPart('back', 'Carné · reverso');
+      checkPart('front', 'Carnet · frente');
+      checkPart('back', 'Carnet · reverso');
       checkPart('selfie', 'Fotografía facial');
       checkPart('profile', 'Foto de perfil');
     }

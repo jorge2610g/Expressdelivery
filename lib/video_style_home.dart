@@ -997,6 +997,10 @@ String ratingCounterpart(Map<String, dynamic> pending,
   return delivery || parcel ? 'repartidor' : 'conductor';
 }
 
+/// Cómo se nombra a quien hace el servicio: «repartidor» en envíos, «conductor» en viajes.
+String rideWorkerLabel(Map<String, dynamic> ride) =>
+    ride['service_mode']?.toString() == 'parcel' ? 'repartidor' : 'conductor';
+
 Future<bool> showExpressRatingDialog(
   BuildContext context,
   ExpressService service,
@@ -14269,9 +14273,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
       'in_progress' => 'Viaje iniciado',
       _ => 'Estado actualizado',
     };
+    final customer = isParcel ? 'El remitente' : 'El pasajero';
     final successSubtitle = switch (next) {
-      'driver_arriving' => 'El pasajero ya sabe que vas en camino.',
-      'driver_waiting' => 'Avisamos al pasajero que ya llegaste.',
+      'driver_arriving' => '$customer ya sabe que vas en camino.',
+      'driver_waiting' => 'Avisamos ${isParcel ? 'al remitente' : 'al pasajero'} que ya llegaste.',
       'in_progress' => 'PIN correcto. El viaje está en curso.',
       _ => 'El cambio quedó registrado.',
     };
@@ -19552,6 +19557,7 @@ class _PassengerSearchStatusCardState
 
     String title;
     String subtitle;
+    final worker = rideWorkerLabel(widget.ride);
     // Con cupón el precio es fijo (el conductor solo acepta o rechaza).
     final fixedWithCoupon = widget.ride['pricing_mode']?.toString() == 'fixed' &&
         (widget.ride['benefit_coupon_code']?.toString() ?? '').isNotEmpty;
@@ -19560,18 +19566,18 @@ class _PassengerSearchStatusCardState
       title = fixedWithCoupon ||
               widget.ride['pricing_mode'] == driverOfferPricingMode ||
               rideIsAgreed(widget.ride)
-          ? 'Buscando conductor'
+          ? 'Buscando $worker'
           : 'Ofreciendo tu tarifa';
       subtitle = widget.nearbyCount > 0
-          ? '${widget.nearbyCount} conductores están cerca'
-          : 'Esperando que un conductor responda';
+          ? '${widget.nearbyCount} ${worker}es están cerca'
+          : 'Esperando que un $worker responda';
     } else if (rideIsAgreed(widget.ride)) {
       // El primero que acepta queda asignado: no hay entre quiénes elegir.
-      title = 'Buscando conductor';
+      title = 'Buscando $worker';
       subtitle = 'Ampliando el área de búsqueda';
     } else if (elapsed < 55) {
       title = 'Esperando respuestas';
-      subtitle = 'Tú eliges al conductor que prefieras';
+      subtitle = 'Tú eliges al $worker que prefieras';
     } else {
       title = 'Buscando más opciones';
       subtitle = 'Ampliando el área de búsqueda';
@@ -19585,7 +19591,7 @@ class _PassengerSearchStatusCardState
             children: [
               Expanded(
                 child: Text(
-                  '${widget.viewedCount} ${widget.viewedCount == 1 ? 'conductor está viendo' : 'conductores están viendo'} tu solicitud',
+                  '${widget.viewedCount} ${widget.viewedCount == 1 ? '$worker está viendo' : '${worker}es están viendo'} tu solicitud',
                   style: TextStyle(
                     color: PassengerPalette.text(context),
                     fontSize: 11,
@@ -19999,6 +20005,7 @@ class _OffersCardState extends State<_OffersCard> {
 
     String title;
     String subtitle;
+    final worker = rideWorkerLabel(widget.ride);
     // Con cupón el precio es fijo (el conductor solo acepta o rechaza).
     final fixedWithCoupon = widget.ride['pricing_mode']?.toString() == 'fixed' &&
         (widget.ride['benefit_coupon_code']?.toString() ?? '').isNotEmpty;
@@ -20007,18 +20014,18 @@ class _OffersCardState extends State<_OffersCard> {
       title = fixedWithCoupon ||
               widget.ride['pricing_mode'] == driverOfferPricingMode ||
               rideIsAgreed(widget.ride)
-          ? 'Buscando conductor'
+          ? 'Buscando $worker'
           : 'Ofreciendo tu tarifa';
       subtitle = widget.nearbyCount > 0
-          ? '${widget.nearbyCount} conductores están cerca'
-          : 'Esperando que un conductor responda';
+          ? '${widget.nearbyCount} ${worker}es están cerca'
+          : 'Esperando que un $worker responda';
     } else if (rideIsAgreed(widget.ride)) {
       // El primero que acepta queda asignado: no hay entre quiénes elegir.
-      title = 'Buscando conductor';
+      title = 'Buscando $worker';
       subtitle = 'Ampliando el área de búsqueda';
     } else if (elapsed < 55) {
       title = 'Esperando respuestas';
-      subtitle = 'Tú eliges al conductor que prefieras';
+      subtitle = 'Tú eliges al $worker que prefieras';
     } else {
       title = 'Buscando más opciones';
       subtitle = 'Ampliando el área de búsqueda';
@@ -20031,6 +20038,7 @@ class _OffersCardState extends State<_OffersCard> {
         children: [
           _OffersHeaderV2(
             count: visibleOffers.length,
+            worker: worker,
             onCancel: widget.onCancel,
             onBack: widget.onBack,
           ),
@@ -20087,7 +20095,7 @@ class _OffersCardState extends State<_OffersCard> {
           ),
           const SizedBox(height: 14),
           Text(
-            'Elige a un conductor',
+            'Elige a un $worker',
             style: TextStyle(
               color: PassengerPalette.text(context),
               fontSize: 24,
@@ -20111,7 +20119,7 @@ class _OffersCardState extends State<_OffersCard> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Todos los conductores están verificados',
+                  'Todos los ${worker}es están verificados',
                   style: TextStyle(
                     color: PassengerPalette.text(context),
                     fontSize: 12,
@@ -20148,7 +20156,7 @@ class _OffersCardState extends State<_OffersCard> {
             children: [
               Expanded(
                 child: Text(
-                  '${widget.viewedCount} ${widget.viewedCount == 1 ? 'conductor está viendo' : 'conductores están viendo'} tu solicitud',
+                  '${widget.viewedCount} ${widget.viewedCount == 1 ? '$worker está viendo' : '${worker}es están viendo'} tu solicitud',
                   style: TextStyle(
                     color: PassengerPalette.text(context),
                     fontSize: 11,
@@ -20609,11 +20617,15 @@ class _OffersScroller extends StatelessWidget {
 /// Encabezado del rediseño de ofertas (interruptor `passenger_offer_card_v2_enabled`).
 class _OffersHeaderV2 extends StatelessWidget {
   final int count;
+
+  /// «conductor» o, en envíos, «repartidor».
+  final String worker;
   final VoidCallback onCancel;
   final VoidCallback? onBack;
 
   const _OffersHeaderV2({
     required this.count,
+    required this.worker,
     required this.onCancel,
     this.onBack,
   });
@@ -20663,7 +20675,7 @@ class _OffersHeaderV2 extends StatelessWidget {
                     const SizedBox(width: 5),
                     Flexible(
                       child: Text(
-                        'Elige a tu conductor · todos verificados',
+                        'Elige a tu $worker · todos verificados',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -22235,7 +22247,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
           break;
         case 'driver_waiting':
           headline = 'Repartidor en la recogida';
-          supporting = 'Entrega el paquete al conductor asignado';
+          supporting = 'Entrega el paquete al repartidor asignado';
           break;
         case 'in_progress':
           headline = 'Paquete en camino';

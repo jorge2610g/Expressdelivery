@@ -1,4 +1,4 @@
-"""«Vehículo y documentos» rediseñado: qué foto del carné rechazó el panel, por qué, y volver a subir solo eso.
+"""«Vehículo y documentos» rediseñado: qué foto del carnet rechazó el panel, por qué, y volver a subir solo eso.
 
 El vehículo no se revisa ni se rechaza (decisión del propietario, 2026-12-21): solo se edita.
 
@@ -28,9 +28,9 @@ JS = r"""
     // ---- Vehículo y documentos (datos de ejemplo). Estados: ok, bad (rechazado), new (corregido sin enviar), rev (en revisión) ----
     const vdOn = st.screen === 'drvdoc', vdD = st.vd || {}, vdG = (k) => vdD[k] || 'ok', vdW = (k, x) => set({ vd: { ...vdD, [k]: x }, oToast: '' });
     const vdT = {
-      idF: ['Frente del carné', 'credit_card', 'La foto está borrosa y no se lee el número.', 'el frente del carné', 'Se lee bien'],
-      idB: ['Reverso del carné', 'flip', 'La foto salió cortada.', 'el reverso del carné', 'Se lee bien'],
-      face: ['Foto de perfil', 'face', 'Tu cara no se ve bien. Quítate el casco y los lentes.', 'tu foto de perfil', 'La ven los pasajeros y verifica tu identidad'],
+      idF: ['Frente del carnet', 'credit_card', 'La foto está borrosa y no se lee el número.', 'el frente del carnet', 'Se lee bien'],
+      idB: ['Reverso del carnet', 'flip', 'La foto salió cortada.', 'el reverso del carnet', 'Se lee bien'],
+      face: ['Foto de perfil', 'face', 'Sales con casco. Quítatelo y toma otra foto.', 'tu foto de perfil', 'Es una sola foto: verifica quién eres y la ven los pasajeros'],
       veh: ['Vehículo', 'two_wheeler', '', 'tu vehículo', 'Honda CB 125 · 1234ABC'],
     }, vdKs = ['idF', 'idB', 'face'], vdFx = vdKs.filter((k) => ['bad', 'new'].includes(vdG(k))), vdBad = vdKs.filter((k) => vdG(k) === 'bad'), vdRev = vdKs.some((k) => vdG(k) === 'rev');
     const vdC = st.vdCar || { sel: ['Mototaxi'], brand: 'Honda', model: 'CB 125', plate: '1234ABC', year: '2022', color: 'Azul', ph: 2 }; vdT.veh[4] = vdC.brand + ' ' + vdC.model + ' · ' + vdC.plate;
@@ -46,7 +46,7 @@ JS = r"""
       vdBanSt: 'flex: none; padding: 16px; border-radius: 18px; display: flex; align-items: flex-start; gap: 12px; background: ' + (vdBad.length ? '#FEF2F2' : vdFx.length || vdRev ? '#E6EEFC' : '#ECFDF3'),
       vdFix: vdFx.map((k) => { const n = vdG(k) === 'new'; return { t: vdT[k][0], ic: vdT[k][1], co: n ? '#0B57D0' : '#D92D20', bg: n ? '#E6EEFC' : '#FEF2F2', st: n ? 'Foto nueva, sin enviar' : 'Rechazado', why: 'Motivo: ' + vdT[k][2], bi: 'photo_camera', bt: n ? 'Repetir foto' : 'Tomar otra foto', go: () => vdOpen(k),
         btn: 'margin-top: 12px; width: 100%; min-height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 800; border: 1px solid ' + (n ? '#A9C2F0' : '#0B57D0') + '; background: ' + (n ? '#FFFFFF' : '#0B57D0') + '; color: ' + (n ? '#0B57D0' : '#FFFFFF') }; }),
-      vdRows: [...vdKs.filter((k) => !vdFx.includes(k)).map((k) => { const r = vdG(k) === 'rev'; return { t: vdT[k][0], ic: vdT[k][1], s: vdT[k][4] === 'Se lee bien' ? 'Carné de identidad' : vdT[k][4], co: r ? '#4B5563' : '#16A34A', si: r ? 'schedule' : 'check_circle', st: r ? 'En revisión' : 'Aprobado', line: '1px solid #E5E7EB', has: true, act: '', go: () => {} }; }), { t: 'Vehículo', ic: 'two_wheeler', s: vdT.veh[4], co: '#111827', si: '', st: '', has: false, line: '1px solid #E5E7EB', act: 'Editar', go: () => set(vdVeh()) }, { t: 'País y zona', ic: 'public', s: 'Trinidad · BO', co: '#111827', si: '', st: '', has: false, line: 'none', act: 'Cambiar', go: () => set(cuNote('Aquí se cambia la zona, igual que hoy. El cambio pasa a revisión.')) }],
+      vdRows: [...vdKs.filter((k) => !vdFx.includes(k)).map((k) => { const r = vdG(k) === 'rev'; return { t: vdT[k][0], ic: vdT[k][1], s: vdT[k][4] === 'Se lee bien' ? 'Carnet de identidad' : vdT[k][4], co: r ? '#4B5563' : '#16A34A', si: r ? 'schedule' : 'check_circle', st: r ? 'En revisión' : 'Aprobado', line: '1px solid #E5E7EB', has: true, act: '', go: () => {} }; }), { t: 'Vehículo', ic: 'two_wheeler', s: vdT.veh[4], co: '#111827', si: '', st: '', has: false, line: '1px solid #E5E7EB', act: 'Editar', go: () => set(vdVeh()) }, { t: 'País y zona', ic: 'public', s: 'Trinidad · BO', co: '#111827', si: '', st: '', has: false, line: 'none', act: 'Cambiar', go: () => set(cuNote('Aquí se cambia la zona, igual que hoy. El cambio pasa a revisión.')) }],
       vdPu: vdBad.map((k) => ({ ic: vdT[k][1], t: 'Corrige una fotografía', b: 'Debes actualizar ' + vdT[k][3] + '. ' + vdT[k][2], go: () => set({ vdS: 'list' }) })),
       vdSend: () => set({ vd: Object.fromEntries(vdKs.map((k) => [k, vdG(k) === 'new' ? 'rev' : vdG(k)])), ...oToast('Corrección enviada a revisión.') }),
       vdSim: [...vdKs.map((k) => { const on = vdG(k) === 'bad'; return { t: vdT[k][0], on: on ? 'true' : 'false', go: () => vdW(k, on ? 'ok' : 'bad') }; }), { t: 'Aprobar todo', on: 'false', go: () => set({ vd: {}, oToast: '' }) }].map((c) => ({ ...c, sty: 'min-height: 40px; padding: 0 13px; border-radius: 20px; font-size: 13px; font-weight: 700; border: 1px solid ' + (c.on === 'true' ? '#D92D20' : '#D1D5DB') + '; background: ' + (c.on === 'true' ? '#FEF2F2' : '#FFFFFF') + '; color: ' + (c.on === 'true' ? '#D92D20' : '#111827') })),

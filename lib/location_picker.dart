@@ -89,6 +89,9 @@ class LocationPickerPage extends StatefulWidget {
   /// Envío: cambian los textos («Fija la dirección de entrega»…).
   final bool parcel;
 
+  /// Punto de recogida de un envío: cambia los textos, no el mapa.
+  final bool parcelPickup;
+
   /// Origen del viaje: con [onPlanOrigin], la hoja para escribir muestra
   /// origen y destino y permite cambiar o intercambiar los dos.
   final PickedLocation? planOrigin;
@@ -110,6 +113,7 @@ class LocationPickerPage extends StatefulWidget {
     this.zoneCenter,
     this.zoneRadiusKm,
     this.parcel = false,
+    this.parcelPickup = false,
     this.planOrigin,
     this.planOriginLabel,
     this.onPlanOrigin,
@@ -601,6 +605,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
         MaterialPageRoute(
           builder: (_) => LocationPickerPage(
             title: 'Seleccionar origen',
+            parcelPickup: widget.parcel,
             countryCode: widget.countryCode,
             zoneCenter: widget.zoneCenter,
             zoneRadiusKm: widget.zoneRadiusKm,
@@ -818,12 +823,16 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
         ? 'Fija la dirección de entrega'
         : destinationMode
             ? 'Fija tu destino'
-            : 'Fija el punto de encuentro';
+            : widget.parcelPickup
+                ? 'Fija el punto de recogida'
+                : 'Fija el punto de encuentro';
     final emptyText = widget.parcel
         ? '¿A dónde enviamos?'
         : destinationMode
             ? '¿A dónde vas?'
-            : '¿Dónde te recogemos?';
+            : widget.parcelPickup
+                ? '¿Dónde retiramos?'
+                : '¿Dónde te recogemos?';
     final addressText = labelController.text.trim();
     final hasAddress = selected != null &&
         addressText.isNotEmpty &&
@@ -838,7 +847,9 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
             ? 'Confirmar entrega'
             : destinationMode
                 ? 'Confirmar destino'
-                : 'Confirmar punto de encuentro';
+                : widget.parcelPickup
+                    ? 'Confirmar punto de recogida'
+                    : 'Confirmar punto de encuentro';
     void focusSearch() => unawaited(_openPlan(destinationMode
         ? LocationPlanField.destination
         : LocationPlanField.origin));
@@ -1578,7 +1589,8 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
       context,
       MaterialPageRoute(
         builder: (_) => LocationPickerPage(
-          title: 'Punto de encuentro',
+          title: widget.parcel ? 'Punto de recogida' : 'Punto de encuentro',
+          parcelPickup: widget.parcel,
           countryCode: widget.countryCode,
           zoneCenter: widget.zoneCenter,
           zoneRadiusKm: widget.zoneRadiusKm,

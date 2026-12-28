@@ -8,10 +8,10 @@ void main() {
     expect(driverBlockerActionLabel(DriverBlockerAction.plans), 'Ver planes');
   });
 
-  test('documentos, carné, foto y vehículo llevan a documentos', () {
+  test('documentos, carnet, foto y vehículo llevan a documentos', () {
     for (final item in [
-      'Documento de identidad: falta enviar el carné.',
-      'Carné · frente: pendiente de aprobación.',
+      'Documento de identidad: falta enviar el carnet.',
+      'Carnet · frente: pendiente de aprobación.',
       'Fotografía facial: rechazado · borrosa',
       'Foto de perfil: falta cargarlo.',
       'Datos del vehículo: marca, modelo y placa son obligatorios.',
@@ -33,10 +33,10 @@ void _noticeTests() {
   });
   test('documentos van primero y la suscripción no se mezcla', () {
     final n = driverBlockerNoticeFor([
-      'Carné · frente: pendiente de aprobación.',
+      'Carnet · frente: pendiente de aprobación.',
       'Suscripción: activa un plan para conectarte.',
     ]);
     expect(n.title, 'Completa tu registro');
-    expect(n.items, ['Carné · frente: pendiente de aprobación.']);
+    expect(n.items, ['Carnet · frente: pendiente de aprobación.']);
   });
 }
