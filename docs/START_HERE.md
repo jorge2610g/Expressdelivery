@@ -112,6 +112,7 @@ Para ir directo a algo concreto, usar el mapa (skill `mapa-codigo`): `python3 sc
 - Las apps del panel y de restaurantes se compilan en su repositorio, al cambiar `.github/release-request.json` en `main` y subir la versión. También solo por orden del propietario.
 - Express Aliados se sube a la Prueba interna con `play-restaurante-subir.yml`, sin pedirle nada más al propietario ni tocar Producción. Al terminar la compilación, quien la genera no espera: GitHub atrasa las revisiones programadas, a veces horas. Cambia `.github/play-restaurante-subir.json` en `main` (ejecución y sha256 del `pedido.json`) y comprueba que diga «está en prueba interna». La revisión programada queda de respaldo.
 - **«Genera APK» es un solo paso** (propietario, 2026-12-27): se genera el APK de cada app que toca el cambio, sin que tenga que nombrarlas. Express y Express Aliados llegan solas a la Prueba interna de Google Play; Express Admin se ofrece como actualización dentro de la propia app (`accion: "apk"` y novedades), no va a Google Play. Producción, actualización crítica y avisos siguen exigiendo una orden aparte.
+- El aviso «Actualización disponible» dentro de la app no se enciende solo: lo activa el propietario en el panel (2026-12-28).
 - Pasar a Producción o Play, marcar la actualización como obligatoria o enviar avisos requiere **otra orden explícita**.
 
 ## 9. Prohibido
