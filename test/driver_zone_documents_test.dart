@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:expressdelivery/driver_document_cards.dart';
+import 'package:expressdelivery/driver_registration_kit.dart';
 import 'package:expressdelivery/driver_documents_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,35 +14,29 @@ Map<String, dynamic> _req(String id, String label, String description) =>
     {'id': id, 'label': label, 'description': description};
 
 DriverDocumentFormSlot _slot(String slot, String label,
-        {String? path,
-        String status = 'Falta cargar',
-        String? reason,
-        VoidCallback? onAction,
-        String? action}) =>
+        {String? path, String? status, String? reason, VoidCallback? onAction}) =>
     DriverDocumentFormSlot(
       slot: slot,
       label: label,
       icon: Icons.credit_card_rounded,
       path: path,
-      statusLabel: status,
-      statusColor: Colors.grey,
+      status: status,
       reason: reason,
-      actionLabel: action ?? (path == null ? 'Subir foto' : 'Reemplazar'),
-      primaryAction: path == null,
       onAction: onAction,
       onView: path == null ? null : () {},
     );
 
-Widget _identityForm(List<DriverDocumentFormSlot> slots) => DriverDocumentForm(
-      title: 'Carné de identidad',
-      description: '',
-      required: true,
-      statusLabel: 'Falta enviar',
-      statusColor: Colors.orange,
-      icon: Icons.badge_outlined,
-      slots: slots,
-      numberController: TextEditingController(),
-      showExpiry: true,
+Widget _identityForm(List<DriverDocumentFormSlot> slots) => SingleChildScrollView(
+      child: DriverDocumentForm(
+        title: 'Carné de identidad',
+        description: '',
+        required: true,
+        state: DriverDocState.missing,
+        slots: slots,
+        faceSlot: 'selfie',
+        numberController: TextEditingController(),
+        showExpiry: true,
+      ),
     );
 
 void main() {
@@ -95,24 +90,24 @@ void main() {
     expect(driverDocNumberLabel('driver_license', null), 'Número del documento');
   });
 
-  testWidgets('el documento de identidad tiene exactamente tres filas', (tester) async {
+  testWidgets('el documento de identidad tiene exactamente tres fotos', (tester) async {
     await tester.pumpWidget(_wrap(_identityForm([
       _slot('front', 'Frente'),
       _slot('back', 'Reverso'),
       _slot('selfie', 'Foto de perfil'),
     ])));
     expect(find.text('Número del documento'), findsOneWidget);
-    expect(find.text('Seleccionar vencimiento'), findsOneWidget);
+    expect(find.text('Elige la fecha'), findsOneWidget);
     expect(find.text('Frente'), findsOneWidget);
     expect(find.text('Reverso'), findsOneWidget);
     expect(find.text('Foto de perfil'), findsOneWidget);
     expect(find.text('Fotografía facial'), findsNothing);
-    expect(find.text('Subir foto'), findsNWidgets(3));
-    expect(find.text('Falta cargar'), findsNWidgets(3));
+    expect(find.byType(DriverPhotoTile), findsNWidgets(3));
+    expect(find.text('Tu foto de perfil'), findsOneWidget);
     expect(find.byType(DriverDocumentForm), findsOneWidget);
   });
 
-  testWidgets('foto de perfil rechazada: Subir de nuevo y el motivo debajo; lo aprobado queda apagado',
+  testWidgets('foto de perfil rechazada: el motivo y «Tomar otra foto»; lo aprobado no se cambia',
       (tester) async {
     var retaken = 0;
     await tester.pumpWidget(_wrap(_identityForm([
@@ -120,21 +115,16 @@ void main() {
       _slot('back', 'Reverso', path: 'u/b.jpg', status: 'Aprobado'),
       _slot('selfie', 'Foto de perfil',
           path: 'u/s.jpg',
-          status: 'Rechazado',
           reason: 'La foto salió borrosa.',
-          action: 'Subir de nuevo',
           onAction: () => retaken++),
     ])));
-    expect(find.text('Subir de nuevo'), findsOneWidget);
-    expect(find.text('Motivo: La foto salió borrosa.'), findsOneWidget);
-    // Frente y reverso: Reemplazar apagado.
-    final replace = tester
-        .widgetList<OutlinedButton>(find.byType(OutlinedButton))
-        .where((b) => b.child is Text && (b.child as Text).data == 'Reemplazar')
-        .toList();
-    expect(replace.length, 2);
-    expect(replace.every((b) => b.onPressed == null), isTrue);
-    await tester.tap(find.text('Subir de nuevo'));
+    expect(find.text('La foto salió borrosa.'), findsOneWidget);
+    // Frente y reverso solo se pueden ver.
+    expect(find.text('Ver'), findsNWidgets(3));
+    expect(find.text('Cambiar'), findsNothing);
+    expect(find.text('Tomar otra foto'), findsOneWidget);
+    await tester.ensureVisible(find.text('Tomar otra foto'));
+    await tester.tap(find.text('Tomar otra foto'));
     expect(retaken, 1);
   });
 
@@ -259,9 +249,7 @@ void main() {
         title: 'Licencia',
         description: '',
         required: true,
-        statusLabel: 'Rechazado',
-        statusColor: Colors.red,
-        icon: Icons.badge_outlined,
+        state: DriverDocState.rejected,
         slots: [_slot('front', 'Frente', path: 'x', status: 'En revisión')],
         numberController: TextEditingController(text: '123'),
         numberError: why,

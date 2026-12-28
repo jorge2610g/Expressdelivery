@@ -452,31 +452,32 @@ void main() {
       await tester.tap(find.text('Ahora no'));
       await settle(tester);
       expect(find.byKey(const ValueKey('photo-request-profile')), findsOneWidget);
-      expect(find.text('Subir de nuevo'), findsOneWidget);
+      expect(find.text('Tienes 1 cosa por corregir'), findsOneWidget);
+      expect(find.text('Tomar otra foto'), findsOneWidget);
       expect(find.text('Frente y reverso'), findsOneWidget);
       expect(find.text('Aprobado'), findsOneWidget);
       expect(find.text('Corregir'), findsNothing);
       await close(tester);
     });
 
-    testWidgets('desde el carnet aprobado, «Subir de nuevo» abre la pantalla que guarda la foto',
+    testWidgets('desde el carnet aprobado, «Tomar otra foto» abre la pantalla que guarda la foto',
         (tester) async {
       identity(sides: 'approved', face: 'rejected');
       await open(tester, focus: 'identity');
-      expect(find.text('Motivo: $why'), findsOneWidget);
-      expect(find.text('Rechazado'), findsOneWidget); // solo la foto, no el carnet
-      await press(tester, find.text('Subir de nuevo'));
-      expect(find.text('Revisión independiente'), findsOneWidget);
+      expect(find.text(why), findsOneWidget);
+      expect(find.text('Rechazado'), findsNothing); // solo la foto, no el carnet
+      await press(tester, find.text('Tomar otra foto'));
+      expect(find.textContaining('Se revisa aparte'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Tomar otra foto'), findsOneWidget);
       await close(tester);
     });
 
-    testWidgets('carnet rechazado: el motivo ocupa el ancho y los botones van debajo', (tester) async {
+    testWidgets('carnet rechazado: en pantalla angosta el motivo ocupa el ancho y los botones van debajo', (tester) async {
       identity(sides: 'rejected', face: 'pending');
       await open(tester, focus: 'identity', size: const Size(320, 1200));
-      final reason = find.text('Motivo: $notDoc').first;
+      final reason = find.text(notDoc).first;
       expect(tester.getSize(reason).width, greaterThan(150));
-      expect(tester.getTopLeft(find.text('Subir de nuevo').first).dy,
+      expect(tester.getTopLeft(find.text('Tomar otra foto').first).dy,
           greaterThan(tester.getBottomLeft(reason).dy));
       expect(find.text('Vencimiento (opcional)'), findsOneWidget);
       expect(find.text('Guardar documentos'), findsOneWidget);

@@ -1,15 +1,11 @@
 import 'package:flutter/material.dart';
 
 import 'design/passenger_palette.dart';
-import 'driver_document_preview.dart';
 import 'driver_page_kit.dart';
+import 'driver_registration_kit.dart';
 
 /// Estado visible de un documento del conductor.
 enum DriverDocState { missing, pending, approved, rejected }
-
-const Color _kApproved = Color(0xFF067647);
-const Color _kRejected = Color(0xFFB42318);
-const Color _kPending = Color(0xFFB54708);
 
 String _s(dynamic v) => v?.toString().trim() ?? '';
 
@@ -85,14 +81,6 @@ String driverDocStateLabel(DriverDocState state) => switch (state) {
       DriverDocState.rejected => 'Rechazado',
     };
 
-Color driverDocStateColor(DriverDocState state, [Color? missing]) =>
-    switch (state) {
-      DriverDocState.missing => missing ?? const Color(0xFF475467),
-      DriverDocState.pending => _kPending,
-      DriverDocState.approved => _kApproved,
-      DriverDocState.rejected => _kRejected,
-    };
-
 /// Estado de un documento que pide la zona según la fila guardada (o ninguna).
 DriverDocState driverRequirementState(Map<String, dynamic>? document) {
   if (document == null) return DriverDocState.missing;
@@ -109,17 +97,14 @@ DriverDocState driverRequirementState(Map<String, dynamic>? document) {
 bool driverNumberFix(dynamic part) =>
     part is Map && part['fix'] == 'number' && _s(part['status']) == 'rejected';
 
-/// Fila de foto del formulario de un documento.
+/// Una foto del formulario de un documento.
 class DriverDocumentFormSlot {
   const DriverDocumentFormSlot({
     required this.slot,
     required this.label,
     required this.icon,
     required this.path,
-    required this.statusLabel,
-    required this.statusColor,
-    required this.actionLabel,
-    required this.primaryAction,
+    this.status,
     this.reason,
     this.onAction,
     this.onView,
@@ -129,10 +114,11 @@ class DriverDocumentFormSlot {
   final String label;
   final IconData icon;
   final String? path;
-  final String statusLabel;
-  final Color statusColor;
-  final String actionLabel;
-  final bool primaryAction;
+
+  /// «Aprobado», «En revisión»…; `null` si falta la foto.
+  final String? status;
+
+  /// Por qué se rechazó; `null` si no está rechazada.
   final String? reason;
   final VoidCallback? onAction;
   final VoidCallback? onView;
@@ -148,17 +134,24 @@ String driverDocNumberLabel(String code, String? country) {
   return policy ? 'Número de póliza' : 'Número del documento';
 }
 
-/// Formulario único de un documento: título, estado, número, vencimiento y
-/// filas de fotos. Lo usan la cédula/carné, la licencia, el SOA y los demás.
+/// Tono de la etiqueta de estado de un documento.
+DriverTone driverDocStateTone(DriverDocState state) => switch (state) {
+      DriverDocState.missing => DriverTone.off,
+      DriverDocState.pending => DriverTone.wait,
+      DriverDocState.approved => DriverTone.ok,
+      DriverDocState.rejected => DriverTone.bad,
+    };
+
+/// Formulario único de un documento, con las mismas piezas del registro: título y
+/// estado, número, fotos y vencimiento. Lo usan la cédula/carné, la licencia, el
+/// SOA y los demás. La foto de perfil va aparte, abajo y más grande.
 class DriverDocumentForm extends StatelessWidget {
   const DriverDocumentForm({
     super.key,
     required this.title,
     required this.description,
     required this.required,
-    required this.statusLabel,
-    required this.statusColor,
-    required this.icon,
+    required this.state,
     required this.slots,
     this.numberController,
     this.numberLabel = 'Número del documento',
@@ -170,18 +163,14 @@ class DriverDocumentForm extends StatelessWidget {
     this.expiryRequired = true,
     this.onPickExpiry,
     this.docReason,
-    this.lockedNote,
+    this.faceSlot,
     this.extra = const <Widget>[],
-    this.borderColor,
-    this.fillColor,
   });
 
   final String title;
   final String description;
   final bool required;
-  final String statusLabel;
-  final Color statusColor;
-  final IconData icon;
+  final DriverDocState state;
   final List<DriverDocumentFormSlot> slots;
   final TextEditingController? numberController;
   final String numberLabel;
@@ -195,148 +184,109 @@ class DriverDocumentForm extends StatelessWidget {
   final bool expiryRequired;
   final VoidCallback? onPickExpiry;
   final String? docReason;
-  final String? lockedNote;
+
+  /// La parte que es la foto de perfil del conductor.
+  final String? faceSlot;
   final List<Widget> extra;
-  final Color? borderColor;
-  final Color? fillColor;
+
+  Widget _tile(DriverDocumentFormSlot s, {double photoSize = 66}) => DriverPhotoTile(
+        key: ValueKey('driver-photo-${s.slot}'),
+        label: s.label,
+        icon: s.icon,
+        path: s.path,
+        status: s.status,
+        problem: s.reason,
+        photoSize: photoSize,
+        onTap: s.onAction,
+        onView: s.onView,
+      );
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final accent = PassengerPalette.accent(context);
+    InputDecoration field(String label, IconData icon) =>
+        driverFieldDecoration(context, label)
+            .copyWith(prefixIcon: Icon(icon, color: accent), errorMaxLines: 4);
     final now = DateTime.now();
-    final days = expiry == null
+    final date = expiry;
+    final days = date == null
         ? null
-        : DateTime(expiry!.year, expiry!.month, expiry!.day)
+        : DateTime(date.year, date.month, date.day)
             .difference(DateTime(now.year, now.month, now.day))
             .inDays;
-    final warning = days == null
-        ? scheme.primary
-        : days < 0
-            ? _kRejected
-            : days <= 30
-                ? _kPending
-                : _kApproved;
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        border: borderColor == null ? null : Border.all(color: borderColor!),
-        color: fillColor ?? PassengerPalette.surface(context),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                backgroundColor: statusColor.withValues(alpha: .12),
-                child: Icon(icon, color: statusColor),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        style: const TextStyle(fontWeight: FontWeight.w900)),
-                    if (description.isNotEmpty)
-                      Text(description,
-                          style: TextStyle(color: scheme.onSurfaceVariant)),
-                  ],
-                ),
-              ),
-              if (required) const DriverChip('Obligatorio', tone: DriverTone.off),
-            ],
+    final sides = [for (final s in slots) if (s.slot != faceSlot) s];
+    final face = slots.where((s) => s.slot == faceSlot).firstOrNull;
+    // Con un motivo que leer y poco ancho, una foto debajo de la otra.
+    final stacked = MediaQuery.sizeOf(context).width < 360 &&
+        sides.any((s) => (s.reason ?? '').isNotEmpty);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DriverStepHeading(
+          required ? title : '$title (opcional)',
+          text: description.isEmpty ? null : description,
+          trailing:
+              DriverChip(driverDocStateLabel(state), tone: driverDocStateTone(state)),
+        ),
+        if (docReason != null && docReason!.isNotEmpty) ...[
+          DriverBanner(
+            tone: DriverTone.bad,
+            icon: Icons.error_outline_rounded,
+            title: 'Hay que corregirlo',
+            text: docReason,
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Icon(Icons.circle, size: 8, color: statusColor),
-              const SizedBox(width: 6),
-              Text(statusLabel,
-                  style: TextStyle(
-                      color: statusColor,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900)),
-            ],
-          ),
-          if (docReason != null && docReason!.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: scheme.errorContainer,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text('Motivo: $docReason',
-                  style: TextStyle(
-                      color: scheme.onErrorContainer,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700)),
-            ),
-          ],
-          if (lockedNote != null) ...[
-            const SizedBox(height: 8),
-            Text(lockedNote!,
-                style: TextStyle(
-                    color: scheme.onSurface,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700)),
-          ],
-          if (numberController != null) ...[
-            const SizedBox(height: 12),
-            TextField(
-              key: const Key('document-number-field'),
-              controller: numberController,
-              readOnly: numberReadOnly,
-              onChanged: numberReadOnly ? null : onNumberChanged,
-              decoration: InputDecoration(
-                labelText: numberLabel,
-                helperText: numberReadOnly ? 'Aprobado · solo lectura' : null,
-                errorText: numberError,
-                errorMaxLines: 4,
-              ),
-            ),
-          ],
-          ...extra,
-          if (showExpiry) ...[
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              key: const Key('document-expiry-button'),
-              onPressed: onPickExpiry,
-              icon: Icon(days != null && days < 0
-                  ? Icons.error_rounded
-                  : Icons.event_available_outlined),
-              label: Text(expiry == null
-                  ? expiryRequired
-                      ? 'Seleccionar vencimiento'
-                      : 'Vencimiento (opcional)'
-                  : days! < 0
-                      ? 'Vencido: ${expiry!.day}/${expiry!.month}/${expiry!.year}'
-                      : days <= 30
-                          ? 'Vence en $days días · ${expiry!.day}/${expiry!.month}/${expiry!.year}'
-                          : 'Vence: ${expiry!.day}/${expiry!.month}/${expiry!.year}'),
-              style: OutlinedButton.styleFrom(foregroundColor: warning),
-            ),
-          ],
-          const SizedBox(height: 10),
-          for (final s in slots)
-            DriverDocumentSlotRow(
-              key: ValueKey('slot-row-${s.slot}'),
-              label: s.label,
-              path: s.path,
-              emptyIcon: s.icon,
-              statusLabel: s.statusLabel,
-              statusColor: s.statusColor,
-              reason: s.reason,
-              actionLabel: s.actionLabel,
-              primaryAction: s.primaryAction,
-              onAction: s.onAction,
-              onView: s.onView,
-            ),
+          const SizedBox(height: 12),
         ],
-      ),
+        if (numberController != null) ...[
+          TextField(
+            key: const Key('document-number-field'),
+            controller: numberController,
+            readOnly: numberReadOnly,
+            onChanged: numberReadOnly ? null : onNumberChanged,
+            decoration: field(numberLabel, Icons.badge_rounded).copyWith(
+              errorText: numberError,
+              suffixIcon: numberReadOnly
+                  ? Icon(Icons.lock_outline_rounded,
+                      size: 20,
+                      color: PassengerPalette.muted(context),
+                      semanticLabel: 'Aprobado, solo lectura')
+                  : null,
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        for (var i = 0; i < sides.length; i += stacked ? 1 : 2) ...[
+          DriverPair(_tile(sides[i]),
+              !stacked && i + 1 < sides.length ? _tile(sides[i + 1]) : null),
+          const SizedBox(height: 10),
+        ],
+        if (showExpiry)
+          InkWell(
+            key: const Key('document-expiry-button'),
+            borderRadius: BorderRadius.circular(18),
+            onTap: onPickExpiry,
+            child: InputDecorator(
+              decoration: field(
+                      expiryRequired ? 'Vencimiento' : 'Vencimiento (opcional)',
+                      Icons.event_rounded)
+                  .copyWith(
+                errorText: days != null && days < 0 ? 'Está vencido' : null,
+                helperText: days != null && days >= 0 && days <= 30
+                    ? 'Vence en $days días'
+                    : null,
+              ),
+              child: Text(date == null
+                  ? 'Elige la fecha'
+                  : '${date.day.toString().padLeft(2, '0')}/'
+                      '${date.month.toString().padLeft(2, '0')}/${date.year}'),
+            ),
+          ),
+        ...extra,
+        if (face != null) ...[
+          const DriverStepHeading('Tu foto de perfil', text: driverFacePhotoText),
+          _tile(face, photoSize: 112),
+        ],
+      ],
     );
   }
 }

@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'driver_notice_sheet.dart';
 import 'driver_page_kit.dart';
 import 'driver_photo_upload.dart';
+import 'driver_registration_kit.dart';
 import 'driver_registration_status_watcher.dart';
 import 'driver_setup.dart';
 import 'services/express_service.dart';
@@ -447,13 +448,15 @@ class _DriverVehiclePhotoPageState extends State<DriverVehiclePhotoPage> {
         ),
       ),
       children: [
-        DriverBanner(
-          tone: DriverTone.wait,
-          icon: Icons.photo_camera_outlined,
-          title: 'Necesitamos otra foto de tu vehículo',
-          text: widget.reason.isEmpty ? null : 'Motivo: ${widget.reason}',
+        const DriverStepTitle('Foto de tu vehículo',
+            'Necesitamos otra foto. Los datos de tu vehículo no cambian.'),
+        DriverPhotoTile(
+          label: 'Foto del vehículo',
+          icon: Icons.photo_camera_rounded,
+          path: null,
+          problem: widget.reason.isEmpty ? null : widget.reason,
+          onTap: _busy ? null : _take,
         ),
-        const SizedBox(height: 14),
         DriverSheetCard(
           children: [
             for (final (label, key) in const [

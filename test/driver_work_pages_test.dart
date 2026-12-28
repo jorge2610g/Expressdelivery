@@ -177,7 +177,7 @@ void main() {
       expect(find.text('Tus documentos siguen en revisión'), findsNothing);
       expect(find.text('Ponte una polera o camisa.'), findsOneWidget);
       expect(find.text('Frente y reverso'), findsOneWidget);
-      await tester.tap(find.text('Subir de nuevo'));
+      await tester.tap(find.text('Tomar otra foto'));
       expect(opened, ['profile']);
       await page(const [], license: 'rejected');
       expect(find.text('Tus documentos siguen en revisión'), findsNothing);
@@ -211,7 +211,8 @@ void main() {
         ),
       );
       expect(find.text('Rechazado: reverso'), findsOneWidget);
-      expect(find.text('Rechazado: está borrosa'), findsOneWidget);
+      expect(find.text('está borrosa'), findsOneWidget);
+      expect(find.text('Tienes 2 cosas por corregir'), findsOneWidget);
       expect(find.text('Subir de nuevo'), findsOneWidget);
       expect(find.text('Documento vencido'), findsOneWidget);
     });

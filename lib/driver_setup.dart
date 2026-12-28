@@ -1421,48 +1421,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
               ? 'Buscamos tu ciudad con el GPS, solo para este registro. Si no es la correcta, cámbiala.'
               : 'Buscamos tu ciudad con el GPS. Si no es la correcta, cámbiala.',
         ),
-        DropdownButtonFormField<String>(
-          key: ValueKey('driver-country-$countryCode'),
-          value: countryCode,
-          isExpanded: true,
-          decoration: _field('País', Icons.public_rounded),
-          items: [
-            for (final row in countries)
-              DropdownMenuItem<String>(
-                value: row['code']?.toString(),
-                child: Text(row['name']?.toString() ?? row['code'].toString()),
-              ),
-          ],
-          onChanged: saving ? null : _selectCountry,
-        ),
-        const SizedBox(height: 10),
-        DropdownButtonFormField<String>(
-          key: ValueKey('driver-zone-$zoneId'),
-          value: zoneId,
-          isExpanded: true,
-          decoration: _field('Ciudad', Icons.location_city_rounded),
-          hint: const Text('Elige tu ciudad'),
-          items: [
-            for (final row in zones)
-              DropdownMenuItem<String>(
-                value: row['id']?.toString(),
-                child: Text(row['city']?.toString() ?? row['name'].toString()),
-              ),
-          ],
-          onChanged: countryCode == null || saving ? null : _selectZone,
-        ),
-        TextButton.icon(
-          onPressed: detecting || saving ? null : () => _detectLocation(),
-          style: TextButton.styleFrom(
-              foregroundColor: PassengerPalette.accent(context)),
-          icon: detecting
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.my_location_rounded, size: 18),
-          label: Text(detecting ? 'Detectando…' : 'Detectar de nuevo'),
-        ),
+        ..._zoneFields(),
         if (!widget.editExisting && zoneId != null && !registrationAllowed)
           _HintCard(
             icon: Icons.location_off_rounded,
@@ -1572,7 +1531,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         const DriverStepHeading(
           'Tu foto de perfil',
           text:
-              'Es una sola foto: con ella verificamos que eres tú y es la que ven los pasajeros.',
+              driverFacePhotoText,
         ),
         DriverPhotoTile(
           key: const ValueKey('driver-photo-selfie'),
@@ -1748,9 +1707,11 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   Widget _focusedProfilePhotoStep() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const DriverStepTitle('Tu foto de perfil', driverFacePhotoText),
           DriverPhotoTile(
             label: 'Foto de perfil',
             icon: Icons.face_rounded,
+            photoSize: 160,
             path: _photoRequest == null || _newProfilePhoto
                 ? profilePhotoPath
                 : null,
@@ -1760,76 +1721,71 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
             onTap: saving ? null : _pickProfilePhoto,
           ),
           const SizedBox(height: 12),
-          const _HintCard(
+          const _InfoLine(
             icon: Icons.info_outline_rounded,
-            title: 'Revisión independiente',
-            text: 'La foto de perfil se revisa por separado. El frente y reverso '
-                'de tu documento conservan sus aprobaciones.',
+            text: 'Se revisa aparte: el frente y el reverso de tu documento '
+                'conservan su aprobación.',
           ),
         ],
       );
 
-  Widget _focusedLocationStep() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _HintCard(
-          icon: Icons.public_rounded,
-          title: 'País y zona de trabajo',
-          text:
-              'Si cambias de país o ciudad, tu cuenta de conductor volverá a revisión antes de recibir solicitudes.',
-          action: TextButton.icon(
-            onPressed: detecting ? null : () => _detectLocation(),
-            icon: detecting
-                ? const SizedBox.square(
-                    dimension: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.gps_fixed_rounded),
-            label: Text(detecting ? 'Detectando...' : 'Usar mi ubicación'),
-          ),
-        ),
-        const SizedBox(height: 14),
+  /// País, ciudad y «Detectar de nuevo»: igual al registrarse y al cambiar de zona.
+  List<Widget> _zoneFields() => [
         DropdownButtonFormField<String>(
+          key: ValueKey('driver-country-$countryCode'),
           value: countryCode,
-          decoration: const InputDecoration(
-            labelText: 'País',
-            prefixIcon: Icon(Icons.public_rounded),
-          ),
-          items: countries
-              .map(
-                (row) => DropdownMenuItem<String>(
-                  value: row['code']?.toString(),
-                  child: Text(
-                    row['name']?.toString() ?? row['code'].toString(),
-                  ),
-                ),
-              )
-              .toList(),
+          isExpanded: true,
+          decoration: _field('País', Icons.public_rounded),
+          items: [
+            for (final row in countries)
+              DropdownMenuItem<String>(
+                value: row['code']?.toString(),
+                child: Text(row['name']?.toString() ?? row['code'].toString()),
+              ),
+          ],
           onChanged: saving ? null : _selectCountry,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         DropdownButtonFormField<String>(
+          key: ValueKey('driver-zone-$zoneId'),
           value: zoneId,
-          decoration: const InputDecoration(
-            labelText: 'Zona / ciudad',
-            prefixIcon: Icon(Icons.location_city_rounded),
-          ),
-          items: zones
-              .map(
-                (row) => DropdownMenuItem<String>(
-                  value: row['id']?.toString(),
-                  child: Text(
-                    row['city']?.toString() ?? row['name'].toString(),
-                  ),
-                ),
-              )
-              .toList(),
+          isExpanded: true,
+          decoration: _field('Ciudad', Icons.location_city_rounded),
+          hint: const Text('Elige tu ciudad'),
+          items: [
+            for (final row in zones)
+              DropdownMenuItem<String>(
+                value: row['id']?.toString(),
+                child: Text(row['city']?.toString() ?? row['name'].toString()),
+              ),
+          ],
           onChanged: countryCode == null || saving ? null : _selectZone,
         ),
-      ],
-    );
-  }
+        TextButton.icon(
+          onPressed: detecting || saving ? null : () => _detectLocation(),
+          style: TextButton.styleFrom(
+              foregroundColor: PassengerPalette.accent(context)),
+          icon: detecting
+              ? const SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.my_location_rounded, size: 18),
+          label: Text(detecting ? 'Detectando…' : 'Detectar de nuevo'),
+        ),
+      ];
+
+  Widget _focusedLocationStep() => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const DriverStepTitle(
+            '¿Dónde vas a conducir?',
+            'Si cambias de país o ciudad, tu cuenta vuelve a revisión antes de '
+                'recibir solicitudes.',
+          ),
+          ..._zoneFields(),
+        ],
+      );
 
   Widget _focusedDocumentsStep() {
     final targets = _focusedTargets();
@@ -1844,12 +1800,6 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   }
 
   Widget _vehicleStep() {
-    final selectedNames = services
-        .where((e) => selectedServices.contains(e['service_key']?.toString()))
-        .map((e) => _text(e['name']))
-        .where((e) => e.isNotEmpty)
-        .join(', ');
-
     final types = services
         .map((service) => _text(service['vehicle_type']).toLowerCase())
         .where((type) => type.isNotEmpty && type != 'none')
@@ -1861,11 +1811,18 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('¿Qué vehículo vas a ocupar?',
-          style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 6),
-        const Text('Selecciona tu vehículo. Solo recibirás servicios compatibles con tu zona.'),
-        const SizedBox(height: 12),
+        const DriverStepTitle(
+            'Tu vehículo', 'Con estos datos te reconocen los pasajeros.'),
+        if (vehicleType.isNotEmpty && _selectedServicesText.isNotEmpty)
+          DriverSheetCard(children: [
+            DriverRow(
+              icon: _vehicleIcon(vehicleType),
+              title: driverVehicleTypeLabel(vehicleType),
+              value: _selectedServicesText,
+            ),
+          ]),
+        const DriverStepHeading('¿Qué vehículo usas?',
+            text: 'Solo recibirás servicios compatibles con tu zona.'),
         Wrap(
           spacing: 10,
           runSpacing: 8,
@@ -1901,10 +1858,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
           ],
         ),
         if (vehicleType.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text('Servicios que realizarás con este vehículo',
-              style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 7),
+          const DriverStepHeading('Servicios con este vehículo'),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final service in services.where((row) =>
                 _text(row['vehicle_type']).toLowerCase() == vehicleType))
@@ -1918,15 +1872,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
               ),
           ]),
         ],
-        if (selectedNames.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          _HintCard(
-            icon: _vehicleIcon(vehicleType),
-            title: 'Vehículo para ' + selectedNames,
-            text: 'Estos servicios están habilitados en tu zona.',
-          ),
-        ],
-        const SizedBox(height: 12),
+        const DriverStepHeading('Datos del vehículo'),
         _vehicleFields(),
       ],
     );
@@ -2307,7 +2253,6 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   ) {
     final id = requirement['id']?.toString() ?? '';
     final draft = _documents.putIfAbsent(id, () => _DocumentDraft(id));
-    final scheme = Theme.of(context).colorScheme;
     final locked = draft.approved && !draft.renewalRequested;
     final identity = _identityRequirement(requirement);
     final specs = _slotSpecs(requirement);
@@ -2331,7 +2276,6 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
             : (draft.pending || anyPending)
                 ? DriverDocState.pending
                 : DriverDocState.missing;
-    final tone = driverDocStateColor(overall, scheme.onSurfaceVariant);
     final showExpiry = _needsExpiry(requirement) ||
         draft.expiryDate != null ||
         (identity && !locked);
@@ -2342,22 +2286,19 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
           final path = _shownSlotPath(requirement, draft, spec.$1);
           final has = path != null && path.isNotEmpty;
           final state = states[spec.$1] ?? 'missing';
-          final look = _slotLook(state);
           final rejected = state == 'rejected';
+          final reason = reasons[spec.$1] ?? '';
           return DriverDocumentFormSlot(
             slot: spec.$1,
             label: spec.$2,
             icon: spec.$3,
             path: path,
-            statusLabel: look.$1,
-            statusColor: look.$2,
-            reason: rejected ? reasons[spec.$1] : null,
-            actionLabel: !has
-                ? 'Subir foto'
-                : rejected
-                    ? 'Subir de nuevo'
-                    : 'Reemplazar',
-            primaryAction: !has || rejected,
+            status: !has || rejected ? null : _slotLook(state).$1,
+            reason: !rejected
+                ? null
+                : reason.isEmpty
+                    ? 'Rechazada. Toma otra foto.'
+                    : reason,
             onAction: !has
                 ? (saving ? null : () => _pickDocument(requirement, spec.$1))
                 : _slotReplaceBlocked(draft, state) &&
@@ -2372,18 +2313,18 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
           );
         }(),
     ];
+    final description = _text(requirement['description']);
     return DriverDocumentForm(
       key: ValueKey('document-form-$id'),
       title: _text(requirement['label'], 'Documento'),
-      description: _text(requirement['description']),
+      description: locked
+          ? 'Ya fue aprobado. No necesitas volver a cargarlo.'
+          : identity
+              ? ''
+              : description,
       required: requirement['required'] == true,
-      statusLabel: driverDocStateLabel(overall),
-      statusColor: tone,
-      icon: locked
-          ? Icons.verified_rounded
-          : overall == DriverDocState.rejected
-              ? Icons.error_outline_rounded
-              : Icons.badge_outlined,
+      state: overall,
+      faceSlot: identity ? 'selfie' : null,
       slots: slots,
       numberController:
           requirement['require_number'] == true ? draft.number : null,
@@ -2402,19 +2343,6 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       docReason: draft.rejected && !perSlotReason && !specs.any((s) => draft.numberFix(s.$1))
           ? draft.rejectionReason
           : null,
-      lockedNote: locked
-          ? 'Este documento ya fue aprobado. No necesitas volver a cargarlo.'
-          : null,
-      borderColor: overall == DriverDocState.rejected
-          ? scheme.error.withValues(alpha: .55)
-          : locked
-              ? scheme.primary.withValues(alpha: .5)
-              : null,
-      fillColor: locked
-          ? scheme.primaryContainer.withValues(alpha: .28)
-          : overall == DriverDocState.rejected
-              ? scheme.errorContainer.withValues(alpha: .25)
-              : null,
       extra: [
         if (draft.approved &&
             _mayRenew(draft, requirement) &&
@@ -2443,27 +2371,25 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   }
 
   Widget _documentsStep(List<Map<String, dynamic>> source) {
+    final identity = widget.focusSection == 'identity';
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (identity)
+          const DriverStepTitle(
+            'Confirma quién eres',
+            'Tu documento por los dos lados y tu foto de perfil.',
+          )
+        else
+          const DriverStepTitle('Tus documentos', 'Los que pide tu ciudad.'),
         if (documentReviewEnabled)
-          const Padding(
+          const _InfoLine(
             key: Key('document-review-consent'),
-            padding: EdgeInsets.only(bottom: 10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.info_outline, size: 18),
-                SizedBox(width: 8),
-                Expanded(child: Text(documentReviewConsentText)),
-              ],
-            ),
+            icon: Icons.info_outline,
+            text: documentReviewConsentText,
           ),
-        ...source.map(
-          (requirement) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: _documentForm(requirement, source),
-          ),
-        ),
+        for (final requirement in source) _documentForm(requirement, source),
+        const SizedBox(height: 12),
       ],
     );
   }
@@ -3272,13 +3198,11 @@ class _HintCard extends StatelessWidget {
   final IconData icon;
   final String title;
   final String text;
-  final Widget? action;
 
   const _HintCard({
     required this.icon,
     required this.title,
     required this.text,
-    this.action,
   });
 
   @override
@@ -3310,10 +3234,6 @@ class _HintCard extends StatelessWidget {
                     height: 1.35,
                   ),
                 ),
-                if (action != null) ...[
-                  const SizedBox(height: 4),
-                  action!,
-                ],
               ],
             ),
           ),

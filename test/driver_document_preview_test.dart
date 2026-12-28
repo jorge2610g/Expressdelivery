@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:expressdelivery/driver_document_preview.dart';
+import 'package:expressdelivery/driver_registration_kit.dart';
 
 void main() {
   test('solo las imágenes se previsualizan', () {
@@ -84,30 +85,26 @@ void main() {
     expect(replaced, 1);
   });
 
-  testWidgets('fila de documento: aprobado deshabilita Reemplazar', (tester) async {
+  testWidgets('foto aprobada: se puede ver pero no cambiar', (tester) async {
     var views = 0;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: DriverDocumentSlotRow(
-          label: 'Frente del carné',
+        body: DriverPhotoTile(
+          label: 'Frente',
           path: 'u/x/front.pdf',
-          emptyIcon: Icons.credit_card_rounded,
-          statusLabel: 'Aprobado',
-          statusColor: Colors.green,
-          actionLabel: 'Reemplazar',
-          primaryAction: false,
-          onAction: null,
+          icon: Icons.credit_card_rounded,
+          status: 'Aprobado',
+          onTap: null,
           onView: () => views++,
         ),
       ),
     ));
-    expect(find.text('Frente del carné'), findsOneWidget);
+    expect(find.text('Frente'), findsOneWidget);
     expect(find.text('Aprobado'), findsOneWidget);
-    expect(
-        tester.widget<OutlinedButton>(find.byType(OutlinedButton)).onPressed,
-        isNull);
+    expect(find.text('Cambiar'), findsNothing);
     await tester.tap(find.text('Ver'));
-    expect(views, 1);
+    await tester.tap(find.text('Frente'));
+    expect(views, 2);
   });
 
   testWidgets('la miniatura muestra un marcador neutro mientras carga',

@@ -269,7 +269,10 @@ class DriverStepTitle extends StatelessWidget {
 class DriverStepHeading extends StatelessWidget {
   final String title;
   final String? text;
-  const DriverStepHeading(this.title, {super.key, this.text});
+
+  /// A la derecha del título: el estado de un documento.
+  final Widget? trailing;
+  const DriverStepHeading(this.title, {super.key, this.text, this.trailing});
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -277,11 +280,16 @@ class DriverStepHeading extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title,
-                style: TextStyle(
-                    color: PassengerPalette.text(context),
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800)),
+            Row(children: [
+              Expanded(
+                child: Text(title,
+                    style: TextStyle(
+                        color: PassengerPalette.text(context),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800)),
+              ),
+              if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+            ]),
             if (text != null) ...[
               const SizedBox(height: 4),
               Text(text!,
@@ -451,6 +459,9 @@ class DriverOptionCard extends StatelessWidget {
   }
 }
 
+const String driverFacePhotoText = 'Es una sola foto: con ella verificamos que '
+    'eres tú y es la que ven los pasajeros.';
+
 /// Foto por tomar o ya tomada (frente, reverso, perfil).
 class DriverPhotoTile extends StatelessWidget {
   final String label;
@@ -463,6 +474,12 @@ class DriverPhotoTile extends StatelessWidget {
   /// Por qué hay que tomarla otra vez.
   final String? problem;
   final VoidCallback? onTap;
+
+  /// Ver la foto grande. Si no se puede cambiar, también se abre al tocar la pieza.
+  final VoidCallback? onView;
+
+  /// La foto de perfil va sola y se muestra más grande.
+  final double photoSize;
   final DriverDocumentUrlResolver? resolver;
 
   const DriverPhotoTile({
@@ -473,11 +490,26 @@ class DriverPhotoTile extends StatelessWidget {
     this.status,
     this.problem,
     required this.onTap,
+    this.onView,
+    this.photoSize = 66,
     this.resolver,
   });
 
+  Widget _link(String text, VoidCallback onPressed, Color color) => TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          foregroundColor: color,
+          minimumSize: const Size(48, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+        ),
+        child: Text(text,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+      );
+
   @override
   Widget build(BuildContext context) {
+    final waiting = status == 'En revisión';
     final has = path != null && path!.isNotEmpty;
     final bad = problem != null && problem!.isNotEmpty;
     final accent = PassengerPalette.accent(context);
@@ -501,7 +533,7 @@ class DriverPhotoTile extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: onTap,
+          onTap: onTap ?? onView,
           child: Stack(children: [
             Container(
               width: double.infinity,
@@ -512,7 +544,7 @@ class DriverPhotoTile extends StatelessWidget {
                 children: [
                   if (has)
                     DriverDocumentThumbnail(
-                        path: path, emptyIcon: icon, size: 66, resolver: resolver)
+                        path: path, emptyIcon: icon, size: photoSize, resolver: resolver)
                   else
                     CircleAvatar(
                       radius: 24,
@@ -539,7 +571,16 @@ class DriverPhotoTile extends StatelessWidget {
                         style: TextStyle(
                             color: PassengerPalette.muted(context), fontSize: 13)),
                   ],
-                  if (onTap != null) ...[
+                  if (onView != null)
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      children: [
+                        _link('Ver', onView!, accent),
+                        if (onTap != null)
+                          _link(bad ? 'Tomar otra foto' : 'Cambiar', onTap!, accent),
+                      ],
+                    )
+                  else if (onTap != null) ...[
                     const SizedBox(height: 4),
                     Text(
                         bad
@@ -556,13 +597,15 @@ class DriverPhotoTile extends StatelessWidget {
               ),
             ),
             if (has && !bad)
-              const Positioned(
+              Positioned(
                 right: 8,
                 top: 8,
                 child: CircleAvatar(
                   radius: 12,
-                  backgroundColor: PassengerPalette.green,
-                  child: Icon(Icons.check_rounded, size: 16, color: Colors.white),
+                  backgroundColor:
+                      waiting ? const Color(0xFFB54708) : PassengerPalette.green,
+                  child: Icon(waiting ? Icons.schedule_rounded : Icons.check_rounded,
+                      size: 16, color: Colors.white),
                 ),
               ),
           ]),
