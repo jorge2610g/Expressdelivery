@@ -1,6 +1,6 @@
 # Registro de cambios de Express
 
-- (PR #PENDIENTE) **La selfie de Socure rechazada ya no se ve como foto de perfil antes de enviar el registro.** Completa el arreglo del PR #1303.
+- (PR #1305) **La selfie de Socure rechazada ya no se ve como foto de perfil antes de enviar el registro.** Completa el arreglo del PR #1303.
 - (PR #1304) **Una sola foto del conductor en el panel.** «Foto de perfil» es también la del reconocimiento facial; la «Selfie» del carné ya no sale aparte y se aprueba junto con la de perfil (`20270131000000_una_sola_foto_de_perfil`).
 - (PR #1303) **Didit solo para emergencias y la foto de perfil correcta en el carné.** Un carnet dudoso ya no se manda a Didit a la primera: el conductor lo sube otra vez con el motivo. Didit entra una sola vez si tras 2 repeticiones sigue dudoso o si Gemini no responde. El mismo carnet se puede usar en varias cuentas de Prueba (en Producción sigue bloqueado). En «Documento de identidad», «Foto de perfil» mostraba la selfie de un registro anterior aunque el conductor ya tuviera otra foto aprobada: ahora se ve la actual, en la lista, el visor y el registro.
 - (PR #1302) **«Tienes algo pendiente», ordenado.** La ventana del conductor muestra una fila por documento con su icono, sus partes y el motivo, en vez de un párrafo. Tocar una fila lleva directo a ella y «Corregir ahora», a la primera. Igual en Chile y Bolivia; en Android llega con el próximo APK.
