@@ -702,7 +702,7 @@ Inicio ──(Envíos)──▶ 1 Dirección de entrega ──▶ 2 Vehículo y 
 3. **Datos del paquete** («Detalles de la solicitud»): tres partes que se abren y se cierran:
    - Remitente: nombre y teléfono (obligatorios);
    - Destinatario: nombre y teléfono (obligatorios);
-   - Descripción y fotos (opcional): hasta 4 fotos.
+   - Descripción y fotos (opcional): hasta 4 fotos. **Se toman con la cámara dentro de Express** (`lib/in_app_camera.dart`): «Foto del paquete», botón, «¿Se ve bien la foto?» y «Usar esta foto». Con la cámara del teléfono Android cerraba la app o el navegador al guardar (propietario, 2026-12-28); queda solo como respaldo si la propia no abre.
    - Cada parte completa muestra un visto verde y su resumen. Si falta algo: «Completa remitente y destinatario para el envío.». Volver regresa al precio sin perder lo escrito.
 4. **Punto de recogida:** igual a 4.5, con «Confirma el punto de recogida», «El repartidor recoge el paquete en la calle», marcador «Recogida · …» y botón «Solicitar envío», que es el que envía la solicitud. En la app hoy «Solicitar envío» está en los datos del paquete; aquí pasa a este último paso y allí queda «Continuar».
 5. y 6. **Búsqueda y ofertas:** iguales a 4.6 y 4.7, con «repartidor» en vez de «conductor». Sin sombrilla. El envío va siempre a precio fijo: «Buscando repartidor cerca de ti», «Precio fijo · $ …» y «Cancelar envío». **El mapa y «Cerca de ti» solo muestran vehículos con permiso de envíos para ese paquete** (propietario, 2026-12-28); si no hay ninguno, no se dibuja ninguno.

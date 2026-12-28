@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1319) **Las fotos se toman dentro de Express.** Pedido del propietario, con video: al guardar la foto del paquete se cerraba la app (y la web), porque Android la quitaba de la memoria mientras estaba abierta la cámara del teléfono. Ahora usan la cámara propia: el paquete, la recogida y la entrega, el vehículo, la foto de perfil, la verificación del pasajero y la visita del asesor.
 - (PR #1318) **Prueba: las motos simuladas van al final.** Ya tienen permiso de envíos y salen en el mapa, pero el turno le toca primero a cualquier conductor real.
 - (PR #1317) **Envíos: llegan a quien puede llevarlos y el mapa no engaña.** Un conductor con «Envíos» aprobado no recibía ninguno si nadie marcaba además su vehículo en el panel; ahora vale lo que el vehículo puede llevar y lo apagado en el panel se respeta. En un envío, el mapa muestra solo a quienes pueden tomarlo (permiso, vehículo y plan). La búsqueda a precio fijo dice el monto, «repartidor» y «Cancelar envío».
 - (PR #1317) **Se entra directo al splash.** Pedido del propietario, con video. En modo oscuro la web mostraba una pantalla azul mientras cargaba; ahora la página dibuja el logo desde el primer instante, una sola vez, hasta que el inicio está listo. En Android la ventana de inicio es blanca y sin ícono (desde el próximo APK).

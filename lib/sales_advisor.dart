@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -10,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'design/express_skeleton.dart';
 import 'core/supabase_client.dart';
 import 'sales_code_intake.dart';
+import 'in_app_camera.dart';
 
 /// Asesores de ventas: código del asesor al registrarse, código de
 /// verificación para la persona registrada y portal del asesor.
@@ -427,10 +427,10 @@ class _SalesAdvisorPortalPageState extends State<SalesAdvisorPortalPage> {
     codeController.dispose();
     if (code == null || !mounted) return;
 
-    final photo = await ImagePicker().pickImage(
-      source: ImageSource.camera,
-      maxWidth: 1600,
-      imageQuality: 80,
+    final photo = await takeInAppPhoto(
+      context,
+      title: 'Foto de la visita',
+      hint: 'Que se vea bien el lugar',
     );
     if (photo == null || !mounted) return;
 

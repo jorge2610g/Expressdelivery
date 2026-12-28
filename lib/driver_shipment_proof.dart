@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'driver_service_sheets.dart';
 import 'services/express_service.dart';
+import 'in_app_camera.dart';
 
 /// Las dos fotos de un envío o de un pedido: al recoger y al entregar.
 enum ShipmentPhotoStage { pickup, delivery }
@@ -137,12 +138,14 @@ Future<ShipmentPhotoResult> _captureDriverPhoto(
   final pickup = stage == ShipmentPhotoStage.pickup;
   return captureShipmentPhoto<XFile>(
     // Solo cámara: no se puede elegir una foto de la galería.
-    take: () => ImagePicker().pickImage(
-      source: ImageSource.camera,
-      preferredCameraDevice: CameraDevice.rear,
-      imageQuality: 70,
-      maxWidth: 1600,
-    ),
+    take: () async => context.mounted
+        ? takeInAppPhoto(
+            context,
+            title: pickup ? 'Foto de recogida' : 'Foto de entrega',
+            hint: 'Que se vea el ${order ? 'pedido' : 'paquete'} completo',
+            review: false, // La revisión es la de abajo.
+          )
+        : null,
     review: (photo) async {
       Uint8List? bytes;
       try {

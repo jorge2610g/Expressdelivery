@@ -12,7 +12,6 @@ import 'driver_payment_qr.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -53,6 +52,7 @@ import 'services/express_service.dart';
 import 'design/passenger_palette.dart';
 import 'social_links.dart';
 import 'express_delivery_v2_page.dart' show MarketOrderDetailPage, marketOrderStatusLabel;
+import 'in_app_camera.dart';
 
 part 'driver_money_part.dart';
 part 'driver_profile_part.dart';
@@ -2613,11 +2613,11 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
     final confirm = await showDriverSheet<bool>(context,
         builder: (context) => _driverPhotoIntro(context, problem));
     if (confirm != true || !mounted) return;
-    final file = await ImagePicker().pickImage(
-      source: ImageSource.camera,
-      preferredCameraDevice: CameraDevice.front,
-      maxWidth: 1200,
-      imageQuality: 85,
+    final file = await takeInAppPhoto(
+      context,
+      title: 'Foto de perfil',
+      hint: 'Foto de perfil',
+      kind: DriverCaptureKind.face,
     );
     if (file == null || !mounted) return;
     final bytes = await file.readAsBytes();

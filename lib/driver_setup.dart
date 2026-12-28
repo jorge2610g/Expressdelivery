@@ -1095,7 +1095,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       DriverCaptureKind.face => identity ? 'Foto de perfil' : 'Selfie',
       DriverCaptureKind.documentBack => 'Reverso del documento',
       DriverCaptureKind.documentFront => 'Frente del documento',
-      DriverCaptureKind.document => label,
+      _ => label,
     };
     final prepKind = kind == DriverCaptureKind.documentBack
         ? DriverCaptureKind.documentFront

@@ -32,6 +32,9 @@ enum DriverCaptureKind {
 
   /// Foto de la cara (foto de perfil o selfie).
   face,
+
+  /// Un paquete, un vehículo o un local: la foto entera, sin marco.
+  object,
 }
 
 /// Por debajo de este brillo promedio (0 a 255) la foto se considera oscura.
@@ -79,6 +82,7 @@ Future<XFile?> showDriverGuidedCapture(
   required Future<XFile?> Function(ImageSource source) pickFallback,
   bool showPrep = true,
   bool allowGallery = false,
+  bool review = true,
   ThemeData? theme,
   Future<DriverPhotoVerdict> Function(XFile photo)? check,
 }) {
@@ -93,6 +97,7 @@ Future<XFile?> showDriverGuidedCapture(
           pickFallback: pickFallback,
           showPrep: showPrep,
           allowGallery: allowGallery,
+          review: review,
           check: check,
         );
         return theme == null ? page : Theme(data: theme, child: page);
@@ -118,6 +123,7 @@ class DriverGuidedCapturePage extends StatefulWidget {
     required this.pickFallback,
     this.showPrep = true,
     this.allowGallery = false,
+    this.review = true,
     this.check,
     this.openCamera,
     this.brightnessOf,
@@ -142,6 +148,9 @@ class DriverGuidedCapturePage extends StatefulWidget {
 
   /// Si es falso, no se ofrece elegir de la galería (el pasajero solo toma la foto en el momento).
   final bool allowGallery;
+
+  /// Si es falso, la foto se devuelve apenas se toma: quien llama la revisa.
+  final bool review;
 
   /// Revisa la foto al tocar «Usar esta foto» (foto de perfil del conductor).
   /// Si no cumple, dice por qué y se toma otra. Nulo = no se revisa.
@@ -190,6 +199,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
   bool _torch = false;
 
   bool get _face => widget.kind == DriverCaptureKind.face;
+  bool get _object => widget.kind == DriverCaptureKind.object;
 
   @override
   void initState() {
@@ -216,6 +226,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
 
   void _startAnalysis(DriverCameraSession session) {
     _stopAnalysis();
+    if (_object) return; // Sin marco no hay nada que encuadrar.
     final assistant = CaptureAssistant(face: _face);
     _assistant = assistant;
     _assessment = CaptureAssessment.searching;
@@ -331,7 +342,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
     XFile? file;
     try {
       // Documentos: solo lo que quedó dentro del marco. La selfie queda entera.
-      file = !_face && !_stageSize.isEmpty && !_frameRect.isEmpty
+      file = !_face && !_object && !_stageSize.isEmpty && !_frameRect.isEmpty
           ? await session.captureFramed(stage: _stageSize, frame: _frameRect)
           : await session.capture();
     } catch (_) {
@@ -359,6 +370,10 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
   }
 
   Future<void> _review(XFile file) async {
+    if (!widget.review) {
+      Navigator.of(context).pop(file);
+      return;
+    }
     Uint8List bytes;
     try {
       bytes = await file.readAsBytes();
@@ -435,6 +450,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
       DriverCaptureKind.documentBack => 'Vas a tomar el frente y el reverso.',
       DriverCaptureKind.document => 'Vas a tomar una foto de tu documento.',
       DriverCaptureKind.face => 'Vas a tomarte una foto de frente.',
+      DriverCaptureKind.object => widget.subject,
     };
     final tips = doc
         ? const [
@@ -570,6 +586,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
             'Coloca el frente de tu documento en el marco',
           DriverCaptureKind.documentBack =>
             'Coloca el reverso de tu documento en el marco',
+          DriverCaptureKind.object => widget.subject,
           _ => 'Coloca tu documento en el marco',
         };
 
@@ -661,7 +678,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                         _session!.buildPreview()
                       else
                         const ColoredBox(color: Color(0xFF15151A)),
-                      CustomPaint(
+                      if (!_object) CustomPaint(
                         key: const Key('driver-guided-frame'),
                         painter: _FramePainter(
                           oval: _face,
@@ -669,7 +686,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                           color: accent,
                         ),
                       ),
-                      Positioned(
+                      if (!_object) Positioned(
                         top: 8,
                         left: 12,
                         right: 12,
@@ -909,7 +926,11 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
   Widget _buildReview(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final bytes = _bytes;
-    final question = _face ? '¿Se ve bien tu cara?' : '¿Se lee todo?';
+    final question = _face
+        ? '¿Se ve bien tu cara?'
+        : _object
+        ? '¿Se ve bien la foto?'
+        : '¿Se lee todo?';
     Widget label(String t) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Text(

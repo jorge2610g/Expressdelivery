@@ -1,11 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'passenger_photo.dart';
 import 'passenger_verification.dart';
 import 'whatsapp_verification_gate.dart';
+import 'in_app_camera.dart';
 
 /// Pide al pasajero los pasos pendientes antes de pedir un viaje.
 /// Devuelve true cuando ya no falta ninguno.
@@ -33,14 +33,19 @@ class _PassengerVerificationPageState extends State<PassengerVerificationPage> {
 
   Future<void> _capture(PassengerVerificationStep step) async {
     // Todas las fotos se toman en el momento, con la cámara (sin galería).
-    const source = ImageSource.camera;
-
-    final file = await ImagePicker().pickImage(
-      source: source,
-      imageQuality: 86,
-      maxWidth: 2200,
+    final file = await takeInAppPhoto(
+      context,
+      title: _copy(step).title,
+      hint: _copy(step).title,
+      kind: switch (step) {
+        PassengerVerificationStep.identityFront =>
+          DriverCaptureKind.documentFront,
+        PassengerVerificationStep.identityBack =>
+          DriverCaptureKind.documentBack,
+        _ => DriverCaptureKind.face,
+      },
     );
-    if (file == null) return;
+    if (file == null || !mounted) return;
 
     final extension = passengerImageExtension(file.name);
     if (extension == null) {
