@@ -1,5 +1,5 @@
 {
- "huella": "7edf4fc640b1ebacfc65f2616339db9cf5cf295c2e9edb72e38e05c8f8b7f94d",
+ "huella": "372193aad77628cda1f10e4be80c54abd7b68fc81d88c40734330dc5033d966b",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -3210,6 +3210,9 @@
   "fare_rounding_increment": [
    "fare_rounding_currency_policies"
   ],
+  "fare_rules_seed_preview_v1": [
+   "fare_rules"
+  ],
   "fare_special_zones_check_service": [
    "service_catalog"
   ],
@@ -4898,10 +4901,6 @@
    "ratings",
    "ride_requests",
    "trips"
-  ],
-  "pg_temp.parche": [
-   "marketplace_merchants",
-   "marketplace_orders"
   ],
   "pg_temp.patch_fn": [
    "payment_transactions",
