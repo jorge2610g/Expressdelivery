@@ -2024,10 +2024,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         rows = await widget.service.serviceCatalog(audience: 'passenger');
       }
 
-      final canSendParcel = hasCoordinates &&
-          rows.any((row) =>
-            row['service_key']?.toString() == 'parcel' &&
-            row['enabled'] == true && row['passenger_visible'] == true);
+      final canSendParcel = hasCoordinates && passengerParcelAvailable(rows);
       final visibleServices = rows
           .where((row) =>
               row['passenger_visible'] != false &&
@@ -6550,7 +6547,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         () => runExpressPublishing<Map<String, dynamic>>(
           context,
           () => runWithWhatsAppVerification<Map<String, dynamic>>(context, () => widget.service.createRideRequest(
-          category: category,
+          // Sin viajes en la ciudad, `category` puede ser la de otra ciudad.
+          category: serviceType == 'delivery' && rideServices.isEmpty
+              ? 'motorcycle'
+              : category,
           serviceMode: serviceType == 'delivery' ? 'parcel' : 'taxi',
           parcelKind: serviceType == 'delivery' ? parcelKind : null,
           senderName: serviceType == 'delivery' ? parcelSenderName.text : null,
