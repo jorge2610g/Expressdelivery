@@ -1,5 +1,5 @@
 {
- "huella": "d8d67287a7dac6834d0c5480bf4ade44637a6e5000b3452d11ab7a93c3513e78",
+ "huella": "74070325e023d1868f5f1f58a6392dbea30be2fffc599491f488f8c5d9de08de",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -43,7 +43,16 @@
    "app_social_links"
   ],
   "admin_app_social_links_save_v1": [
-   "app_social_links"
+   "app_social_links",
+   "service_countries",
+   "service_zones"
+  ],
+  "admin_app_social_links_scope_v1": [
+   "admin_users",
+   "app_social_links",
+   "service_countries",
+   "service_zones",
+   "users"
   ],
   "admin_approve_preview_build": [
    "app_release_gate",
@@ -2054,8 +2063,13 @@
   "app_service_catalog": [
    "service_catalog"
   ],
+  "app_social_links_for_zone_v1": [
+   "app_social_links",
+   "service_zones"
+  ],
   "app_social_links_public_v1": [
-   "app_social_links"
+   "driver_profiles",
+   "users"
   ],
   "app_zone_context": [
    "account_runtime_bindings",
@@ -3366,6 +3380,9 @@
   ],
   "guard_marketplace_demo_visibility": [
    "marketplace_demo_restaurants"
+  ],
+  "guard_moto_comfort_window": [
+   "zone_service_catalog_base"
   ],
   "guard_parcel_ride_offer_permission": [
    "ride_requests"
@@ -5886,6 +5903,9 @@
    "zone_service_bar_order"
   ],
   "zone_service_catalog": [
+   "zone_service_catalog_base"
+  ],
+  "zone_service_open_v1": [
    "zone_service_catalog_base"
   ],
   "zone_services_live_touch_v1": [

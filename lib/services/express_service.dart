@@ -14,6 +14,7 @@ import '../core/local_cache.dart';
 import '../map_provider.dart';
 import '../whatsapp_ride_intent.dart';
 import '../live_rows.dart';
+import '../passenger_service_presentation.dart';
 import '../ride_price_mode.dart';
 
 Future<String> _requireReadableRouteAddress({
@@ -2046,14 +2047,11 @@ class ExpressService {
         longitude: pickupLongitude,
       );
 
-      final rawServices = operationalContext['services'];
-      final allowed = rawServices is List &&
-          rawServices.whereType<Map>().any(
-                (service) =>
-                    service['service_key']?.toString() == category &&
-                    service['enabled'] != false &&
-                    service['passenger_visible'] != false,
-              );
+      final allowed = passengerZoneAllowsPublishing(
+        parcel: serviceMode == 'parcel',
+        services: operationalContext['services'],
+        category: category,
+      );
       if (!allowed) {
         final zone = operationalContext['zone'];
         final zoneName = zone is Map

@@ -23,6 +23,30 @@ List<Map<String, dynamic>> expressPassengerServiceCards(
   return cards;
 }
 
+/// La zona ofrece Envíos según `services` del contexto de la zona. Es la única
+/// lectura de este dato: la usan la pantalla y `createRideRequest`.
+bool passengerParcelAvailable(Object? services) =>
+    services is List &&
+    services.whereType<Map>().any((service) =>
+        service['service_key']?.toString() == 'parcel' &&
+        service['enabled'] == true &&
+        service['passenger_visible'] == true);
+
+/// Comprobación previa a publicar la solicitud. Un envío lleva la categoría del
+/// vehículo (p. ej. moto), pero no depende de que ese viaje exista en la zona.
+bool passengerZoneAllowsPublishing({
+  required bool parcel,
+  required Object? services,
+  required String category,
+}) {
+  if (parcel) return passengerParcelAvailable(services);
+  return services is List &&
+      services.whereType<Map>().any((service) =>
+          service['service_key']?.toString() == category &&
+          service['enabled'] != false &&
+          service['passenger_visible'] != false);
+}
+
 /// La zona atiende lo que se pide. Los envíos no dependen de los viajes: una
 /// ciudad puede tener solo Envíos y [rideServices] llega vacío. Con [category]
 /// se exige además que ese servicio de viaje siga disponible.
