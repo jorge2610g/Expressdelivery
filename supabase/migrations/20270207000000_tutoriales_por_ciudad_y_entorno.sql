@@ -7,14 +7,14 @@ alter table public.driver_tutorials add column channel text not null default 'pr
   check (channel in ('preview','production'));
 
 -- Lo que cada conductor ve y completó hoy, para comprobar al final que no cambia.
-create temp table tutorial_antes as
+create temp table tutorial_antes on commit drop as
 select d.id, count(*) as videos, count(*) filter (where v.completed) as completos, count(v.user_id) as vistos
 from public.driver_profiles d
 join public.driver_tutorials t on cardinality(t.zone_ids) = 0 or d.zone_id = any(t.zone_ids)
 left join public.driver_tutorial_views v on v.tutorial_id = t.id and v.user_id = d.id
 where d.zone_id is not null group by d.id;
 
-create temp table tutorial_copias as
+create temp table tutorial_copias on commit drop as
 select t.id as origen, z.id as zona, e.channel,
        case when row_number() over (partition by t.id order by (e.channel = 'production') desc,
               (select count(*) from public.driver_profiles d where d.zone_id = z.id) desc, z.id) = 1
@@ -51,7 +51,6 @@ begin
     where (a.videos, a.completos, a.vistos) is distinct from (b.videos, b.completos, b.vistos)
   ) then raise exception 'Algún conductor perdería videos o avance'; end if;
 end $$;
-drop table tutorial_antes, tutorial_copias;
 
 alter table public.driver_tutorials alter column zone_ids drop default;
 alter table public.driver_tutorials add constraint driver_tutorials_una_ciudad check (cardinality(zone_ids) = 1);
