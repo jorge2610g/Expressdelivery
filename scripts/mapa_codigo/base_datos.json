@@ -1,5 +1,5 @@
 {
- "huella": "4b60e6fd982f33975532a486f87b1c93910b831bb05b8f30e3569f8eac0a4681",
+ "huella": "c88da3924807638c8a0ce6c188972b741ceab6b0c5ba12d5d1f7882de37d05d5",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -1432,7 +1432,6 @@
    "sales_verification_codes"
   ],
   "admin_save_driver_tutorial_v1": [
-   "driver_tutorial_views",
    "driver_tutorials",
    "service_zones"
   ],
