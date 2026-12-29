@@ -12,7 +12,7 @@ def() { python3 -I "$aqui/../formas_de_pedir/extraer.py" "$m/$1" "$2"; }
   def 20261218010000_zone_service_catalog_per_environment.sql admin_zone_service_list_env_v1
   def 20261218010000_zone_service_catalog_per_environment.sql admin_set_zone_service_env_v1
   cat "$aqui/antes.sql"
-  cat "$m/20270210000000_envios_encendidos_llegan_a_todos.sql"
+  cat "$m/20270210000000_servicios_sin_marca_oculta.sql"
   cat "$aqui/despues.sql"
 } > "$d/todo.sql"
 chmod 644 "$d/todo.sql"
