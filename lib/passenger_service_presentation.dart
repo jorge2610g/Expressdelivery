@@ -23,6 +23,22 @@ List<Map<String, dynamic>> expressPassengerServiceCards(
   return cards;
 }
 
+/// La zona atiende lo que se pide. Los envíos no dependen de los viajes: una
+/// ciudad puede tener solo Envíos y [rideServices] llega vacío. Con [category]
+/// se exige además que ese servicio de viaje siga disponible.
+bool passengerZoneTakesRequest({
+  required bool parcel,
+  required bool parcelAvailable,
+  required List<Map<String, dynamic>> rideServices,
+  String? category,
+}) {
+  if (parcel) return parcelAvailable;
+  if (category == null) return rideServices.isNotEmpty;
+  return rideServices.any((service) =>
+      service['service_key']?.toString() == category &&
+      service['coming_soon'] != true);
+}
+
 String expressSelectedPassengerServiceKey(String serviceType, String category) =>
     serviceType == 'delivery' ? 'parcel' : category;
 

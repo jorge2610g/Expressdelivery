@@ -50,4 +50,34 @@ void main() {
     expect(expressDemandMultiplierBadge(double.nan), 'Demanda x1');
     expect(expressDemandMultiplierBadge(0), 'Demanda x1');
   });
+
+  test('una ciudad con solo Envíos acepta el envío y no el viaje', () {
+    bool takes({required bool parcel, bool on = true, String? category}) =>
+        passengerZoneTakesRequest(
+          parcel: parcel,
+          parcelAvailable: on,
+          rideServices: const [],
+          category: category,
+        );
+    expect(takes(parcel: true), isTrue);
+    expect(takes(parcel: true, category: 'motorcycle'), isTrue);
+    expect(takes(parcel: true, on: false), isFalse);
+    expect(takes(parcel: false), isFalse);
+    expect(takes(parcel: false, category: 'motorcycle'), isFalse);
+  });
+
+  test('un viaje exige que su categoría siga disponible', () {
+    bool ride(String category) => passengerZoneTakesRequest(
+          parcel: false,
+          parcelAvailable: true,
+          rideServices: const [
+            {'service_key': 'motorcycle'},
+            {'service_key': 'motorcycle_comfort', 'coming_soon': true},
+          ],
+          category: category,
+        );
+    expect(ride('motorcycle'), isTrue);
+    expect(ride('motorcycle_comfort'), isFalse);
+    expect(ride('economy'), isFalse);
+  });
 }
