@@ -92,6 +92,15 @@ class MerchantSettlementCard extends StatelessWidget {
     final currency = view['currency']?.toString() ?? 'CLP';
     final cash = view['collector'] == 'driver';
     final merchant = view['collector'] == 'merchant';
+    // Cobro dividido por Mercado Pago: Express ya tiene su parte y le paga al repartidor.
+    if (view['collector'] == 'express') {
+      return const Padding(
+        key: ValueKey('merchant-settlement-card'),
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: Text('Pagado con Mercado Pago. No le pagues al repartidor: le paga Express.',
+            style: TextStyle(fontWeight: FontWeight.w700)),
+      );
+    }
     if (!cash && !merchant) return const SizedBox.shrink();
     final amount = cash
         ? view['merchant_receives_from_driver']
@@ -297,6 +306,16 @@ class _DriverSettlementCardState extends State<DriverSettlementCard> {
     final pay = settlementMoney(_view['merchant_receives_from_driver'], currency);
     final get = settlementMoney(_view['merchant_pays_driver'], currency);
     final total = settlementMoney(_view['total'], currency);
+    if (_view['collector'] == 'express') {
+      return Padding(
+        key: const ValueKey('driver-settlement-card'),
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+            'Express te paga: ${settlementMoney(_view['express_pays_driver'], currency)}. '
+            'No cobres al cliente ni al local.',
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+      );
+    }
     if (!cash && !merchant) return const SizedBox.shrink();
     return Container(
       key: const ValueKey('driver-settlement-card'),

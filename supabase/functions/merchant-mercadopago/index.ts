@@ -1,7 +1,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { last4, sanitizeToken, validateAccount } from '../_shared/merchant_mp.ts';
+import { authorizationUrl, newState, stateHash } from '../_shared/merchant_mp_oauth.ts';
 
-// Mercado Pago conectado por local (verify_jwt = true). Acciones: connect, disconnect, status.
+// Mercado Pago conectado por local (verify_jwt = true). Acciones: connect, disconnect, status, oauth_start.
 // El token se valida contra Mercado Pago y se guarda cifrado en Vault vía service_*; nunca se devuelve.
 
 const corsHeaders = {
@@ -61,10 +62,11 @@ Deno.serve(async (req: Request) => {
         p_merchant_id: merchantId, p_channel: channel,
       });
       if (error) return json({error: 'No autorizado'}, 403);
-      return json({ok: true, ...(data || {})});
+      return json({ok: true, ...(data || {}), oauth_available: !!(
+        Deno.env.get('MP_MARKETPLACE_CLIENT_ID') && Deno.env.get('MP_MARKETPLACE_CLIENT_SECRET'))});
     }
 
-    if (action !== 'connect' && action !== 'disconnect') {
+    if (action !== 'connect' && action !== 'disconnect' && action !== 'oauth_start') {
       return json({error: 'Acción no válida'}, 400);
     }
 
@@ -83,6 +85,19 @@ Deno.serve(async (req: Request) => {
 
     const currency = String(auth.currency_code || '');
     if (currency !== 'CLP') return json({error: 'Mercado Pago no está disponible en tu zona'}, 409);
+    if (action === 'oauth_start') {
+      const clientId = Deno.env.get('MP_MARKETPLACE_CLIENT_ID') || '';
+      if (!clientId || !Deno.env.get('MP_MARKETPLACE_CLIENT_SECRET')) {
+        return json({error: 'La conexión todavía no está lista'}, 503);
+      }
+      const state = newState();
+      const {error} = await admin.rpc('service_marketplace_merchant_mp_state_create', {
+        p_state_hash: await stateHash(state), p_merchant_id: merchantId, p_user_id: userData.user.id,
+      });
+      if (error) throw error;
+      return json({ok: true, url: authorizationUrl(clientId, state)});
+    }
+
     const token = sanitizeToken(body.access_token);
     if (!token) return json({error: 'La clave de Mercado Pago no es válida'}, 400);
 

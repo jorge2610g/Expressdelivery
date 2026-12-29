@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'design/express_skeleton.dart';
 import 'core/runtime_channel.dart';
@@ -32,7 +33,8 @@ class RestaurantPaymentsPage extends StatefulWidget {
   State<RestaurantPaymentsPage> createState() => _RestaurantPaymentsPageState();
 }
 
-class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
+class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage>
+    with WidgetsBindingObserver {
   late final ExpressService _service = widget.service ?? ExpressService();
   Map<String, dynamic>? _data;
   String? _error;
@@ -43,6 +45,7 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _mpToken.dispose();
     super.dispose();
   }
@@ -50,10 +53,19 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (widget.debugMpStatus != null) _mp = widget.debugMpStatus!;
     if (widget.debugData != null) {
       _data = widget.debugData;
     } else {
+      _load();
+    }
+  }
+
+  // Al volver de autorizar en Mercado Pago se muestra la cuenta conectada.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && widget.debugData == null && !_saving) {
       _load();
     }
   }
@@ -459,6 +471,18 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
     }, ok: 'Mercado Pago conectado.');
   }
 
+  Future<void> _mpAuthorize() async {
+    await _run(() async {
+      final url = Uri.tryParse(
+          await _service.marketplaceMerchantMpAuthorizeUrl(widget.merchantId));
+      if (url == null || url.scheme != 'https' ||
+          !await launchUrl(url,
+              mode: LaunchMode.externalApplication, webOnlyWindowName: '_self')) {
+        _snack('No se pudo abrir Mercado Pago. Intenta de nuevo.');
+      }
+    });
+  }
+
   Future<void> _mpDisconnect() async {
     final s = _map('settings');
     final only = s['cash_enabled'] != true && s['transfer_enabled'] == false;
@@ -491,7 +515,10 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
     final connected = _mp['connected'] == true;
     final nickname = _mp['nickname']?.toString() ?? '';
     final last4 = _mp['last4']?.toString() ?? '';
-    final showForm = _canEdit && (!connected || _mpChanging);
+    // Con la aplicación Express Marketplace lista, se autoriza en vez de pegar una clave.
+    final oauth = _mp['oauth_available'] == true;
+    final authorized = connected && _mp['connection_type'] == 'oauth';
+    final showForm = !oauth && _canEdit && (!connected || _mpChanging);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Container(
@@ -509,9 +536,13 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
                 style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
             Text(
-              connected
-                  ? 'Cuenta conectada · ****$last4${nickname.isEmpty ? '' : ' · $nickname'}'
-                  : 'Cobra con tu propia cuenta: el cliente te paga directo a ti.',
+              authorized
+                  ? 'Cuenta conectada${nickname.isEmpty ? '' : ' · $nickname'} · Express aparta su parte en cada cobro.'
+                  : connected
+                      ? 'Cuenta conectada · ****$last4${nickname.isEmpty ? '' : ' · $nickname'}'
+                      : oauth
+                          ? 'Autoriza en Mercado Pago: recibes tus ventas y Express aparta su parte en el mismo cobro.'
+                          : 'Cobra con tu propia cuenta: el cliente te paga directo a ti.',
               style: const TextStyle(
                   fontSize: 13, color: ExpressColors.textMuted),
             ),
@@ -523,13 +554,26 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
         Padding(
           padding: const EdgeInsets.only(top: 10),
           child: Wrap(spacing: 8, children: [
-            OutlinedButton(
-                onPressed: _saving ? null : () => setState(() => _mpChanging = true),
-                child: const Text('Cambiar clave')),
+            if (oauth && !authorized)
+              FilledButton(
+                  onPressed: _saving ? null : _mpAuthorize,
+                  child: const Text('Conectar con Mercado Pago')),
+            if (!oauth)
+              OutlinedButton(
+                  onPressed: _saving ? null : () => setState(() => _mpChanging = true),
+                  child: const Text('Cambiar clave')),
             OutlinedButton(
                 onPressed: _saving ? null : _mpDisconnect,
                 child: const Text('Desconectar')),
           ]),
+        ),
+      if (oauth && !connected && _canEdit)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: FilledButton(
+              key: const ValueKey('mp-authorize'),
+              onPressed: _saving ? null : _mpAuthorize,
+              child: const Text('Conectar con Mercado Pago')),
         ),
       if (showForm)
         Padding(
