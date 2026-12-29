@@ -1,5 +1,5 @@
 {
- "huella": "0035124aa5fced5a7fdff8234650d4963ae2d50c9e2df99f919301f5d63654fd",
+ "huella": "6af7f83fb0ee120eb356ff1717ca119347bb328618ee9fa513960763b4f9469c",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -3370,6 +3370,9 @@
   "guard_marketplace_demo_visibility": [
    "marketplace_demo_restaurants"
   ],
+  "guard_moto_comfort_window": [
+   "zone_service_catalog_base"
+  ],
   "guard_parcel_ride_offer_permission": [
    "ride_requests"
   ],
@@ -5889,6 +5892,9 @@
    "zone_service_bar_order"
   ],
   "zone_service_catalog": [
+   "zone_service_catalog_base"
+  ],
+  "zone_service_open_v1": [
    "zone_service_catalog_base"
   ],
   "zone_services_live_touch_v1": [
