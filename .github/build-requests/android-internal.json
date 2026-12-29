@@ -1,5 +1,5 @@
 {
-  "version_name": "1.6.30",
-  "build_number": 219,
-  "changelog": "Express 1.6.30 build 219 para Prueba interna. El conductor ve el logo del local en la solicitud. Si el registro de una ciudad está cerrado, «Conducir con Express» no aparece a quien no es conductor. Express Plus y «Entrega prioritaria» no se muestran mientras están apagados. Incluye todo lo de la 218. QA manual en Android pendiente."
+  "version_name": "1.6.31",
+  "build_number": 220,
+  "changelog": "Express 1.6.31 build 220 para Prueba interna. En una ciudad que solo tiene Envíos ya se puede confirmar el envío; antes avisaba que el punto de origen estaba fuera de una zona activa. Los botones de redes sociales del menú son los de tu ciudad o país. Incluye todo lo de la 219. QA manual en Android pendiente."
 }
