@@ -67,6 +67,9 @@ test('número, nombre y textos fijos mal escritos', () => {
 
 test('datos cambiados encima', () => {
   assert.ok(why({ numero_parejo: 'no' }).includes('numero_disparejo'));
+  // El reverso confirma el número: unas cifras que solo «se ven» disparejas no piden otra foto.
+  assert.deepEqual(why({ numero_parejo: 'no', mrz: MRZ }), []);
+  assert.ok(why({ numero_color: 'azul', mrz: MRZ }).includes('numero_disparejo'));
   assert.ok(why({ numero_color: 'azul' }).includes('numero_disparejo'));
   assert.ok(why({ parche: ['expiracion'] }).includes('dato_tapado_o_reescrito'));
   assert.ok(why({ bandera_colores: 'otros' }).includes('bandera_distinta'));
