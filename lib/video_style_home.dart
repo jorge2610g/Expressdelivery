@@ -6363,7 +6363,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     );
     if (!mounted) return;
 
-    if (zoneOutsideCoverage || rideServices.isEmpty) {
+    final parcelRequest = serviceType == 'delivery';
+    if (zoneOutsideCoverage ||
+        !passengerZoneTakesRequest(
+          parcel: parcelRequest,
+          parcelAvailable: parcelAvailable,
+          rideServices: rideServices,
+        )) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -6374,10 +6380,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       return;
     }
 
-    final categoryStillAvailable = rideServices.any(
-      (service) =>
-          service['service_key']?.toString() == category &&
-          service['coming_soon'] != true,
+    final categoryStillAvailable = passengerZoneTakesRequest(
+      parcel: parcelRequest,
+      parcelAvailable: parcelAvailable,
+      rideServices: rideServices,
+      category: category,
     );
     if (!categoryStillAvailable) {
       ScaffoldMessenger.of(context).showSnackBar(
