@@ -39,7 +39,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## Redes sociales por país y ciudad
 
-- Preparado el 2026-12-29, **sin aplicar ni publicar**: espera el sí del propietario. Orden: 1) migración `20270211000000_redes_sociales_por_pais_y_zona`; 2) este repositorio; 3) panel (Adminexpress, misma rama `claude/redes-por-pais-y-zona`). El panel nuevo falla sin la migración; el panel y la app publicados siguen sirviendo con ella.
+- Publicado el 2026-12-29 por orden del propietario: migración `20270211000000_redes_sociales_por_pais_y_zona` aplicada; se editan en el panel, «Redes y descarga». Ninguna ciudad ni país tiene todavía enlaces propios: los pone el propietario. Falta verlo en teléfono.
 - Ciudad del pasajero: `users.last_zone_id`; del conductor: `driver_profiles.zone_id`. Fuera de toda ciudad se ven los generales. Común a Prueba y Producción.
 - Falta guardar las tablas en el mapa (`mapa.py actualizar`, en los tres repositorios).
 
