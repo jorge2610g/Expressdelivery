@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { Image } from 'https://deno.land/x/imagescript@1.3.0/mod.ts';
 import { cropToFace, findDocumentFace, loadCascade, prepareForDetection } from './face_crop.ts';
 import { normalizeReadNumber, numberFingerprint, validateRut } from '../document-review-run/document_logic.mjs';
 
@@ -60,6 +61,20 @@ export function parseLiveness(raw: any, min: number): { live: boolean | null; sc
 
 export function isNoFace(raw: any): boolean {
   return raw?.status === 'failure' && /no face/i.test(String(raw?.message ?? ''));
+}
+
+// La foto con un borde alrededor: en una selfie muy de cerca la cara llena el cuadro y el detector no la encuentra.
+async function withMargin(bytes: Uint8Array): Promise<Uint8Array | null> {
+  try {
+    const p = await prepareForDetection(bytes);
+    if (!p) return null;
+    const canvas = new Image(Math.round(p.width * 1.6), Math.round(p.height * 1.6));
+    canvas.fill(0x808080ff);
+    canvas.composite(p.img, Math.round(p.width * 0.3), Math.round(p.height * 0.3));
+    return await canvas.encodeJPEG(90);
+  } catch {
+    return null;
+  }
 }
 
 async function luxand(token: string, path: string, form: FormData) {
@@ -129,12 +144,23 @@ async function faceCheck(admin: any, token: string | undefined, driverId: string
     // Si tampoco halla cara, el caso queda en revisión manual (nunca se aprueba ni se rechaza por esto).
 
     // 3) Parecido entre el perfil y la cara del carné.
-    const f2 = new FormData();
-    f2.append('face1', new Blob([profile], { type: pt }), pt === 'image/png' ? 'profile.png' : 'profile.jpg');
-    f2.append('face2', new Blob([docBytes], { type: docMime }), docMime === 'image/png' ? 'document.png' : 'document.jpg');
-    f2.append('threshold', String(similarityMin));
-    calls++;
-    const sm = await luxand(token, '/photo/similarity', f2);
+    const compare = (face1: Uint8Array, mime1: string, face2: Uint8Array, mime2: string) => {
+      const f2 = new FormData();
+      f2.append('face1', new Blob([face1], { type: mime1 }), mime1 === 'image/png' ? 'profile.png' : 'profile.jpg');
+      f2.append('face2', new Blob([face2], { type: mime2 }), mime2 === 'image/png' ? 'document.png' : 'document.jpg');
+      f2.append('threshold', String(similarityMin));
+      calls++;
+      return luxand(token, '/photo/similarity', f2);
+    };
+    let sm = await compare(profile, pt, docBytes, docMime);
+    // Sin cara en alguna: un solo reintento con la foto de perfil con borde y el carnet entero, sin recortar.
+    if (sm.status === 200 && isNoFace(sm.body)) {
+      const wide = await withMargin(profile);
+      if (wide) {
+        const again = await compare(wide, 'image/jpeg', front, ft);
+        if (again.status === 200 && !isNoFace(again.body)) { sm = again; cropped = false; }
+      }
+    }
     if (sm.status !== 200) {
       await finish({ status: 'error', calls_spent: calls, liveness_live: live.live, liveness_score: live.score, error: `similarity_http_${sm.status}` });
       return false;
