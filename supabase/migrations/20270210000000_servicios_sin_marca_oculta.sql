@@ -1,6 +1,6 @@
 -- Regla del propietario (2026-12-29): cada servicio está en Prueba y en Producción, y en
 -- Producción sale apagado hasta que él lo encienda. Nada de marcas ocultas.
--- Había una: `preview_only` («solo Prueba»), en 6 servicios de Iquique. El panel no la mostraba
+-- Había una: `preview_only` («solo Prueba»), en 7 servicios de Iquique. El panel no la mostraba
 -- ni la cambiaba: Envíos se veía activo y la app decía «Aún no hay servicios aquí».
 -- Desde el 2026-12-18 cada entorno tiene sus filas, así que sobra: manda el interruptor.
 
