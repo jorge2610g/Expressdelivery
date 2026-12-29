@@ -7,11 +7,13 @@ import 'design/passenger_palette.dart';
 
 /// Enlaces de redes sociales de Express (TikTok, Facebook, Instagram).
 ///
-/// Los enlaces se editan desde Adminexpress. Se cargan una sola vez por sesión
-/// con la RPC pública `app_social_links_public_v1`. Si la carga falla o un
-/// enlace está vacío, no se muestra ese botón; si no hay ninguno, no se muestra
-/// nada y el menú sigue igual.
-class ExpressSocialLinksRow extends StatelessWidget {
+/// Los enlaces se editan desde Adminexpress, generales, por país o por ciudad.
+/// La RPC pública `app_social_links_public_v1` ya los devuelve resueltos para la
+/// ciudad de la cuenta. Se piden cada vez que se abre el menú, porque la ciudad
+/// o la cuenta pueden haber cambiado; mientras llegan se ven los últimos de esa
+/// cuenta. Si la carga falla o un enlace está vacío, no se muestra ese botón; si
+/// no hay ninguno, no se muestra nada y el menú sigue igual.
+class ExpressSocialLinksRow extends StatefulWidget {
   const ExpressSocialLinksRow({super.key, required this.audience, this.label});
 
   /// 'passenger' o 'driver'.
@@ -21,9 +23,20 @@ class ExpressSocialLinksRow extends StatelessWidget {
   final String? label;
 
   @override
+  State<ExpressSocialLinksRow> createState() => _ExpressSocialLinksRowState();
+}
+
+class _ExpressSocialLinksRowState extends State<ExpressSocialLinksRow> {
+  late final Future<SocialLinks> _links = _cache.refresh();
+
+  String get audience => widget.audience;
+  String? get label => widget.label;
+
+  @override
   Widget build(BuildContext context) {
-    return FutureBuilder<Map<String, Map<String, String>>>(
-      future: _loadSocialLinks(),
+    return FutureBuilder<SocialLinks>(
+      future: _links,
+      initialData: _cache.last,
       builder: (context, snapshot) {
         final links = snapshot.data?[audience] ?? const <String, String>{};
         final buttons = <Widget>[
@@ -84,32 +97,54 @@ const List<_SocialNetwork> _networks = [
   ),
 ];
 
-Future<Map<String, Map<String, String>>>? _sessionLinks;
+/// Enlaces por público ('passenger' o 'driver') y red.
+typedef SocialLinks = Map<String, Map<String, String>>;
 
-/// Carga los enlaces una vez por sesión. Si falla, se borra la caché para
-/// reintentar la próxima vez que se abra el menú.
-Future<Map<String, Map<String, String>>> _loadSocialLinks() {
-  return _sessionLinks ??= _fetchSocialLinks().then((links) {
-    if (links == null) {
-      _sessionLinks = null;
-      return const <String, Map<String, String>>{};
-    }
-    return links;
-  });
-}
+final _cache = SocialLinksCache(
+  account: _currentAccount,
+  fetch: () => supabase
+      .rpc('app_social_links_public_v1')
+      .timeout(const Duration(seconds: 8)),
+);
 
-Future<Map<String, Map<String, String>>?> _fetchSocialLinks() async {
+String? _currentAccount() {
   try {
-    final raw = await supabase
-        .rpc('app_social_links_public_v1')
-        .timeout(const Duration(seconds: 8));
-    return _parseSocialLinks(raw);
+    return supabase.auth.currentUser?.id;
   } catch (_) {
     return null;
   }
 }
 
-Map<String, Map<String, String>> _parseSocialLinks(dynamic raw) {
+/// Guarda los últimos enlaces de la cuenta abierta. Los de otra cuenta no se
+/// muestran: puede ser de otra ciudad.
+class SocialLinksCache {
+  SocialLinksCache({required this.account, required this.fetch});
+
+  final String? Function() account;
+  final Future<dynamic> Function() fetch;
+
+  String? _owner;
+  SocialLinks? _saved;
+
+  SocialLinks? get last => _owner == account() ? _saved : null;
+
+  /// Pide los enlaces. Si falla, deja los últimos que se vieron.
+  Future<SocialLinks> refresh() async {
+    final owner = account();
+    try {
+      final links = parseSocialLinks(await fetch());
+      if (owner == account()) {
+        _owner = owner;
+        _saved = links;
+      }
+    } catch (_) {
+      // El menú sigue igual sin conexión.
+    }
+    return last ?? const {};
+  }
+}
+
+SocialLinks parseSocialLinks(dynamic raw) {
   final result = <String, Map<String, String>>{};
   if (raw is! Map) return result;
   for (final audience in const ['passenger', 'driver']) {

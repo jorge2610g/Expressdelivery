@@ -1,5 +1,5 @@
 {
- "huella": "6af7f83fb0ee120eb356ff1717ca119347bb328618ee9fa513960763b4f9469c",
+ "huella": "2e7658b4f76498d6c4b475736874d81640e907993b76b65b9739484ab6f14f61",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -43,7 +43,16 @@
    "app_social_links"
   ],
   "admin_app_social_links_save_v1": [
-   "app_social_links"
+   "app_social_links",
+   "service_countries",
+   "service_zones"
+  ],
+  "admin_app_social_links_scope_v1": [
+   "admin_users",
+   "app_social_links",
+   "service_countries",
+   "service_zones",
+   "users"
   ],
   "admin_approve_preview_build": [
    "app_release_gate",
@@ -2054,8 +2063,13 @@
   "app_service_catalog": [
    "service_catalog"
   ],
+  "app_social_links_for_zone_v1": [
+   "app_social_links",
+   "service_zones"
+  ],
   "app_social_links_public_v1": [
-   "app_social_links"
+   "driver_profiles",
+   "users"
   ],
   "app_zone_context": [
    "account_runtime_bindings",

@@ -37,6 +37,12 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 - Antes: `marketplace_zone_settings.priority_enabled` y `plus_enabled` en `true` en Trinidad e Iquique (sin entorno: valen para Prueba y Producción); plan `72a0548b-9036-431c-ae77-c56d131363d0` de Iquique activo; `marketplace_plus_merchant_benefits.enabled` en `true` para Sushi Cavancha, Sabores del Puerto, Pizzería Don Luis y Minimarket Prat.
 - Por arreglar: `delivery_fixed_dispatch_tick_all_v1` ordena por llegada y no por prioridad; los locales con etiqueta Plus (descuento 0) dan menos que los que no la tienen; no hay entrada a la pantalla de suscripción; en Prueba se cobraría de verdad; si se cierra la app después de pagar, no se activa; no hay tope de descuento ni compra mínima.
 
+## Redes sociales por país y ciudad
+
+- Publicado el 2026-12-29 por orden del propietario: migración `20270211000000_redes_sociales_por_pais_y_zona` aplicada; se editan en el panel, «Redes y descarga». Ninguna ciudad ni país tiene todavía enlaces propios: los pone el propietario. Falta verlo en teléfono.
+- Ciudad del pasajero: `users.last_zone_id`; del conductor: `driver_profiles.zone_id`. Fuera de toda ciudad se ven los generales. Común a Prueba y Producción.
+- Falta guardar las tablas en el mapa (`mapa.py actualizar`, en los tres repositorios).
+
 ## Formas nuevas de pedir
 
 - Interruptor `ride_request_modes_enabled`: encendido en Prueba, apagado en Producción. Permite ofrecer menos de lo sugerido, «Tarifa propuesta por el conductor» (`pricing_mode = driver_offer`) y «Pedir sin destino» (`agreed`). «Precio fijo» solo con motivo vale para todos, sin interruptor.
