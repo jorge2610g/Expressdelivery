@@ -1,5 +1,5 @@
 {
- "huella": "c88da3924807638c8a0ce6c188972b741ceab6b0c5ba12d5d1f7882de37d05d5",
+ "huella": "d8d67287a7dac6834d0c5480bf4ade44637a6e5000b3452d11ab7a93c3513e78",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -110,6 +110,16 @@
    "driver_vehicles",
    "ride_requests",
    "service_catalog"
+  ],
+  "admin_audit_place_v1": [
+   "document_review_cases",
+   "driver_profiles",
+   "marketplace_merchants",
+   "marketplace_orders",
+   "ride_requests",
+   "service_zones",
+   "trips",
+   "users"
   ],
   "admin_audit_sandbox_state": [
    "audit_test_group_members",
