@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:expressdelivery/social_links.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 String _methodBody(String source, String signature) {
@@ -30,7 +31,7 @@ void main() {
   });
 
   test('el widget carga la RPC pública y no rompe el menú si falla', () {
-    expect(widget, contains("supabase\n        .rpc('app_social_links_public_v1')"));
+    expect(widget, contains(".rpc('app_social_links_public_v1')"));
     expect(widget, contains('launchUrl('));
     expect(widget, contains('LaunchMode.externalApplication'));
     expect(widget, contains('No se pudo abrir el enlace'));
@@ -50,5 +51,54 @@ void main() {
     expect(migration, contains("public.admin_operator_assert_module('dashboard')"));
     expect(migration, contains("'save_social_link'"));
     expect(migration, contains("grant execute on function public.app_social_links_public_v1() to anon, authenticated"));
+  });
+
+  group('enlaces por cuenta', () {
+    Map<String, dynamic> respuesta(String url) => {
+          'passenger': {'tiktok': url, 'facebook': ''},
+        };
+
+    test('un enlace vacío o sin https no deja botón', () {
+      final links = parseSocialLinks({
+        'passenger': {'tiktok': 'https://iquique/tt', 'facebook': '', 'instagram': 'http://x'},
+      });
+      expect(links['passenger'], {'tiktok': 'https://iquique/tt'});
+      expect(parseSocialLinks(null), isEmpty);
+    });
+
+    test('al cambiar de ciudad se ven los nuevos sin reiniciar la app', () async {
+      var url = 'https://trinidad/tt';
+      final cache = SocialLinksCache(
+        account: () => 'a',
+        fetch: () async => respuesta(url),
+      );
+      expect((await cache.refresh())['passenger'], {'tiktok': url});
+      url = 'https://iquique/tt';
+      expect((await cache.refresh())['passenger'], {'tiktok': url});
+    });
+
+    test('sin conexión quedan los últimos, pero nunca los de otra cuenta', () async {
+      var cuenta = 'a';
+      var falla = false;
+      final cache = SocialLinksCache(
+        account: () => cuenta,
+        fetch: () async => falla ? throw Exception('sin red') : respuesta('https://trinidad/tt'),
+      );
+      await cache.refresh();
+      falla = true;
+      expect((await cache.refresh())['passenger'], {'tiktok': 'https://trinidad/tt'});
+      cuenta = 'b';
+      expect(cache.last, isNull);
+      expect(await cache.refresh(), isEmpty);
+    });
+  });
+
+  test('por país y ciudad: la app instalada sirve sin cambios', () {
+    final scoped = File(
+      'supabase/migrations/20270211000000_redes_sociales_por_pais_y_zona.sql',
+    ).readAsStringSync();
+    expect(scoped, contains('create or replace function public.app_social_links_public_v1()'));
+    expect(scoped, contains('where l.country_code is null and l.zone_id is null'));
+    expect(scoped, contains('p_country_code text default null, p_zone_id uuid default null'));
   });
 }
