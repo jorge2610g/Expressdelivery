@@ -163,7 +163,8 @@ export function checkCard(c, d, number, { cardType = null, today = new Date().to
   const patched = c.parche.filter((k) => k !== 'otro' && !hidden(k));
   if (patched.length || (c.tapado.some((k) => DATA.includes(k) && c.letra_distinta.includes(k)))) out.add('dato_tapado_o_reescrito');
   if (c.letra_distinta.length) out.add('letra_distinta');
-  if (c.numero_color === 'azul' || (c.numero_parejo === 'no' && !hidden('numero'))) out.add('numero_disparejo');
+  // «Cifras disparejas» es una impresión a ojo (una foto inclinada la provoca): si el reverso confirma el mismo número, no cuenta.
+  if (c.numero_color === 'azul' || (c.numero_parejo === 'no' && !hidden('numero') && !proven.numero)) out.add('numero_disparejo');
   if (modern && c.renglones === 'torcidos') out.add('letras_torcidas');
   if (modern && (c.bandera_colores === 'otros' || c.bandera_colores === 'verde_amarillo_rojo')) out.add('bandera_distinta');
   if (modern && (c.titulo_color === 'azul' || c.titulo_color === 'morado')) out.add('colores_distintos');
