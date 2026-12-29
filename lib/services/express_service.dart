@@ -323,7 +323,15 @@ class ExpressService {
     try {
       final row = await supabase.rpc('marketplace_merchant_mp_status',
           params: {'p_merchant_id': merchantId, 'p_channel': runtimeChannel});
-      return _asRpcMap(row);
+      final status = _asRpcMap(row);
+      if (status['available'] == true) {
+        // Si la Edge no responde o aún no tiene las claves, queda la clave a mano.
+        try {
+          final edge = await _merchantMpCall('status', merchantId);
+          status['oauth_available'] = edge['oauth_available'] == true;
+        } catch (_) {}
+      }
+      return status;
     } catch (_) {
       return <String, dynamic>{'feature_enabled': false, 'available': false};
     }
@@ -355,6 +363,12 @@ class ExpressService {
   Future<Map<String, dynamic>> marketplaceMerchantMpConnect(
           String merchantId, String accessToken) =>
       _merchantMpCall('connect', merchantId, {'access_token': accessToken});
+
+  /// Dirección de Mercado Pago donde el local autoriza a Express a dividir sus cobros.
+  Future<String> marketplaceMerchantMpAuthorizeUrl(String merchantId) async {
+    final data = await _merchantMpCall('oauth_start', merchantId);
+    return data['url']?.toString() ?? '';
+  }
 
   Future<void> marketplaceMerchantMpDisconnect(String merchantId) async {
     await _merchantMpCall('disconnect', merchantId);

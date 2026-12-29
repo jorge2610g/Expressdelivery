@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Express · Mercado Pago</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F1F3F6;color:#111827;font-family:system-ui,-apple-system,Roboto,sans-serif}
+main{background:#fff;border-radius:20px;padding:28px 22px;margin:16px;max-width:360px;width:100%;box-sizing:border-box;text-align:center}
+h1{font-size:22px;margin:0 0 8px}
+p{color:#4B5563;font-size:16px;line-height:1.4;margin:0 0 20px}
+a{display:block;background:#0B57D0;color:#fff;text-decoration:none;font-weight:800;font-size:17px;border-radius:14px;padding:16px}
+</style>
+</head>
+<body>
+<main>
+<h1 id="t">Conectando tu Mercado Pago…</h1>
+<p id="p">No cierres esta página.</p>
+<a href="https://expressviajes.online/restaurantes/">Volver a mi local</a>
+</main>
+<script>
+// Regreso de la autorización de Mercado Pago. El servidor cambia el código por el permiso;
+// esta página no ve ninguna clave.
+(function () {
+  function show(t, p) {
+    document.getElementById('t').textContent = t;
+    document.getElementById('p').textContent = p;
+  }
+  var q = new URLSearchParams(location.search);
+  var code = q.get('code') || '';
+  var state = q.get('state') || '';
+  // El código no queda en el historial del navegador.
+  history.replaceState(null, '', location.pathname);
+  if (!code || !state) {
+    show('No se conectó', 'No autorizaste en Mercado Pago. Vuelve a Pagos para intentarlo de nuevo.');
+    return;
+  }
+  fetch('https://zgpijrznvaskgcmauwxx.supabase.co/functions/v1/merchant-mercadopago-oauth', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({code: code, state: state})
+  }).then(function (r) {
+    return r.json().then(function (data) {
+      if (!r.ok || !data.ok) throw new Error(data.error || '');
+      show('Mercado Pago conectado',
+        (data.nickname ? 'Cuenta ' + data.nickname + '. ' : '') + 'Ya puedes volver a Express Aliados.');
+    });
+  }).catch(function (e) {
+    show('No se conectó', (e && e.message) || 'Revisa tu internet y empieza de nuevo desde Pagos.');
+  });
+})();
+</script>
+</body>
+</html>

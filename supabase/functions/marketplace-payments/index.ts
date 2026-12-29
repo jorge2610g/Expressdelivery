@@ -110,6 +110,8 @@ async function createPreference(
     email?: string | null;
     notificationUrl?: string | null;
     returnUrl?: string | null;
+    // Parte de Express que Mercado Pago aparta del cobro del local (marketplace).
+    marketplaceFee?: number | null;
   },
 ) {
   const body: any = {
@@ -125,6 +127,7 @@ async function createPreference(
     metadata: input.metadata,
     statement_descriptor: 'EXPRESS',
   };
+  if (input.marketplaceFee) body.marketplace_fee = input.marketplaceFee;
   if (input.email) body.payer = {email: input.email};
   if (input.notificationUrl) body.notification_url = input.notificationUrl;
   if (input.returnUrl) {
@@ -801,6 +804,10 @@ Deno.serve(async (req: Request) => {
       }
 
       const {cfg,merchant:merchantPays} = await orderMercadoPago(admin, order);
+      // El pedido ya se calculó con la división: sin la autorización del local no se puede cobrar así.
+      if (order.mp_marketplace_fee != null && cfg.connection_type !== 'oauth') {
+        throw new Error('El local debe volver a conectar su Mercado Pago');
+      }
       const externalReference = 'marketplace_order:' + String(order.id);
       // Menú propio: se vuelve a él solo si el nombre es el del local del pedido.
       let localSlug = '';
@@ -835,6 +842,7 @@ Deno.serve(async (req: Request) => {
           merchant_id:String(order.merchant_id),
         },
         email:user.email,
+        marketplaceFee: order.mp_marketplace_fee != null ? Number(order.mp_marketplace_fee) : null,
       });
 
       const {error:updateError} = await admin

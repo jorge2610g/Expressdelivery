@@ -154,6 +154,26 @@ void main() {
       expect(tester.widget<TextField>(find.byType(TextField)).obscureText, isTrue);
     });
 
+    testWidgets('con la aplicación lista: botón de autorizar, sin pedir clave', (tester) async {
+      await _pump(tester, _data(),
+          {'available': true, 'connected': false, 'oauth_available': true});
+      expect(find.text('Conectar con Mercado Pago'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('autorizado: cuenta conectada, sin clave', (tester) async {
+      await _pump(tester, _data(), {
+        'available': true,
+        'connected': true,
+        'oauth_available': true,
+        'connection_type': 'oauth',
+        'nickname': 'GOPOLLOS',
+      });
+      expect(find.textContaining('Express aparta su parte en cada cobro'), findsOneWidget);
+      expect(find.text('Cambiar clave'), findsNothing);
+      expect(find.text('Desconectar'), findsOneWidget);
+    });
+
     testWidgets('conectado: muestra últimos 4 y apodo, nunca token', (tester) async {
       await _pump(tester, _data(), {
         'available': true,
