@@ -8,11 +8,11 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 | Qué | Versión | Cómo llega |
 |---|---|---|
-| Web de pasajeros y conductores `https://expressviajes.online/` | 1.6.31+220, con todo lo de `main` | Sola, al unir en `main` |
+| Web de pasajeros y conductores `https://expressviajes.online/` | 1.6.32+221, con todo lo de `main` | Sola, al unir en `main` |
 | Portal de comercios `https://expressviajes.online/restaurantes/` y menú propio `/local/<nombre>` | El mismo despliegue de la web | Sola, al unir en `main` |
-| Panel `https://admin.expressviajes.online/` | 1.1.19+67 | Al unir en Adminexpress con `[deploy-admin-central]` |
+| Panel `https://admin.expressviajes.online/` | 1.1.20+68 | Al unir en Adminexpress con `[deploy-admin-central]` |
 | Android Express `com.express.usuario1` | 1.6.29 (218) en Google Play Producción al 100 % desde el 2026-12-28 (antes, 1.6.27 (216)) | Solo si el propietario escribe «genera APK» |
-| Android del panel `com.expressdelivery.admin` | 1.1.19 (67), solicitada el 2026-12-29 | Se ofrece dentro de la app. No está en Google Play |
+| Android del panel `com.expressdelivery.admin` | 1.1.20 (68), solicitada el 2026-12-29 | Se ofrece dentro de la app. No está en Google Play |
 | Android de comercios «Express Aliados» (antes Express Restaurante) `com.expressdelivery.restaurante` | 2.0.13 (2013), en prueba interna desde el 2026-12-28 | 2.0.12 (2012) en Producción de Google Play |
 
 ## Servicios del conductor
@@ -53,7 +53,8 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## En espera del próximo APK
 
-- **Dos versiones pedidas el 2026-12-29 («genera la APK»):** Express 1.6.31 (220), solicitada para Prueba interna, y Express Admin 1.1.19 (67), dentro de la app. Van en la 220 la confirmación del envío en una ciudad que solo tiene Envíos (#1334) y las redes sociales por ciudad o país (#1335). Falta la prueba en teléfono; Producción sigue en la 218.
+- **Dos versiones pedidas el 2026-12-29 («genera APK»):** Express 1.6.32 (221), solicitada para Prueba interna, y Express Admin 1.1.20 (68), dentro de la app. Va en la 221 el pedido de un envío en una ciudad que solo tiene Envíos (#1337), probado en la web con una cuenta de Prueba hasta completarlo; va en la 68 el aviso claro cuando el servidor está ocupado o no responde (Adminexpress #447). Falta la prueba en teléfono; Producción sigue en la 218.
+- **Dos versiones pedidas el 2026-12-29 («genera la APK»):** Express 1.6.31 (220), subida a Prueba interna el 2026-12-29, y Express Admin 1.1.19 (67), dentro de la app. Van en la 220 la confirmación del envío en una ciudad que solo tiene Envíos (#1334) y las redes sociales por ciudad o país (#1335). Falta la prueba en teléfono; Producción sigue en la 218.
 - **Dos versiones pedidas el 2026-12-28 («genere el APK»):** Express 1.6.30 (219), a Prueba interna, y Express Admin 1.1.16 (64), dentro de la app, con el mapa del viaje. Express Aliados no cambió. Falta la prueba en teléfono; Producción sigue en la 218.
 - **Dos versiones entregadas el 2026-12-28 («haz el APK»):** Express 1.6.29 (218), en Producción por orden del propietario, y Express Admin 1.1.15 (63), dentro de la app. Express Aliados no cambió. No es obligatoria. El aviso «Actualización disponible» se encendió solo unos 8 minutos sin orden del propietario y se apagó; desde la migración `20270204080000` solo se enciende en el panel. La 2.0.12 de Express Aliados está en Producción (comprobado el 2026-12-28); la 2.0.13, en prueba interna.
 - **Tres versiones entregadas el 2026-12-28 («genera APK de las 3 apps»), comprobado en los registros:** Express 1.6.28 (217) y Express Aliados 2.0.13 (2013), a Prueba interna; Express Admin 1.1.14 (62), dentro de la app. Lo que abajo dice «con el próximo APK» va en estas. Falta la prueba en teléfono; Producción no cambia.
