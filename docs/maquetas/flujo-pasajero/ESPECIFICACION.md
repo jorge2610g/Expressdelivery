@@ -697,6 +697,11 @@ Inicio ──(Envíos)──▶ 1 Dirección de entrega ──▶ 2 Vehículo y 
 6 ──(Aceptar)──▶ 7 Camino a recoger ──▶ 8 En la recogida ──▶ 9 Paquete en camino ──▶ 10 Entregado y calificar
 ```
 
+**Condiciones al entrar a Envíos** (propietario, 2026-12-30). Apenas se toca Envíos, antes de elegir cualquier dirección, sale una ventana (`lib/parcel_terms_dialog.dart`): «Antes de enviar tu paquete» · «Máximo 10 kilos»: «El conductor no lleva mochila. Envía algo pequeño y fácil de cargar.» · «Qué puedes enviar»: «Documentos, llaves, ropa o una caja pequeña bien cerrada.» · «Está prohibido enviar» (rojo): «Drogas, armas, explosivos, productos inflamables o cualquier cosa ilegal.» · casilla «Acepto las condiciones: mi paquete pesa 10 kilos o menos y no lleva nada prohibido.» · botón «Aceptar y continuar», apagado hasta marcarla · «Volver».
+- Sale en cada entrada, siempre sin marcar. No se repite dentro del mismo pedido ni al ver un envío en curso; después de publicar un envío, el siguiente la vuelve a pedir.
+- No se cierra tocando fuera. «Volver» o el botón atrás la cierran sin entrar a Envíos: se queda en el inicio o en el servicio anterior.
+- En una ciudad solo con Envíos, la entrada es tocar el buscador, «¿A dónde enviamos?» o un lugar guardado, no abrir la app.
+
 1. **Dirección de entrega:** igual a 4.2, con «Fija la dirección de entrega», «¿A dónde enviamos?» y «Confirmar entrega».
 2. **Vehículo y precio:** igual a 4.4, con tres vehículos siempre a la vista: **Moto, Auto y Carga** (`expressParcelVehicleCards`), cada uno con la tarifa propia de envíos (`parcel_moto`, `parcel_auto`, `parcel_carga`). En vez del número de pasajeros dice «Paquete». **Solo precio fijo** (propietario, 2026-12-25): una sola fila «Precio fijo», sin «+» ni «−», sin barra de cupones, y el envío se pide siempre con `pricing_mode = fixed` (si una ciudad todavía cotiza solo ofertado, se muestra lo que admite el servidor). Botón «Ingresar detalles».
 3. **Datos del paquete** («Detalles de la solicitud»): tres partes que se abren y se cierran:
