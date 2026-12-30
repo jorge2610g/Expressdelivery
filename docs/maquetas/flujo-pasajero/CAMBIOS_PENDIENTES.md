@@ -28,6 +28,7 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 | 20 | 2026-12-24 | Cancelar viaje: 5 minutos gratis desde la asignación y aviso del cobro | ✅ | ✅ | ✅ `20261226010000` aplicada |
 | 21 | 2026-12-24 | Compra mínima: impide continuar y pedir | ✅ | ✅ | ✅ `20261226020000` aplicada |
 | 22 | 2026-12-24 | El cliente cancela su pedido antes de que el local lo acepte | ✅ | ✅ | ✅ `20261226030000` aplicada |
+| 23 | 2026-12-30 | Conductor lejos: aviso al aceptar y al cancelar, y cuenta suspendida | ✅ (Lejos 1 a 4) | ✅ | Migración `20270214000000` sin aplicar |
 | 23 | 2026-12-24 | Confirmar antes de cerrar sesión (pasajero y conductor) | ✅ | ✅ | No aplica |
 | 24 | 2026-12-24 | Cambiar y borrar contactos de confianza | ✅ | ✅ | No aplica |
 | 25 | 2026-12-24 | Inicio con los 4 servicios: secciones debajo del mapa, editables en «General» del panel (`ESPECIFICACION.md` 4.1.0a) | ✅ visto bueno 2026-12-24 | ✅ #1179 | ✅ `20261226060000` |

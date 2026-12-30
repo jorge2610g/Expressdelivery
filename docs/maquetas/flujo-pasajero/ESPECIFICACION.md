@@ -1129,3 +1129,15 @@ Cada cambio de la maqueta se guarda en el repo con:
 4. la actualización de este documento.
 
 Todo va en el mismo PR. Si la maqueta y este documento no coinciden, manda la maqueta y se corrige el documento.
+
+## Conductor lejos (3 km o más) y suspensión por cancelar (2026-12-30)
+
+Aprobado por el propietario. Pasos «Lejos 1 a 4» de la maqueta (`generador/lejos.py`). En la app: `lib/far_driver_dialogs.dart`. Interruptor `far_driver_warning_enabled` (Prueba encendido, Producción apagado); sin él o a menos de 3 km no cambia nada.
+
+1. **Al tocar Aceptar:** «Este conductor está lejos», km y minutos aproximados (3,3 + 2 × km, redondeado), «¿Puedes esperarlo?» y «Si lo aceptas y después cancelas por la espera, tu cuenta se suspende por 1 día.» Botones «Buscar otro conductor» (rechaza la oferta) y «Sí, lo espero». Si la oferta vence, se cierra sola.
+2. **Al cancelar** (antes del motivo y el cobro): «¿Cancelar el viaje?», «Seguir esperando» y «Cancelar de todos modos». Solo sale si cancelar suspende.
+3. **Suspendido 1 día** (primera y segunda vez en 30 días): en lugar del inicio, con «Podrás volver a pedir: Hoy/Mañana a las HH:MM», «Escribir a soporte» y «Cerrar sesión».
+4. **Tercera vez:** igual, sin fecha: un administrador revisa la cuenta.
+
+La barra inferior sigue visible (desde Perfil se puede pasar a modo conductor) y con un viaje, envío o pedido abierto la pantalla no lo tapa. La regla la decide el servidor: aceptación guardada, viaje asignado o en camino, dentro de los minutos avisados más 3 y conductor avanzando.
+

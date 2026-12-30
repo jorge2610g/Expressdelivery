@@ -12,6 +12,7 @@ import 'app_update_push.dart';
 import 'connected_center.dart';
 import 'live_meeting_bubble.dart';
 import 'cancellation_fee_confirmation.dart';
+import 'far_driver_dialogs.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -2020,7 +2021,18 @@ class _CustomerShellState extends State<_CustomerShell> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      _passengerEntryPage(),
+      PassengerWaitSuspensionGate(
+        service: widget.service,
+        onSupport: () =>
+            _openPage(PassengerSupportPage(service: widget.service)),
+        onSignOut: widget.onExit,
+        // La barra inferior vuelve: desde Perfil se puede pasar a conductor.
+        onBlocked: () => setState(() {
+          passengerFlowActive = false;
+          passengerServiceBusy = false;
+        }),
+        child: _passengerEntryPage(),
+      ),
       ExpressHistoryPage(
         key: ValueKey('history-$historyEpoch-$historyInitialFilter'),
         service: widget.service,

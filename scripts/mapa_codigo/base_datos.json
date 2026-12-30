@@ -1,5 +1,5 @@
 {
- "huella": "74070325e023d1868f5f1f58a6392dbea30be2fffc599491f488f8c5d9de08de",
+ "huella": "b83fce2136d0dd9ca80a437ac3d547c89527dc4d19ad594464b0aa4ae622b19f",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -819,6 +819,9 @@
    "express_ad_events",
    "passenger_landing_banners",
    "service_zones"
+  ],
+  "admin_lift_wait_suspension_v1": [
+   "passenger_wait_suspensions"
   ],
   "admin_log_action": [
    "admin_audit_log",
@@ -1872,6 +1875,11 @@
    "account_runtime_bindings",
    "audit_test_group_members",
    "audit_test_groups"
+  ],
+  "admin_wait_suspensions_v1": [
+   "passenger_wait_suspensions",
+   "service_zones",
+   "users"
   ],
   "admin_wallet_detail_v1": [
    "driver_profiles",
@@ -3265,6 +3273,22 @@
    "app_settings",
    "face_pilot_results"
   ],
+  "far_driver_cancel_notice_v1": [
+   "trips",
+   "users"
+  ],
+  "far_driver_cancel_rule_v1": [
+   "driver_profiles",
+   "passenger_wait_acks",
+   "ride_requests",
+   "trips"
+  ],
+  "far_driver_offer_ack_v1": [
+   "driver_offers",
+   "driver_profiles",
+   "passenger_wait_acks",
+   "ride_requests"
+  ],
   "fare_rounding_increment": [
    "fare_rounding_currency_policies"
   ],
@@ -4593,6 +4617,12 @@
    "driver_documents",
    "socure_docv_checks"
   ],
+  "my_wait_suspension_v1": [
+   "delivery_requests",
+   "marketplace_orders",
+   "ride_requests",
+   "trips"
+  ],
   "nearby_online_driver_markers": [
    "audit_test_group_members",
    "audit_test_groups",
@@ -4938,6 +4968,15 @@
    "passenger_verification_documents",
    "passenger_verification_settings",
    "users"
+  ],
+  "passenger_wait_block_v1": [
+   "passenger_wait_suspensions"
+  ],
+  "passenger_wait_cancel_v1": [
+   "passenger_wait_suspensions"
+  ],
+  "passenger_wait_occurrence_v1": [
+   "passenger_wait_suspensions"
   ],
   "passenger_wallet_balance_v1": [
    "service_zones"

@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../local_store_link.dart';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import '../driver_accept_entry_policy.dart';
 import '../driver_photo_check.dart';
@@ -213,7 +214,9 @@ class ExpressService {
     bool priority = false,
     String? customerNote,
   }) async {
-    final row = await supabase.rpc(
+    final dynamic row;
+    try {
+      row = await supabase.rpc(
       'marketplace_create_order',
       params: {
         'p_merchant_id': merchantId,
@@ -229,6 +232,10 @@ class ExpressService {
         'p_channel': runtimeChannel,
       },
     );
+    } catch (e) {
+      _noteWaitSuspension(e);
+      rethrow;
+    }
     return row is Map
         ? Map<String, dynamic>.from(row)
         : <String, dynamic>{};
@@ -908,6 +915,34 @@ class ExpressService {
   /// «Varios mototaxis»: solicitud de viaje que la pantalla principal debe
   /// mostrar primero (el original o un taxista extra). Null = el de siempre.
   static String? focusedRideRequestId;
+
+  /// Avisa que puede haber cambiado la suspensión por cancelar tras aceptar esperar.
+  static final ValueNotifier<int> waitSuspensionSignal = ValueNotifier<int>(0);
+  static void _noteWaitSuspension(Object error) {
+    if (isWaitSuspensionError(error)) waitSuspensionSignal.value++;
+  }
+
+  static bool isWaitSuspensionError(Object error) =>
+      error.toString().contains('aceptar esperar al conductor');
+
+  /// «Sí, lo espero»: el servidor mide la distancia y guarda la aceptación.
+  Future<Map<String, dynamic>> farDriverOfferAck(String offerId) async {
+    final row = await supabase
+        .rpc('far_driver_offer_ack_v1', params: {'p_offer_id': offerId});
+    return row is Map ? Map<String, dynamic>.from(row) : <String, dynamic>{};
+  }
+
+  /// ¿Cancelar este viaje suspende la cuenta?
+  Future<Map<String, dynamic>> farDriverCancelNotice(String tripId) async {
+    final row = await supabase
+        .rpc('far_driver_cancel_notice_v1', params: {'p_trip_id': tripId});
+    return row is Map ? Map<String, dynamic>.from(row) : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> myWaitSuspension() async {
+    final row = await supabase.rpc('my_wait_suspension_v1');
+    return row is Map ? Map<String, dynamic>.from(row) : <String, dynamic>{};
+  }
 
   static void setFocusedRideRequest(String? id) {
     focusedRideRequestId = id;
@@ -2128,7 +2163,9 @@ class ExpressService {
     if (previewWhatsAppRequestId != null && userId != passenger) {
       throw StateError('La sesión cambió. Vuelve a iniciar sesión.');
     }
-    final row = await supabase.from('ride_requests').insert({
+    final Map<String, dynamic> row;
+    try {
+      row = await supabase.from('ride_requests').insert({
       if (previewWhatsAppRequestId != null) ...{
         'id': previewWhatsAppRequestId,
         'whatsapp_preview_confirmed_fare': proposedFare,
@@ -2195,6 +2232,10 @@ class ExpressService {
       'scheduled_for': scheduledFor?.toUtc().toIso8601String(),
       'expires_at': expiresAt.toIso8601String(),
     }).select().single();
+    } catch (e) {
+      _noteWaitSuspension(e);
+      rethrow;
+    }
     return Map<String, dynamic>.from(row);
   }
 
@@ -2730,6 +2771,7 @@ class ExpressService {
       'p_channel': runtimeChannel,
       'p_confirmed_fee': confirmedFee,
     });
+    waitSuspensionSignal.value++;
   }
 
   Future<List<Map<String, dynamic>>> tripHistory(String tripId) async {

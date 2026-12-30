@@ -9,6 +9,7 @@ import 'whatsapp_verification_gate.dart';
 
 import 'cancellation_fee_confirmation.dart';
 import 'driver_wallet_gateway_dialog.dart';
+import 'far_driver_dialogs.dart';
 import 'location_picker.dart';
 import 'map_provider.dart';
 import 'services/express_service.dart';
@@ -494,6 +495,10 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
     setState(() => _busy = true);
     try {
       if (tripId != null && tripId.isNotEmpty) {
+        if (!await confirmFarDriverTripCancel(context, widget.service, tripId) ||
+            !mounted) {
+          return;
+        }
         final fee = await confirmTripCancellationFee(
           context,
           widget.service,

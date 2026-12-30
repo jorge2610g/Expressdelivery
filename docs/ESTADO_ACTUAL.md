@@ -45,6 +45,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## Formas nuevas de pedir
 
+- Interruptor `far_driver_warning_enabled` (conductor lejos y suspensión por cancelar tras aceptar esperar): encendido en Prueba, apagado en Producción. Migración `20270214000000_aviso_conductor_lejos` sin aplicar y sin probar en teléfono.
 - Interruptor `ride_request_modes_enabled`: encendido en Prueba, apagado en Producción. Permite ofrecer menos de lo sugerido, «Tarifa propuesta por el conductor» (`pricing_mode = driver_offer`) y «Pedir sin destino» (`agreed`). «Precio fijo» solo con motivo vale para todos, sin interruptor.
 - Aplicadas el 2026-12-27 `20270103000000_formas_de_pedir` y `20270104000000_pedir_sin_destino` (en la base, `20261227072721` y `20261227072836`) y desplegada `express-push-dispatch` v141. Ensayo con rollback en la base real: los tres viajes completos. Falta probar en teléfono; en Android llega con el próximo APK.
 - «Pedir sin destino»: aceptar asigna el viaje y exige plan vigente; no cuenta para viaje gratis, metas, retos, referidos, nivel, campeonato ni ingresos del día.

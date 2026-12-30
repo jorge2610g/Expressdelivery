@@ -1,4 +1,5 @@
 import 'zone_services_live.dart';
+import 'far_driver_dialogs.dart';
 import 'coupon_payment_policy.dart';
 import 'ride_price_mode.dart';
 import 'tracked_market_order.dart';
@@ -6782,6 +6783,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         }
         return;
       }
+      if (ExpressService.isWaitSuspensionError(e)) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(e is PostgrestException ? e.message : '$e')));
+        return;
+      }
       // El mínimo cambió entre la cotización y la publicación (por ejemplo,
       // empezó o terminó una tarifa por horario). Se vuelve a cotizar y la
       // oferta solo sube si quedó por debajo del nuevo mínimo.
@@ -6830,9 +6836,80 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
   }
 
+  bool _farDriverDialogOpen = false;
+
+  /// La oferta sigue pendiente, sin cambios y sin vencer.
+  bool _passengerOfferStillOpen(Map<String, dynamic> offer) {
+    final now = DateTime.now().toUtc();
+    final rows = passengerLiveOfferStateReady
+        ? passengerLiveOffers
+        : <Map<String, dynamic>>[
+            ...?cachedData?.offers,
+            ...passengerOfferOverlayOffers,
+          ];
+    return rows.any((row) {
+      final expires =
+          DateTime.tryParse(row['expires_at']?.toString() ?? '')?.toUtc();
+      return row['id']?.toString() == offer['id']?.toString() &&
+          row['status']?.toString() == 'pending' &&
+          asDouble(row['proposed_fare']) == asDouble(offer['proposed_fare']) &&
+          (expires == null || expires.isAfter(now));
+    });
+  }
+
+  /// Conductor a 3 km o más: se pregunta antes de aceptar. Devuelve false si
+  /// no hay que aceptar esta oferta.
+  Future<bool> _confirmFarDriverOffer(Map<String, dynamic> offer) async {
+    final km = asDouble(offer['driver_distance_km']);
+    if (runtimeSettings[farDriverSwitchKey] != true ||
+        !isFarDriverDistance(km)) {
+      return true;
+    }
+    if (_farDriverDialogOpen) return false;
+    _farDriverDialogOpen = true;
+    try {
+      stopExpressAlertSound();
+      var choice = await showPassengerFarDriverDialog(
+        context,
+        distanceKm: km!,
+        available: () => mounted && _passengerOfferStillOpen(offer),
+      );
+      if (!mounted) return false;
+      if (choice == FarDriverChoice.other) {
+        await _declineOffer(offer);
+        return false;
+      }
+      if (choice == FarDriverChoice.proceed &&
+          !_passengerOfferStillOpen(offer)) {
+        choice = FarDriverChoice.expired;
+      }
+      if (choice != FarDriverChoice.proceed) {
+        if (choice == FarDriverChoice.expired) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(
+                  friendlyRideOfferError('Oferta vencida o no disponible'))));
+          _refreshHome();
+        }
+        return false;
+      }
+      try {
+        await widget.service
+            .farDriverOfferAck(offer['id'].toString())
+            .timeout(const Duration(seconds: 6));
+      } catch (_) {
+        // Sin aceptación guardada no hay sanción: el viaje se acepta igual.
+      }
+      return mounted;
+    } finally {
+      _farDriverDialogOpen = false;
+    }
+  }
+
   Future<void> _selectOffer(Map<String, dynamic> offer) async {
     if (_expressOfflineBlocked(context)) return;
     if (passengerOfferActionBusy) return;
+    if (!await _confirmFarDriverOffer(offer)) return;
+    if (!mounted || passengerOfferActionBusy) return;
     setState(() => passengerOfferActionBusy = true);
     stopExpressAlertSound();
     try {
@@ -7100,6 +7177,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   }
 
   Future<void> _cancelActiveTrip(Map<String, dynamic> trip) async {
+    if (!await confirmFarDriverTripCancel(
+        context, widget.service, trip['id'].toString())) {
+      return;
+    }
+    if (!mounted) return;
     final reason = await askExpressCancellationReason(context, 'viaje');
     if (reason == null || !mounted) return;
 
@@ -11373,6 +11455,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
   int? driverVectorMapMs;
   bool? _lastVectorSetting;
 
+  bool farDriverWarningEnabled = false;
+
   Future<void> _loadDriverNavigationSwitch() async {
     try {
       final config = await widget.service.runtimeConfig(forceRefresh: true);
@@ -11385,6 +11469,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
               loadedContact.whatsapp != contactSwitches.whatsapp)) {
         setState(() => contactSwitches = loadedContact);
       }
+      farDriverWarningEnabled =
+          settings is Map && settings[farDriverSwitchKey] == true;
       final on = settings is Map &&
           settings['driver_in_app_navigation_enabled'] == true;
       if (mounted && on != driverInAppNavigationEnabled) {
@@ -15560,14 +15646,107 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
   }
 
+  bool _farPickupDialogOpen = false;
+
+  /// Solicitudes ofertadas desde lejos, con sus minutos, hasta que haya viaje.
+  final Map<String, int> _farOfferedRides = <String, int>{};
+
+  bool _farRideStillOpen(String rideId, Map<String, dynamic> ride, bool listed) {
+    if (isRideOfferExpiredAt(ride['expires_at'], DateTime.now().toUtc())) {
+      return false;
+    }
+    if (!listed || driverRequestPopupId == rideId) return true;
+    return cachedData?.rides.any((r) => r['id']?.toString() == rideId) ?? true;
+  }
+
+  /// Recogida a 3 km o más en una solicitud por ofertas: se pregunta antes de
+  /// enviar. Devuelve false si no se debe enviar nada.
+  Future<bool> _confirmFarPickup(Map<String, dynamic> ride) async {
+    final direct = ride['dispatch_style'] == 'sequential' ||
+        ride['queued_offer'] == true ||
+        rideIsAgreed(ride) ||
+        (ride['pricing_mode'] == 'fixed' &&
+            (asDouble(ride['benefit_discount_amount']) ?? 0) > 0);
+    final km = _pickupDistanceKm(
+      current,
+      asDouble(ride['pickup_latitude']),
+      asDouble(ride['pickup_longitude']),
+    );
+    if (!farDriverWarningEnabled || direct || !isFarDriverDistance(km)) {
+      return true;
+    }
+    if (_farPickupDialogOpen) return false;
+    _farPickupDialogOpen = true;
+    final rideId = ride['id']?.toString() ?? '';
+    final listed =
+        cachedData?.rides.any((r) => r['id']?.toString() == rideId) ?? false;
+    try {
+      stopExpressAlertSound();
+      final choice = await showDriverFarPickupDialog(
+        context,
+        distanceKm: km!,
+        available: () => mounted && _farRideStillOpen(rideId, ride, listed),
+      );
+      if (!mounted) return false;
+      if (choice == FarDriverChoice.proceed &&
+          _farRideStillOpen(rideId, ride, listed)) {
+        _farOfferedRides[rideId] = farDriverEtaMinutes(km);
+        return true;
+      }
+      final onPopup = driverRequestPopupId == rideId;
+      if (choice == FarDriverChoice.other) {
+        if (onPopup) {
+          _closeDriverRequestPopup(showNext: driverRequestPopupAutomatic);
+          _backToRequestListIfNeeded();
+        }
+      } else {
+        if (onPopup) _closeDriverRequestPopup(showNext: false);
+        _dropUnavailableRide(rideId);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                friendlyRideOfferError('Oferta vencida o no disponible'))));
+      }
+      return false;
+    } finally {
+      _farPickupDialogOpen = false;
+    }
+  }
+
+  /// «{Nombre} aceptó esperarte», una sola vez por viaje.
+  void _observeFarPickupAccepted(_DriverStateData data) {
+    final trip = data.activeTrip;
+    if (trip == null || data.counterpart == null) return;
+    final status = trip['status']?.toString();
+    if (status != 'driver_assigned' && status != 'driver_arriving') return;
+    final rawRide = trip['ride_requests'];
+    final rideId = trip['ride_request_id']?.toString() ??
+        (rawRide is Map ? rawRide['id']?.toString() : null);
+    final minutes = _farOfferedRides.remove(rideId);
+    if (minutes == null) return;
+    final name = data.counterpart?['full_name']?.toString();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(showDriverWaitAcceptedDialog(context,
+          passengerName: name, minutes: minutes));
+    });
+  }
+
   Future<void> _acceptRideFromPopup(Map<String, dynamic> ride) async {
+    if (!await _confirmFarPickup(ride) || !mounted) return;
     _closeDriverRequestPopup(showNext: false);
     await _acceptRideAtPassengerFare(ride);
   }
 
   Future<void> _offerRideFromPopup(Map<String, dynamic> ride) async {
+    if (!await _confirmFarPickup(ride) || !mounted) return;
     _closeDriverRequestPopup(showNext: false);
     await _offerRide(ride);
+  }
+
+  Future<void> _quickOfferRideFromPopup(
+      Map<String, dynamic> ride, num amount) async {
+    if (!await _confirmFarPickup(ride) || !mounted) return;
+    await _quickOfferRide(ride, amount);
   }
 
   Future<void> _showDriverRequests(
@@ -16472,7 +16651,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     onOffer: () =>
                         _offerRideFromPopup(driverPopupRide!),
                     onQuickOffer: (amount) =>
-                        _quickOfferRide(driverPopupRide!, amount),
+                        _quickOfferRideFromPopup(driverPopupRide!, amount),
                     onAccept: () =>
                         _acceptRideFromPopup(driverPopupRide!),
                     // Precio fijo: al terminar el turno la ventana se cierra sola,
