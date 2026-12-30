@@ -951,7 +951,7 @@ class Component extends DCLogic {
     const results = PLACES.filter((p) => !q || (p.name + ' ' + p.addr).toLowerCase().includes(q)).map((p) => ({ ...p, pick: choose(p.name) }));
     const field = (on) => 'border: none; outline: none; background: ' + (on ? '#E6EEFC' : 'transparent') + '; border-radius: 8px; min-height: 46px; padding: 0 10px; font-size: 15px; color: #111827; width: 100%; box-sizing: border-box; font-weight: ' + (on ? '600' : '400');
     const delivery = st.service === 'delivery';
-    const PKG0 = { pkgO: 0, pkgE: false, pkgFN: '', pkgFP: '', pkgTN: '', pkgTP: '', pkgD: '', pkgN: 0 };
+    const PKG0 = { pkgO: undefined, pkgE: false, pkgFN: undefined, pkgFP: undefined, pkgTN: '', pkgTP: '', pkgD: '', pkgN: 0 };
     const cat = st.cat || 'express';
     const payZ = [['cash', 'driver_qr', 'wallet'], ['cash']][st.pgSim || 0] || ['cash', 'driver_qr', 'wallet'], payPref = payZ.includes(st.payPref) ? st.payPref : payZ[0]; let pay = payZ.includes(st.pay) ? st.pay : payPref;
     const OFFERS = [
@@ -1348,10 +1348,13 @@ class Component extends DCLogic {
         stStyle: 'font-size: 17px; font-weight: 900; color: rgb(' + hCol + ')' } : {},
     });
     // Datos del paquete
-    const pkgV = (k) => st[k] || '';
+    // El remitente sale con el nombre y teléfono de la cuenta; se puede borrar o cambiar.
+    const pkgAcc = st.pr || { name: 'Juan Soto', dial: '+56', phone: '912345678' };
+    const pkgMine = { pkgFN: pkgAcc.name, pkgFP: pkgAcc.dial + pkgAcc.phone };
+    const pkgV = (k) => (st[k] === undefined ? pkgMine[k] : st[k]) || '';
     const pkgR = [!!pkgV('pkgFN').trim() && !!pkgV('pkgFP').trim(), !!pkgV('pkgTN').trim() && !!pkgV('pkgTP').trim(), !!pkgV('pkgD').trim() || (st.pkgN || 0) > 0];
     const pkgS = [pkgR[0] ? pkgV('pkgFN') : 'Completar contacto de recogida', pkgR[1] ? pkgV('pkgTN') : 'Completar contacto de entrega', pkgR[2] ? 'Información guardada' : 'Agregar solo si es necesario'];
-    const pkgOp = st.pkgO === undefined ? 0 : st.pkgO;
+    const pkgOp = st.pkgO === undefined ? (pkgR[0] ? 1 : 0) : st.pkgO;
     for (const n of [0, 1, 2]) { const o = pkgOp === n; v['pkgT' + n] = () => set({ pkgO: o ? -1 : n }); v['pkgX' + n] = o ? 'true' : 'false'; v['pkgO' + n] = o; v['pkgH' + n] = !o; v['pkgS' + n] = pkgS[n]; v['pkgA' + n] = o ? 'expand_less' : 'expand_more'; v['pkgC' + n] = pkgR[n] ? 'check_circle' : 'radio_button_unchecked'; v['pkgI' + n] = 'font-size: 19px; color: ' + (pkgR[n] ? '#16A34A' : '#0B57D0'); }
     for (const k of ['FN', 'FP', 'TN', 'TP', 'D']) { v['pkg' + k] = pkgV('pkg' + k); v['pkgSet' + k] = (e) => set({ ['pkg' + k]: e.target.value, pkgE: false }); }
     Object.assign(v, {
