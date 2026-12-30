@@ -27,11 +27,20 @@ void main() {
     }
   }
 
+  VoidCallback restoreErrors = () {};
+
   Future<List<PickedLocation?>> openMap(
     WidgetTester t, {
     Future<bool> Function(BuildContext)? gate,
     LocationPlanField? openPlan,
   }) async {
+    // Las imágenes del mapa (su logo) vienen de internet, que en las pruebas no
+    // hay. Solo se ignora ese error; los demás siguen haciendo fallar la prueba.
+    final report = FlutterError.onError;
+    restoreErrors = () => FlutterError.onError = report;
+    FlutterError.onError = (details) {
+      if (details.exception is! NetworkImageLoadException) report?.call(details);
+    };
     t.view.physicalSize = const Size(390, 844);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -72,8 +81,8 @@ void main() {
   Future<void> close(WidgetTester t) async {
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 60));
-    // Las imágenes del mapa vienen de internet, que en las pruebas no hay.
-    expect(t.takeException(), anyOf(isNull, isA<NetworkImageLoadException>()));
+    restoreErrors();
+    expect(t.takeException(), isNull);
   }
 
   final check = find.byKey(const ValueKey('parcel-terms-check'));
