@@ -297,6 +297,17 @@ Map<String, dynamic> tripRouteForReplay(
   return replay;
 }
 
+/// Servicio que abre «Repetir viaje» o «Ruta de regreso»: un envío vuelve a
+/// Envíos y lo demás a Viajes. `null` = ese servicio no está activo en la zona
+/// y no se abre nada (nunca se cambia uno por otro).
+String? historyReplayService(
+  Map<String, dynamic> route,
+  Iterable<String> activeServices,
+) {
+  final service = route['service_mode'] == 'parcel' ? 'delivery' : 'ride';
+  return activeServices.contains(service) ? service : null;
+}
+
 /// Historial único de pasajero y conductor: viajes, envíos, restaurante y súper,
 /// de 10 en 10.
 ///

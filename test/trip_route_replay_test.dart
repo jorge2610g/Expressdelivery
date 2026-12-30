@@ -30,4 +30,26 @@ void main() {
     expect(r['destination_longitude'], -70.1);
     expect(route['pickup_address'], 'Origen');
   });
+
+  test('un envío repetido abre Envíos y un viaje, Viajes', () {
+    const both = ['ride', 'delivery'];
+    final parcel = {...route, 'service_mode': 'parcel'};
+    expect(historyReplayService(parcel, both), 'delivery');
+    expect(historyReplayService(route, both), 'ride');
+    expect(
+      historyReplayService({...route, 'service_mode': 'ride'}, both),
+      'ride',
+    );
+    // La ruta de regreso sigue siendo un envío.
+    expect(
+      historyReplayService(tripRouteForReplay(parcel, reverse: true), both),
+      'delivery',
+    );
+  });
+
+  test('sin el servicio activo no se abre el otro en su lugar', () {
+    final parcel = {...route, 'service_mode': 'parcel'};
+    expect(historyReplayService(parcel, const ['ride']), isNull);
+    expect(historyReplayService(route, const ['delivery']), isNull);
+  });
 }
