@@ -1385,6 +1385,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   String? parcelKind = 'moto';
   final parcelSenderName = TextEditingController();
   final parcelSenderPhone = TextEditingController();
+  // El remitente se rellena con la cuenta una sola vez por solicitud.
+  bool _parcelSenderPrefilled = false;
   final parcelRecipientName = TextEditingController();
   final parcelRecipientPhone = TextEditingController();
   final parcelDescription = TextEditingController();
@@ -1644,6 +1646,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       unawaited(_consumeTripNotificationAction());
     });
     serviceType = widget.initialServiceType == 'delivery' ? 'delivery' : 'ride';
+    if (serviceType == 'delivery') unawaited(_prefillParcelSender());
     final initialLat = widget.initialPickupLatitude;
     final initialLng = widget.initialPickupLongitude;
     if (initialLat != null && initialLng != null &&
@@ -1846,6 +1849,32 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     if (changed && routeConfirmed) {
       unawaited(_refreshFareQuote());
     }
+    if (value == 'delivery') unawaited(_prefillParcelSender());
+  }
+
+  Future<void> _prefillParcelSender() async {
+    if (_parcelSenderPrefilled) return;
+    Map<String, dynamic>? account;
+    try {
+      account = await widget.service.myUser();
+    } catch (_) {
+      return;
+    }
+    if (!mounted || _parcelSenderPrefilled || account == null) return;
+    // Un campo sin tocar no tiene texto ni cursor.
+    bool touched(TextEditingController field) =>
+        field.text.isNotEmpty || field.selection.isValid;
+    final sender = parcelSenderPrefill(
+      account: account,
+      nameTouched: touched(parcelSenderName),
+      phoneTouched: touched(parcelSenderPhone),
+    );
+    _parcelSenderPrefilled = true;
+    if (sender == null) return;
+    setState(() {
+      parcelSenderName.text = sender.name;
+      parcelSenderPhone.text = sender.phone;
+    });
   }
 
   void _subscribeZoneServiceCatalog() {
@@ -3667,6 +3696,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     // Si el origen era GPS, actualizamos el punto para el siguiente viaje.
     // Un origen manual ya salió arriba y se conserva al volver al mapa.
     unawaited(_locate(resetPickupToGps: true));
+    if (serviceType == 'delivery') unawaited(_prefillParcelSender());
   }
 
   void _backFromPassengerFlow() {
@@ -6283,13 +6313,16 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         roadRoute = const [];
         fareManuallyEdited = false;
         parcelPhotoPaths.clear();
-        parcelSenderName.clear();
-        parcelSenderPhone.clear();
+        // `clear()` dejaría el cursor puesto y contarían como tocados.
+        parcelSenderName.value = TextEditingValue.empty;
+        parcelSenderPhone.value = TextEditingValue.empty;
+        _parcelSenderPrefilled = false;
         parcelRecipientName.clear();
         parcelRecipientPhone.clear();
         parcelDescription.clear();
         parcelKind = parcelCards.first['service_key']?.toString();
       });
+      if (serviceType == 'delivery') unawaited(_prefillParcelSender());
 
       _focusPickup(at);
       _movePassengerSheet(.36);
@@ -17989,6 +18022,13 @@ class _ParcelCollapsedFieldsState extends State<_ParcelCollapsedFields> {
   int open = 0;
   bool complete(TextEditingController a, TextEditingController b) =>
       a.text.trim().isNotEmpty && b.text.trim().isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    // Con el remitente ya completo solo falta escribir el destinatario.
+    if (complete(widget.fromName, widget.fromPhone)) open = 1;
+  }
 
   Widget field(TextEditingController c, String label, {bool phone = false,
       int? after}) => TextField(

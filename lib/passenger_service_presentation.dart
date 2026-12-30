@@ -66,6 +66,22 @@ bool passengerZoneTakesRequest({
 String expressSelectedPassengerServiceKey(String serviceType, String category) =>
     serviceType == 'delivery' ? 'parcel' : category;
 
+/// Envíos: el remitente sale ya escrito con los datos de la cuenta que pide, sin
+/// quedar fijo. `null` = no se toca nada: si la persona ya usó cualquiera de los
+/// dos campos, no se mezcla su contacto con el de la cuenta. Un dato que falta
+/// queda vacío.
+({String name, String phone})? parcelSenderPrefill({
+  required Map<String, dynamic>? account,
+  required bool nameTouched,
+  required bool phoneTouched,
+}) {
+  if (account == null || nameTouched || phoneTouched) return null;
+  return (
+    name: account['full_name']?.toString().trim() ?? '',
+    phone: account['phone']?.toString().trim() ?? '',
+  );
+}
+
 /// Etiqueta de demanda autorizada por el propietario: "Demanda x1", "Demanda x1.5",
 /// "Demanda x2", "Demanda x2.5", "Demanda x3". La palabra es fija; cambia el
 /// multiplicador. Punto decimal y sin ".0" en enteros. Normal = 1; nunca vacía.

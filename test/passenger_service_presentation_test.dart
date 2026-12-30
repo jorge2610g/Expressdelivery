@@ -116,4 +116,35 @@ void main() {
     expect(File('lib/video_style_home.dart').readAsStringSync(),
         contains('passengerParcelAvailable(rows)'));
   });
+
+  group('remitente de Envíos con los datos de la cuenta', () {
+    const account = <String, dynamic>{
+      'full_name': ' Ana Soto ',
+      'phone': '+56912345678',
+    };
+    ({String name, String phone})? fill(Map<String, dynamic>? data,
+            {bool nameTouched = false, bool phoneTouched = false}) =>
+        parcelSenderPrefill(
+          account: data,
+          nameTouched: nameTouched,
+          phoneTouched: phoneTouched,
+        );
+
+    test('rellena los campos vacíos', () {
+      expect(fill(account), (name: 'Ana Soto', phone: '+56912345678'));
+    });
+
+    test('no pisa ni mezcla si ya usó cualquiera de los dos', () {
+      expect(fill(account, nameTouched: true), isNull);
+      expect(fill(account, phoneTouched: true), isNull);
+      expect(fill(account, nameTouched: true, phoneTouched: true), isNull);
+    });
+
+    test('un dato que falta queda vacío', () {
+      expect(fill({'full_name': 'Ana Soto', 'phone': null}),
+          (name: 'Ana Soto', phone: ''));
+      expect(fill({'phone': '71234567'}), (name: '', phone: '71234567'));
+      expect(fill(null), isNull);
+    });
+  });
 }
