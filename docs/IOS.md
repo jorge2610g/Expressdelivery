@@ -1,6 +1,6 @@
 # Express para iPhone
 
-Vigente desde el 2026-12-30. Estado: **programado en el repositorio; todavía no se compiló en macOS ni se probó en un iPhone**. Sin cuenta de Apple activa no hay TestFlight ni App Store.
+Vigente desde el 2026-12-30. Estado: **programado y compilado sin firma en macOS (2026-12-30); todavía no se probó en un iPhone**. Sin cuenta de Apple activa no hay TestFlight ni App Store.
 
 ## Qué hay
 
