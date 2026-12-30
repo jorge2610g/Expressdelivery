@@ -6,14 +6,18 @@ import 'package:flutter/services.dart';
 
 import 'restaurant_print_link_types.dart';
 
-/// Conexión directa con impresoras térmicas en la app Android: Bluetooth y USB por
-/// el canal nativo; red (Wi-Fi o cable) por el puerto 9100.
+/// Conexión directa con impresoras térmicas en la app: red (Wi-Fi o cable) por el
+/// puerto 9100, solo con Dart; en Android, además Bluetooth y USB por el canal
+/// nativo. iPhone no tiene ese canal: ahí solo se ofrece la de red.
 class RestaurantPrintLink {
-  static bool direct = Platform.isAndroid;
+  static bool direct = Platform.isAndroid || Platform.isIOS;
+  static List<PrinterKind> kinds =
+      Platform.isIOS ? const [PrinterKind.network] : PrinterKind.values;
   static const _channel = MethodChannel('express/printer');
   static const port = 9100;
 
   static Future<List<PrinterTarget>> _native(String method, PrinterKind kind) async {
+    if (!kinds.contains(kind)) return const [];
     try {
       final rows = await _channel.invokeListMethod<Map>(method) ?? const [];
       return [
@@ -30,6 +34,7 @@ class RestaurantPrintLink {
   static Future<List<PrinterTarget>> usb() => _native('usb', PrinterKind.usb);
 
   static Future<void> openBluetoothSettings() async {
+    if (!kinds.contains(PrinterKind.bluetooth)) return;
     try {
       await _channel.invokeMethod<void>('bluetoothSettings');
     } catch (_) {}
@@ -60,6 +65,9 @@ class RestaurantPrintLink {
   }
 
   static Future<void> send(PrinterTarget target, Uint8List bytes) async {
+    if (!kinds.contains(target.kind)) {
+      throw const PrinterException('Elige una impresora de red (Wi-Fi o cable).');
+    }
     if (target.kind != PrinterKind.network) {
       try {
         await _channel.invokeMethod<void>(

@@ -29,12 +29,13 @@ void main() {
     expect(sql, isNot(contains('create policy')));
   });
 
-  test('la Edge solo usa Stream con claves, interruptor y web o Android', () {
+  test('la Edge solo usa Stream con claves, interruptor y web, Android o iPhone', () {
     expect(fn, contains("p_key: 'stream_calls_enabled'"));
     expect(
         fn,
         contains(
-            "!['web', 'android'].includes(body?.platform) || !streamConfigured()"));
+            "!['web', 'android', 'ios'].includes(body?.platform) || "
+            '!streamConfigured()'));
     expect(fn, contains("Deno.env.get('STREAM_API_KEY')"));
     expect(fn, contains("Deno.env.get('STREAM_API_SECRET')"));
     expect(fn, contains("code: 'peer_calls_unavailable'"));
@@ -52,11 +53,12 @@ void main() {
     expect(fn, contains(".select('id,full_name,account_status')"));
   });
 
-  test('la app elige proveedor según la respuesta, en web y en Android', () {
+  test('la app elige proveedor según la respuesta, en web, Android y iPhone', () {
     expect(dart, contains("'supports': ['stream']"));
     expect(dart, contains("'platform': kIsWeb ? 'web' : 'android'"));
     expect(dart, contains("result['provider'] == 'stream'"));
-    // Fuera de web y Android no se manda nada.
+    expect(dart, contains("'platform': 'ios'"));
+    // Fuera de web, Android y iPhone no se manda nada.
     expect(dart, contains('return const {};'));
     expect(dart, contains('ExpressStreamNativeCall.instance.isActive'));
     expect(dart, contains("contains('stream_unavailable')"));
@@ -73,7 +75,7 @@ void main() {
     expect(read('web/index.html'), isNot(contains('stream-io')));
   });
 
-  test('el aviso FCM es solo de datos, sin teléfono y para la build que lo lee',
+  test('a Android solo datos, a iPhone aviso visible; nunca el teléfono',
       () {
     final push = read('supabase/functions/zego-call/call_push.ts');
     expect(push, contains('streamCallMinBuild = 212'));
@@ -81,11 +83,14 @@ void main() {
         push,
         contains("data.type === 'calls_refresh' ? callsRefreshMinBuild : "
             'streamCallMinBuild'));
-    expect(push, contains(".gte('app_build',"));
+    expect(push, contains(r'and(platform.eq.android,app_build.gte.${minBuild})'));
     expect(push, contains(".eq('channel', channel)"));
     expect(push, contains("android: {priority: 'HIGH', ttl: '30s'}"));
     expect(push, contains("Deno.env.get('FIREBASE_SERVICE_ACCOUNT_JSON')"));
-    expect(push, isNot(contains('notification:')));
+    // Solo el mensaje de iPhone lleva aviso visible.
+    final android = push.substring(push.indexOf('export async function sendCallPush'));
+    expect(android, isNot(contains('notification:')));
+    expect(push, contains('collapseId: callId'));
     expect(push.toLowerCase(), isNot(contains("select('phone")));
     expect(fn, contains("type: 'incoming_call'"));
     expect(fn, contains('caller_name: callerLabel'));
@@ -387,7 +392,8 @@ void main() {
     test('calls_refresh no genera notificación y respeta la llamada', () {
       final push = read('supabase/functions/zego-call/call_push.ts');
       expect(push, contains('callsRefreshMinBuild = 215'));
-      expect(push, isNot(contains('notification:')));
+      // Sin aviso visible: en iPhone solo despierta la app.
+      expect(push, contains('return {data, apns: apnsBackgroundBlock()};'));
       expect(fn, contains("sendCallPush(admin, userIds, null, "));
       expect(fn, contains('const callsRefreshMaxUsers = 300;'));
       final native = read('lib/push_notifications_native.dart');

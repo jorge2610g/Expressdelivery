@@ -221,6 +221,7 @@ class ExpressPrivateVoiceCall {
       ZegoUIKitPrebuiltCallInvitationService().setNavigatorKey(navigatorKey);
       ExpressStreamNativeCall.instance.attach(navigatorKey, _onStreamEvent);
       expressCallPushHandler = _onCallPush;
+      expressOpenedCallHandler = () => unawaited(consumeCallAction());
       _callActions.setMethodCallHandler((call) async {
         if (call.method == 'callActionAvailable') await consumeCallAction();
         if (call.method == 'hangUp') {
@@ -258,6 +259,10 @@ class ExpressPrivateVoiceCall {
   /// «Contestar» o el toque en el aviso de llamada (también en frío). Android
   /// lo entrega una sola vez; sin sesión se deja para después.
   Future<void> consumeCallAction() async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      await _consumeOpenedCall();
+      return;
+    }
     if (kIsWeb ||
         defaultTargetPlatform != TargetPlatform.android ||
         supabase.auth.currentSession == null) {
@@ -272,6 +277,25 @@ class ExpressPrivateVoiceCall {
     } catch (_) {
       // Sin el canal nativo no hay aviso que atender.
     }
+  }
+
+  /// iPhone: se tocó el aviso de llamada (también en frío). Sin CallKit no hay
+  /// «Contestar» en el aviso: se abre la pantalla si la llamada sigue viva.
+  Future<void> _consumeOpenedCall() async {
+    if (supabase.auth.currentSession == null) return;
+    final data = takeExpressOpenedCall();
+    final callID = data?['call_id']?.toString() ?? '';
+    if (callID.isEmpty) return;
+    final expires =
+        int.tryParse(data?['expires_at_millis']?.toString() ?? '') ?? 0;
+    if (expires <= DateTime.now().millisecondsSinceEpoch) {
+      final context = _navigatorKey?.currentContext;
+      if (context != null && context.mounted) {
+        _message(context, 'La llamada ya terminó.');
+      }
+      return;
+    }
+    await handleIncomingCall(callID, action: 'open');
   }
 
   /// Llamada de Stream avisada por FCM ([action] null) o por la notificación.
@@ -408,6 +432,9 @@ class ExpressPrivateVoiceCall {
     // ZEGO Flutter Call Kit is Android/iOS only. In browsers the JS
     // Zego Web Call Kit handles invitations and incoming call UI.
     if (kIsWeb) return;
+    // iPhone sin CallKit ni VoIP en esta versión: ZEGO (solo emergencia) suena
+    // con la app abierta, sin registrar la pantalla del sistema.
+    if (defaultTargetPlatform == TargetPlatform.iOS) return;
     if (_systemCallingUiReady) return;
     final navigatorKey = _navigatorKey;
     if (navigatorKey == null) {
@@ -818,8 +845,14 @@ class ExpressPrivateVoiceCall {
     _scheduleTokenRefresh(result);
   }
 
-  /// Lo que esta plataforma sabe usar además de ZEGO (web y Android).
+  /// Lo que esta plataforma sabe usar además de ZEGO (web, Android y iPhone).
   Map<String, dynamic> get _callSupport {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      return const {
+        'supports': ['stream'],
+        'platform': 'ios',
+      };
+    }
     if (!kIsWeb && defaultTargetPlatform != TargetPlatform.android) {
       return const {};
     }
@@ -1346,7 +1379,9 @@ class ExpressPrivateVoiceCall {
             _message(
               context,
               microphone.isPermanentlyDenied
-                  ? 'El micrófono está bloqueado. Abre Ajustes > Aplicaciones > Express > Permisos y permite Micrófono.'
+                  ? (defaultTargetPlatform == TargetPlatform.iOS
+                      ? 'El micrófono está bloqueado. Abre Ajustes > Express y permite Micrófono.'
+                      : 'El micrófono está bloqueado. Abre Ajustes > Aplicaciones > Express > Permisos y permite Micrófono.')
                   : 'Para hablar en una llamada, permite el acceso al micrófono e inténtalo otra vez.',
             );
           }

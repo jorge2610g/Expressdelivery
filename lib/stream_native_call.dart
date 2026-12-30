@@ -1,5 +1,6 @@
-// Llamadas de voz con Stream en Android: solo audio, sin push de Stream (el
-// aviso con la app cerrada lo manda la función `zego-call` por FCM).
+// Llamadas de voz con Stream en Android y iPhone: solo audio, sin push de Stream
+// (el aviso con la app cerrada lo manda la función `zego-call` por FCM; en iPhone
+// es un aviso visible, sin CallKit).
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';

@@ -1,4 +1,10 @@
 import { campaignDelayMs, sharePending } from "./dispatch_policy.ts";
+import {
+  apnsBlock,
+  fetchIosClientConfig,
+  iosClientConfigFromPlist,
+  iosOfferBody,
+} from "../_shared/apns.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 
@@ -236,6 +242,46 @@ async function resolveAndroidClientConfig(packageName: string) {
   return { apiKey, appId, messagingSenderId, projectId, storageBucket };
 }
 
+type IosClientConfig = NonNullable<ReturnType<typeof iosClientConfigFromPlist>>;
+
+async function resolveIosClientConfig(bundleId: string): Promise<IosClientConfig | null> {
+  const serviceAccountRaw =
+    Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON") ?? "";
+  if (!serviceAccountRaw) return null;
+
+  const account = JSON.parse(serviceAccountRaw) as FirebaseServiceAccount;
+  const accessToken = await firebaseScopedAccessToken(
+    account,
+    "https://www.googleapis.com/auth/firebase.readonly",
+  );
+  return await fetchIosClientConfig(account.project_id, accessToken, bundleId);
+}
+
+// «Sin app iOS registrada» también se recuerda, pero poco tiempo.
+let iosConfigCache: { value: IosClientConfig | null; until: number } | null = null;
+
+async function iosClientConfig(bundleId: string): Promise<IosClientConfig | null> {
+  const apiKey = Deno.env.get("FIREBASE_IOS_API_KEY") ?? "";
+  const appId = Deno.env.get("FIREBASE_IOS_APP_ID") ?? "";
+  const messagingSenderId = Deno.env.get("FIREBASE_MESSAGING_SENDER_ID") ?? "";
+  let projectId = Deno.env.get("FIREBASE_PROJECT_ID") ?? "";
+  if (!projectId) {
+    try {
+      projectId = JSON.parse(
+        Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON") ?? "{}",
+      )?.project_id?.toString() ?? "";
+    } catch (_) {}
+  }
+  if (apiKey && appId && messagingSenderId && projectId) {
+    const storageBucket = Deno.env.get("FIREBASE_STORAGE_BUCKET") ?? "";
+    return { apiKey, appId, messagingSenderId, projectId, storageBucket };
+  }
+  if (iosConfigCache && iosConfigCache.until > Date.now()) return iosConfigCache.value;
+  const value = await resolveIosClientConfig(bundleId);
+  iosConfigCache = { value, until: Date.now() + (value ? 3600 : 300) * 1000 };
+  return value;
+}
+
 async function getOrCreateConfig(): Promise<PushConfig> {
   const { data, error } = await supabase
     .from("push_server_config")
@@ -429,6 +475,31 @@ Deno.serve(async (req: Request) => {
   try {
     if (req.method === "GET") {
       const url = new URL(req.url);
+      if (url.searchParams.get("client_config") === "ios") {
+        let resolved: IosClientConfig | null = null;
+        if (url.searchParams.get("package") === "com.express.usuario1") {
+          try {
+            resolved = await iosClientConfig("com.express.usuario1");
+          } catch (error) {
+            console.error("Firebase iOS client config resolve failed", error);
+          }
+        }
+        return new Response(
+          JSON.stringify({
+            found: resolved != null,
+            ...(resolved ?? {}),
+          }),
+          {
+            status: 200,
+            headers: {
+              ...corsHeaders(),
+              "Content-Type": "application/json",
+              // «No encontrada» no se guarda: cambia al registrar la app.
+              "Cache-Control": resolved ? "public, max-age=3600" : "no-store",
+            },
+          },
+        );
+      }
       if (url.searchParams.get("client_config") === "android") {
         const packageName = url.searchParams.get("package") ?? "";
         // Exactly one Android app. Internal QA/Production is account-scoped,
@@ -696,7 +767,8 @@ Deno.serve(async (req: Request) => {
         }
       >
     ).filter((device) =>
-      !isTripTracking || Number(device.app_build ?? 0) >= tripTrackingMinBuild
+      !isTripTracking || device.platform === "ios" ||
+      Number(device.app_build ?? 0) >= tripTrackingMinBuild
     );
 
     // ¿Este aviso de estado es para el pasajero de un viaje activo (o recién
@@ -1227,7 +1299,121 @@ Deno.serve(async (req: Request) => {
       const accessToken = await firebaseAccessToken(serviceAccount);
       const projectId = serviceAccount.project_id;
 
+      // iPhone no tiene la notificación fija del viaje: el aviso de estado llega
+      // siempre, y el del seguimiento solo si no hubo uno de estado. Los dos se
+      // piden en la misma operación, así que la fila ya está guardada.
+      let statusNotice: Promise<boolean> | undefined;
+      const statusNoticeSent = () =>
+        statusNotice ??= (async () => {
+          const { data } = await supabase
+            .from("notifications")
+            .select("id")
+            .eq("user_id", userId)
+            .in("type", [...passengerTripTypes, "trip_cancelled", "ride_cancelled"])
+            .gte("created_at", new Date(Date.now() - 30 * 1000).toISOString())
+            .limit(1);
+          return (data?.length ?? 0) > 0;
+        })();
+
+      // iPhone: siempre aviso visible (nunca el de solo datos de la tarjeta).
+      const sendIos = async (device: { id: string; token: string }) => {
+        let iosTitle = title;
+        let iosBody = body;
+        let data: Record<string, string> = {
+          type,
+          title,
+          body,
+          notification_id: notificationId ?? "",
+          url: "/Expressdelivery/",
+          ...dataMetadata,
+        };
+        let ttlSeconds = urgent ? 120 : 900;
+        let iosUrgent = urgent;
+        if (isTripTracking) {
+          const tripFields = tripTrackingFields();
+          if (tripFields.alert !== "1" || await statusNoticeSent()) return;
+          data = tripFields;
+          iosTitle = tripFields.title || title;
+          iosBody = tripFields.text || body;
+          ttlSeconds = 60;
+          iosUrgent = true;
+        } else if (
+          (type === "ride_request" && metadata["ride_request_id"]) || isMarketOffer
+        ) {
+          try {
+            const fields = isMarketOffer
+              ? await buildMarketFields() ?? {}
+              : await buildOfferFields();
+            iosBody = iosOfferBody(body, fields);
+          } catch (error) {
+            // Sin precio ni recogida, pero el aviso sale igual.
+            console.error("iOS offer body failed", error);
+          }
+        }
+
+        const response = await fetch(
+          "https://fcm.googleapis.com/v1/projects/" +
+            encodeURIComponent(projectId) +
+            "/messages:send",
+          {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer " + accessToken,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              message: {
+                token: device.token,
+                notification: { title: iosTitle, body: iosBody },
+                data,
+                apns: apnsBlock({
+                  urgent: iosUrgent,
+                  ttlSeconds,
+                  threadId: String(
+                    metadata["trip_id"] ?? metadata["ride_request_id"] ??
+                      metadata["delivery_request_id"] ?? "",
+                  ),
+                }),
+              },
+            }),
+          },
+        );
+        if (response.ok) {
+          nativeDelivered++;
+          await logDeliveryEvent(
+            "ios",
+            "provider_accepted",
+            response.status.toString(),
+            { token_id: device.id },
+          );
+          return;
+        }
+        const detail = await response.text();
+        const invalid = response.status === 404 ||
+          detail.includes("UNREGISTERED") ||
+          detail.includes("registration-token-not-registered");
+        await logDeliveryEvent(
+          "ios",
+          invalid ? "provider_invalid" : "provider_error",
+          response.status.toString(),
+          { token_id: device.id },
+        );
+        if (invalid) {
+          nativeInvalid++;
+          await supabase
+            .from("native_push_tokens")
+            .update({ active: false, updated_at: new Date().toISOString() })
+            .eq("id", device.id);
+        } else {
+          console.error("FCM iOS delivery failed", response.status, detail);
+        }
+      };
+
       for (const device of nativeTokens) {
+        if (device.platform === "ios") {
+          await sendIos(device);
+          continue;
+        }
         if (device.platform !== "android") continue;
 
         // Con la notificación fija (build >= 203) el aviso suelto de estado al

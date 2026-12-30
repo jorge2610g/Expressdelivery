@@ -19,6 +19,7 @@ import 'map_provider.dart';
 import 'money_format.dart';
 import 'restaurant_courier_live_map.dart';
 import 'restaurant_ui.dart';
+import 'platform_support.dart';
 import 'shipping_data.dart' show ShippingDeps;
 import 'shipping_detail.dart' show ShipmentPhotoDialog;
 import 'shipping_tracking.dart' show ShipRoadRoute;
@@ -2032,7 +2033,7 @@ String courierShareText(Map<String, dynamic> r, String token, {String? categoryK
   final url = Uri.https('expressviajes.online', '/', {'trip_share': token});
   final item = courierWording('pedido', categoryKey);
   return '${name.isEmpty ? 'Hola' : 'Hola, $name'}. Sigue tu $item en vivo: $url\n\n'
-      'Tu $item, más rápido en Express. Descarga la app: $expressPlayStoreUrl';
+      '${expressDownloadInvite('Tu $item, más rápido en Express.')}';
 }
 
 const expressPlayStoreUrl =

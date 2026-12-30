@@ -7,8 +7,9 @@
 	<array>
 		<string>Default</string>
 	</array>
-	<!-- Notificaciones push (Firebase Cloud Messaging). Solo builds de distribución. -->
+	<!-- Notificaciones push (Firebase Cloud Messaging). Al exportar para TestFlight o la
+	     App Store, Xcode lo cambia a «production». -->
 	<key>aps-environment</key>
-	<string>production</string>
+	<string>development</string>
 </dict>
 </plist>

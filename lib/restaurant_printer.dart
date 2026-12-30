@@ -178,7 +178,7 @@ class RestaurantPrinterSettings extends StatefulWidget {
 class _RestaurantPrinterSettingsState extends State<RestaurantPrinterSettings> {
   final _printer = RestaurantPrinter.instance;
   final _ip = TextEditingController();
-  PrinterKind _kind = PrinterKind.bluetooth;
+  late PrinterKind _kind;
   List<PrinterTarget>? _found;
   bool _searching = false;
   bool _testing = false;
@@ -190,7 +190,9 @@ class _RestaurantPrinterSettingsState extends State<RestaurantPrinterSettings> {
   @override
   void initState() {
     super.initState();
-    _kind = _printer.target?.kind ?? PrinterKind.bluetooth;
+    final saved = _printer.target?.kind;
+    final kinds = RestaurantPrintLink.kinds;
+    _kind = saved != null && kinds.contains(saved) ? saved : kinds.first;
     _printer.addListener(_changed);
   }
 
@@ -326,15 +328,18 @@ class _RestaurantPrinterSettingsState extends State<RestaurantPrinterSettings> {
             TextButton(onPressed: () => _printer.update(forget: true), child: const Text('Quitar')),
           ]),
         ),
-      Wrap(spacing: 8, runSpacing: 4, children: [
-        for (final k in PrinterKind.values)
-          _chip(k.label, _kind == k, () => setState(() {
-                _kind = k;
-                _found = null;
-                _notice = null;
-              })),
-      ]),
-      const SizedBox(height: 8),
+      // Con una sola forma de conectar no hay nada que elegir.
+      if (RestaurantPrintLink.kinds.length > 1) ...[
+        Wrap(spacing: 8, runSpacing: 4, children: [
+          for (final k in RestaurantPrintLink.kinds)
+            _chip(k.label, _kind == k, () => setState(() {
+                  _kind = k;
+                  _found = null;
+                  _notice = null;
+                })),
+        ]),
+        const SizedBox(height: 8),
+      ],
       Text(
           switch (_kind) {
             PrinterKind.bluetooth =>

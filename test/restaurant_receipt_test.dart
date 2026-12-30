@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:expressdelivery/design/express_tokens.dart';
 import 'package:expressdelivery/marketplace_merchant_page.dart';
 import 'package:expressdelivery/restaurant_print_link.dart';
@@ -197,5 +198,36 @@ void main() {
       expect(find.text('Cable USB'), direct ? findsOneWidget : findsNothing);
       expect(find.textContaining('--kiosk-printing'), direct ? findsNothing : findsOneWidget);
     }
+  });
+
+  testWidgets('en iPhone solo la impresora de red, sin selector ni Bluetooth, USB o Chrome', (tester) async {
+    final before = RestaurantPrintLink.kinds;
+    RestaurantPrintLink.kinds = const [PrinterKind.network];
+    addTearDown(() => RestaurantPrintLink.kinds = before);
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('express/printer');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    await RestaurantPrinter.instance.update(forget: true);
+
+    await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(body: RestaurantPrinterSettings(direct: true))));
+    expect(find.byType(ChoiceChip), findsNWidgets(2)); // solo el ancho del papel
+    expect(find.text('Dirección IP'), findsOneWidget);
+    for (final word in ['Bluetooth', 'USB', 'Chrome', 'kiosk', 'Vincular']) {
+      expect(find.textContaining(word), findsNothing, reason: word);
+    }
+
+    await RestaurantPrintLink.bluetooth();
+    await RestaurantPrintLink.usb();
+    await RestaurantPrintLink.openBluetoothSettings();
+    await expectLater(
+        RestaurantPrintLink.send(
+            const PrinterTarget(PrinterKind.bluetooth, '00:11', 'Vieja'), Uint8List(1)),
+        throwsA(isA<PrinterException>()));
+    expect(calls, isEmpty);
   });
 }
