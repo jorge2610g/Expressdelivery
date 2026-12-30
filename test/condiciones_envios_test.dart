@@ -63,9 +63,14 @@ void main() {
           hasTapAction: true,
         ));
     // Toda la fila marca, también el texto.
-    await t.tap(find.textContaining('Acepto las condiciones'));
+    final text = find.textContaining('Acepto las condiciones');
+    await t.ensureVisible(text);
+    await t.pumpAndSettle();
+    await t.tap(text);
     await t.pump();
     expect(enabled(t), isTrue);
+    await t.ensureVisible(accept);
+    await t.pumpAndSettle();
     await t.tap(accept);
     await t.pumpAndSettle();
     expect(results, [true]);
@@ -79,6 +84,8 @@ void main() {
 
   testWidgets('el botón atrás de Android devuelve no aceptado', (t) async {
     final results = await open(t);
+    await t.ensureVisible(check);
+    await t.pumpAndSettle();
     await t.tap(check);
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
@@ -89,6 +96,7 @@ void main() {
   testWidgets('«Volver» devuelve no aceptado', (t) async {
     final results = await open(t);
     await t.ensureVisible(find.text('Volver'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Volver'));
     await t.pumpAndSettle();
     expect(results, [false]);
