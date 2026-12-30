@@ -89,6 +89,17 @@ def placeholder(title, text):
 STEPS=[*arranque.STEPS,('home','1. Inicio'),('homeone','1b. Inicio con un solo servicio activo'),('homesoon','1k. Restaurante y Súper «Muy pronto»'),('nocov','1q. Inicio sin cobertura'),('nosvc','1r. Inicio sin servicios activos'),('marketduo','1m. Ciudad solo con Restaurante y Súper'),*en_curso.STEPS,('map','2. Fija tu destino en el mapa'),('plan','3. Escribir la dirección (hoja que sube)'),('route','4. Tu ruta y pedir'),('routemulti','4b. Tu ruta con varios servicios'),('routeoffer','4c. Tu ruta solo con precio ofertado (sin cupones)'),('routefirst','4d. Cupón de primer viaje puesto solo'),('routefree','4e. Viaje gratis con cupón (sin billetera)'),*precio.STEPS_PRECIO,('pickup','5. Punto de partida (hasta 200 m)'),('searching','6. Buscando conductor'),('offers','7. Ofertas de conductores'),*precio.STEPS_OFERTAS,('assigned','8. Conductor en camino'),('arrived','9. Tu conductor llegó (PIN)'),('ontrip','10. En viaje'),('done','11. Llegaste: total y calificar'),*sin_destino.STEPS,*llamada.steps(['','Llamada 1. ','Llamada 2. ','Llamada 3. ']),('schedule','Programar («Ahora»)'),('scheduled','Viaje programado (después de confirmar)'),('e_map','Envío 1. Dónde se entrega'),('e_route','Envío 2. Vehículo y precio'),('e_parcel','Envío 3. Datos del paquete'),('e_pickup','Envío 4. Punto de recogida'),('e_searching','Envío 5. Buscando repartidor'),('e_offers','Envío 6. Ofertas de repartidores'),('e_assigned','Envío 7. Repartidor camino a recoger'),('e_arrived','Envío 8. Repartidor en la recogida'),('e_ontrip','Envío 9. Paquete en camino'),('e_done','Envío 10. Entregado y calificar'),*pedidos.STEPS,('wallet','Billetera'),('history','Historial'),('historyone','Historial con un solo servicio activo'),('profile','Perfil'),*pagos.STEPS,*perfil.STEPS,*cuenta.STEPS,*registro.STEPS,*vehdoc.STEPS,*esqueletos.STEPS,*lugares.STEPS,*beneficios.STEPS,*soporte.STEPS]
 steps_html=''.join(f'<button type="button" onClick="{{{{jump_{k}}}}}" style="{{{{stepStyle_{k}}}}}">{l}</button>' for k,l in STEPS)
 
+TERMS = f'''<sc-if value="{{{{termsAsk}}}}" hint-placeholder-val="{{{{false}}}}"><div style="position:absolute;inset:0;z-index:20;background:rgba(17,24,39,0.55);display:flex;align-items:center;justify-content:center;padding:24px 20px;box-sizing:border-box;font-family:Roboto,sans-serif;color:#111827">
+<div role="dialog" aria-modal="true" aria-label="Antes de enviar tu paquete" style="width:100%;max-height:100%;overflow-y:auto;background:#FFFFFF;border-radius:24px;padding:24px 20px 12px;box-sizing:border-box">
+<span style="display:block;font-size:22px;font-weight:800">Antes de enviar tu paquete</span>
+<div style="display:flex;gap:14px;padding:16px 0;border-bottom:1px solid #E5E7EB;"><span style="flex:none;width:44px;height:44px;border-radius:12px;background:#E6EEFC;color:{BLUE};display:flex;align-items:center;justify-content:center"><span class="mi" aria-hidden="true" style="font-size:24px">scale</span></span><div><span style="display:block;font-size:16px;font-weight:800">Máximo 10 kilos</span><span style="display:block;margin-top:3px;font-size:14px;line-height:1.42;color:#4B5563">El conductor no lleva mochila. Envía algo pequeño y fácil de cargar.</span></div></div>
+<div style="display:flex;gap:14px;padding:16px 0;border-bottom:1px solid #E5E7EB;"><span style="flex:none;width:44px;height:44px;border-radius:12px;background:#E6EEFC;color:{BLUE};display:flex;align-items:center;justify-content:center"><span class="mi" aria-hidden="true" style="font-size:24px">description</span></span><div><span style="display:block;font-size:16px;font-weight:800">Qué puedes enviar</span><span style="display:block;margin-top:3px;font-size:14px;line-height:1.42;color:#4B5563">Documentos, llaves, ropa o una caja pequeña bien cerrada.</span></div></div>
+<div style="display:flex;gap:14px;padding:16px 0;"><span style="flex:none;width:44px;height:44px;border-radius:12px;background:#FEF2F2;color:#D92D20;display:flex;align-items:center;justify-content:center"><span class="mi" aria-hidden="true" style="font-size:24px">block</span></span><div><span style="display:block;font-size:16px;font-weight:800">Está prohibido enviar</span><span style="display:block;margin-top:3px;font-size:14px;line-height:1.42;color:#4B5563">Drogas, armas, explosivos, productos inflamables o cualquier cosa ilegal.</span></div></div>
+<button type="button" role="checkbox" aria-checked="{{{{termsChecked}}}}" onClick="{{{{toggleTerms}}}}" style="width:100%;display:flex;gap:12px;align-items:flex-start;text-align:left;border:none;border-radius:14px;background:#F1F3F6;padding:14px;margin:4px 0 16px;font-size:14px;line-height:1.42;font-weight:600;color:#111827;font-family:inherit;cursor:pointer"><span style="{{{{termsBoxStyle}}}}"><span class="mi" aria-hidden="true" style="font-size:18px">check</span></span><span>Acepto las condiciones: mi paquete pesa 10 kilos o menos y no lleva nada prohibido.</span></button>
+<button type="button" aria-disabled="{{{{termsOff}}}}" onClick="{{{{acceptTerms}}}}" style="{{{{termsBtnStyle}}}}">Aceptar y continuar</button>
+<button type="button" onClick="{{{{leaveTerms}}}}" style="width:100%;height:44px;margin-top:4px;border:none;background:transparent;color:{BLUE};font-size:14px;font-weight:700;cursor:pointer">Volver</button>
+</div></div></sc-if>
+'''
 html=f'''<!doctype html>
 <html lang="es">
 <head>
@@ -533,7 +544,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 <nav aria-label="Barra inferior" style="transform:{{{{navMove}}}};transition:transform .24s cubic-bezier(.22,.61,.36,1);position:absolute;left:12px;right:12px;bottom:16px;height:72px;box-sizing:border-box;background:#FFFFFF;border-radius:36px;box-shadow:0 6px 18px rgba(0,0,0,0.15);padding:6px;display:flex;gap:4px;z-index:4">{tab('home','Inicio')}{tab('wallet','Billetera')}{tab('history','Historial')}{tab('profile','Perfil')}</nav>
 </sc-if>
 {en_curso.sheet(VEH, TILE_D)}
-{llamada.HTML}
+{TERMS}{llamada.HTML}
 
 <div class="slide" style="{{{{planStyle}}}}">
 <div style="padding:22px 16px 16px;display:flex;flex-direction:column;gap:12px;height:100%;box-sizing:border-box">
@@ -831,7 +842,7 @@ class Component extends DCLogic {{
       planStyle: 'position: absolute; inset: 0; background: #FFFFFF; z-index: 5; transform: translateY(' + (st.plan ? '0' : '100%') + ');',
       schedStyle: 'position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 28px 28px 0 0; box-shadow: 0 -10px 40px rgba(17,24,39,0.25); z-index: 6; user-select: none; -webkit-user-select: none; transform: translateY(' + (st.sched ? '0' : '110%') + ');',
       times: ['Ahora', 'Hoy 18:00', 'Hoy 18:30', 'Hoy 19:00'].map((t) => ({{ label: t, pick: () => set(t === 'Ahora' ? {{ when: t, sched: false }} : {{ when: t, sched: false, service: 'ride', screen: 'map', plan: false, focus: 'dest', back: null, pinMoved: false, mx: 0, my: 0 }}), style: 'min-height: 52px; border-radius: 14px; font-size: 16px; font-weight: 700; cursor: pointer; text-align: left; padding: 0 16px; border: 2px solid ' + (st.when === t ? '{BLUE}' : '#E5E7EB') + '; background: ' + (st.when === t ? '#E6EEFC' : '#FFFFFF') }})),
-      openPlan: () => set({{ screen: 'map', plan: false, focus: 'dest', query: '', service: st.homeSet === 2 || st.homeSet === 8 ? 'delivery' : 'ride', back: null, pinMoved: false, mx: 0, my: 0 }}),
+      openPlan: () => set({{ screen: 'map', plan: false, focus: 'dest', query: '', service: st.homeSet === 2 || st.homeSet === 8 ? 'delivery' : 'ride', termsAsk: st.homeSet === 2 || st.homeSet === 8, termsCheck: false, back: null, pinMoved: false, mx: 0, my: 0 }}),
       typeHere: () => set({{ plan: true, query: '' }}),
       typeOther: () => set({{ plan: true, query: '', focus: st.focus === 'origin' ? 'dest' : 'origin' }}),
       otherLabel: st.focus === 'origin' ? 'Hasta' : 'Desde',
@@ -843,7 +854,11 @@ class Component extends DCLogic {{
       openSchedule: () => set({{ sched: true }}), schedOpen: !!st.sched, closeSched: () => {{ this.qSwiped = false; set({{ sched: false }}); }}, schedDown: (e) => {{ this.qy = e.clientY; try {{ e.currentTarget.setPointerCapture(e.pointerId); }} catch (_) {{}} }}, schedUp: (e) => {{ if (this.qy != null && e.clientY - this.qy > 20) {{ this.qSwiped = true; set({{ sched: false }}); }} this.qy = null; }},
       pickCasa: () => toRoute('Casa · Bolívar 471'), pickTrabajo: () => toRoute('Trabajo · Av. Arturo Prat 1050'), pickZofri: () => toRoute('Mall Zofri'),
       go_ride: () => set({{ screen: 'map', plan: false, focus: 'dest', query: '', service: 'ride', back: null, pinMoved: false, mx: 0, my: 0 }}),
-      go_delivery: () => set({{ svc: 0, fare: null, coupon: false, plus: false, ...PKG0, screen: 'map', plan: false, focus: 'dest', query: '', service: 'delivery', dest: '', back: null, pinMoved: false, mx: 0, my: 0 }}),
+      termsAsk: !!st.termsAsk, termsChecked: st.termsCheck ? 'true' : 'false', termsOff: st.termsCheck ? 'false' : 'true',
+      toggleTerms: () => set({{ termsCheck: !st.termsCheck }}), acceptTerms: () => {{ if (st.termsCheck) set({{ termsAsk: false }}); }}, leaveTerms: () => set({{ termsAsk: false, screen: 'home', service: 'ride' }}),
+      termsBoxStyle: 'flex: none; width: 24px; height: 24px; box-sizing: border-box; border-radius: 7px; display: flex; align-items: center; justify-content: center; color: #FFFFFF; border: 2px solid ' + (st.termsCheck ? '{BLUE}' : '#6B7280') + '; background: ' + (st.termsCheck ? '{BLUE}' : '#FFFFFF'),
+      termsBtnStyle: 'width: 100%; min-height: 52px; border: none; border-radius: 26px; font-size: 16px; font-weight: 700; cursor: ' + (st.termsCheck ? 'pointer' : 'default') + '; background: ' + (st.termsCheck ? '{BLUE}' : '#E5E7EB') + '; color: ' + (st.termsCheck ? '#FFFFFF' : '#6B7280'),
+      go_delivery: () => set({{ termsAsk: true, termsCheck: false, svc: 0, fare: null, coupon: false, plus: false, ...PKG0, screen: 'map', plan: false, focus: 'dest', query: '', service: 'delivery', dest: '', back: null, pinMoved: false, mx: 0, my: 0 }}),
       go_restaurants: () => set({{ screen: 'market', mkSvc: 'restaurants', mkCat: '', mkQ: '', mkSort: 0, mkD: false, mkP: false, mkEta: 0, mkSh: '' }}),
       go_markets: () => set({{ screen: 'market', mkSvc: 'markets', mkCat: '', mkQ: '', mkSort: 0, mkD: false, mkP: false, mkEta: 0, mkSh: '' }}),
       typeQ: (e) => set({{ query: e.target.value }}),
@@ -1132,7 +1147,7 @@ class Component extends DCLogic {{
       
     }});
     const callPeer = DRV.name;
-{llamada.JS}    for (const k of Object.keys(jumps)) jumps[k] = {{ call: null, tripStart: false, ...jumps[k] }};
+{llamada.JS}    for (const k of Object.keys(jumps)) jumps[k] = {{ call: null, tripStart: false, termsAsk: false, ...jumps[k] }};
     // la llamada sale encima de la pantalla del viaje en camino
     for (const k of Object.keys(callJumps)) jumps[k] = {{ ...jumps.assigned, ...callJumps[k] }};
     if (callCur) current = callCur;
