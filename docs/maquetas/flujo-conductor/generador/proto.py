@@ -51,7 +51,7 @@ def save(name, html):
 
 LEFT = '''<h1 style="margin:0;font-size:24px;line-height:1.2;font-weight:800">Conductor, pantalla por pantalla</h1>
 ''' + SECS + SVT + '''
-<div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:3px">''' + steps + '''</div>''' + LETRA + '''
+<div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:3px;max-height:590px;overflow-y:auto">''' + steps + '''</div>''' + LETRA + '''
 '''
 JS = '''class Component extends DCLogic {
   constructor(props) { super(props); this.state = { sv: null, n: 0, val: '', err: '', star: 0, w: 300, job: null, ask: null, sec: null, sec1: null, req: 0, plus: 0 }; }
@@ -72,8 +72,9 @@ JS = '''class Component extends DCLogic {
 ''' + llamada.JS + '''    base.call = null; base.tripStart = false;
 ''' + lejos.JS_D + '''    // la llamada sale encima del viaje en curso
     for (const k of Object.keys(callJumps)) jumps[k] = { ...jumps.ride_go, ...callJumps[k] };
-    const cur = (st.lj ? 'lj_' + st.lj : null) || mdCur || callCur || adiCur || pgCur || outCur || svCur || (st.dn && st.toast ? st.dn + '_done' : null) || (st.list ? (st.req ? 'list' : 'empty') : st.wait ? (st.job === 'quote' ? 'qwait' : 'wait') : job ? (st.job === 'offer2' ? 'offer' : st.ask != null && st.job === 'offer' ? 'counter' : st.job === 'quote' && st.od ? 'qtype' : st.job) : homeCur);
-    const secNow = st.md ? 'modos' : callCur ? 'out' : adiCur ? 'adi' : pgSec || (outCur ? 'out' : svCur || (st.dn && st.toast) ? 'trip' : cur === homeCur ? 'home' : 'reqs'), sec1 = secNow === 'home' && st.sec1 ? st.sec1 : secNow, first = { home: {}, reqs: jumps.list, trip: jumps.ride_go, out: jumps.o_bub, hist: jumps.hi, earn: jumps.ea, wal: jumps.wa, prof: jumps.pr, work: jumps.pr_veh, menup: jumps.me_ret, warn: jumps.w_docs, boli: jumps.pr_bid, adi: jumps.x_map, modos: jumps.md_a };
+    const ljFix = st.lj === 'fix1' ? 'fix1' : st.far === 'trip' && st.dl === 'cancel' ? 'fix2' : st.sh === 'bl' && st.bl === 'lej' ? 'fix3' : st.sh === 'bl' && st.bl === 'lejn' ? 'fix4' : null;
+    const cur = (ljFix ? 'lj_' + ljFix : st.lj ? 'lj_' + st.lj : null) || mdCur || callCur || adiCur || pgCur || outCur || svCur || (st.dn && st.toast ? st.dn + '_done' : null) || (st.list ? (st.req ? 'list' : 'empty') : st.wait ? (st.job === 'quote' ? 'qwait' : 'wait') : job ? (st.job === 'offer2' ? 'offer' : st.ask != null && st.job === 'offer' ? 'counter' : st.job === 'quote' && st.od ? 'qtype' : st.job) : homeCur);
+    const secNow = ljFix ? 'reqs' : st.md ? 'modos' : callCur ? 'out' : adiCur ? 'adi' : pgSec || (outCur ? 'out' : svCur || (st.dn && st.toast) ? 'trip' : cur === homeCur ? 'home' : 'reqs'), sec1 = secNow === 'home' && st.sec1 ? st.sec1 : secNow, first = { home: {}, reqs: jumps.list, trip: jumps.ride_go, out: jumps.o_bub, hist: jumps.hi, earn: jumps.ea, wal: jumps.wa, prof: jumps.pr, work: jumps.pr_veh, menup: jumps.me_ret, warn: jumps.w_docs, boli: jumps.pr_bid, adi: jumps.x_map, modos: jumps.md_a };
     v.hasBig = sec1 !== 'home'; if (st.dn && st.toast) for (const k of ['ride', 'parcel', 'food', 'market']) v['is_' + k] = k === st.dn;
     for (const k of ['home', 'reqs', 'trip', 'out', 'hist', 'earn', 'wal', 'prof', 'work', 'menup', 'warn', 'adi', 'modos', 'boli']) { const o = sec1 === k; v['is_' + k] = o; v['sec_' + k] = () => set({ ...base, ...first[k] }); v['secSt_' + k] = (k === 'modos' ? 'grid-column:span 2;' : '') + 'min-height:38px;border:none;border-radius:12px;padding:0 1px;font-size:11.5px;font-weight:800;cursor:pointer;background:' + (o ? '#0B57D0' : 'transparent') + ';color:' + (o ? '#FFFFFF' : '#111827'); }
 
@@ -86,4 +87,4 @@ JS = '''class Component extends DCLogic {
   }
 }'''
 if __name__ == '__main__':
-    save('Prototipo.dc.html', page('Prototipo del conductor', inicio.CSS + fuera.CSS + paginas.CSS + adicionales.CSS, LEFT, inicio.HTML + solicitudes.HTML + servicio.HTML + fuera.HTML + paginas.HTML + llamada.HTML + lejos.HTML, JS, '#111827'))
+    save('Prototipo.dc.html', page('Prototipo del conductor', inicio.CSS + fuera.CSS + paginas.CSS + adicionales.CSS, LEFT, inicio.HTML + solicitudes.HTML + servicio.HTML + fuera.HTML + paginas.HTML + llamada.HTML + lejos.HTML + lejos.HTML_D, JS, '#111827'))

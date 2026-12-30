@@ -349,7 +349,7 @@ Future<void> showDriverFarSuspensionNotice(
   }
   final support = await showDriverNotice(
     context,
-    icon: requiresAdmin ? Icons.lock_outline_rounded : Icons.schedule_rounded,
+    icon: Icons.gpp_bad_rounded,
     danger: true,
     title: requiresAdmin ? 'Cuenta suspendida' : 'Estás inactivo por 1 día',
     message: requiresAdmin

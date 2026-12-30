@@ -736,6 +736,26 @@ class _CancelFormState extends State<_CancelForm> {
           const SizedBox(height: 10),
           _text(context, 'Puedes cancelar ahora. El motivo es opcional.'),
           const SizedBox(height: 14),
+          if (widget.warning != null) ...[
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: PassengerPalette.red.withValues(alpha: .1),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                widget.warning!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: PassengerPalette.red,
+                  fontSize: 14,
+                  height: 1.4,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           for (final reason in _reasons) ...[
             _OptionTile(
               icon: _selected == reason
@@ -755,27 +775,6 @@ class _CancelFormState extends State<_CancelForm> {
             const SizedBox(height: 8),
           ],
           const SizedBox(height: 8),
-          if (widget.warning != null) ...[
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: PassengerPalette.red.withValues(alpha: .1),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: PassengerPalette.red),
-              ),
-              child: Text(
-                widget.warning!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: PassengerPalette.red,
-                  fontSize: 14,
-                  height: 1.4,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
           DriverSheetButton(
             label: 'Cancelar ahora',
             danger: true,

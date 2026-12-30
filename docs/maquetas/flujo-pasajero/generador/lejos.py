@@ -43,9 +43,17 @@ HTML = (
         par('Ya sabe que estás a 10 minutos. Sal ahora para llegar a tiempo.'), btn('Ir a la recogida', 'ljOff')])
 )
 
+# Precio fijo lejos (solo maqueta del conductor): el aviso es solo del conductor.
+HTML_D = dialog('ljFix', [circle('schedule', '#FEF3C7', '#B45309'), title('Este pasajero está muy lejos'), nums('hasta la recogida'),
+    '<b style="font-size:16px">¿Quieres aceptar el viaje?</b>',
+    box('Si lo aceptas y después cancelas, quedas inactivo por 1 día.', '#FFF7E0', '#7C4A03'),
+    btn('Sí, voy a ir', 'ljGo'), btn('Dejar pasar', 'ljPass', 's')], low=True)
+
 STEPS_P = [('lj_ask', 'Lejos 1. Al tocar Aceptar'), ('lj_cancel', 'Lejos 2. Si quiere cancelar'),
            ('lj_day', 'Lejos 3. Suspendido 1 día'), ('lj_adm', 'Lejos 4. Tercera vez')]
-STEPS_D = [('lj_drv', '2x. Estás lejos del pasajero'), ('lj_ok', '2y. Aceptó esperarte')]
+STEPS_D = [('lj_drv', '2x. Estás lejos del pasajero'), ('lj_ok', '2y. Aceptó esperarte'),
+           ('lj_fix1', 'Precio fijo lejos 1. Al aceptar'), ('lj_fix2', 'Precio fijo lejos 2. Si quiere cancelar'),
+           ('lj_fix3', 'Precio fijo lejos 3. Inactivo 1 día'), ('lj_fix4', 'Precio fijo lejos 4. Tercera vez')]
 
 # Cada maqueta define antes: st, set, v y jumps.
 _VALS = r"""
@@ -56,6 +64,13 @@ _VALS = r"""
 JS_P = _VALS + r"""    Object.assign(jumps, { lj_ask: { ...jumps.offers, lj: 'ask' }, lj_cancel: { ...jumps.assigned, lj: 'cancel' }, lj_day: { ...jumps.home, lj: 'day' }, lj_adm: { ...jumps.home, lj: 'adm' } });
     if (st.lj) current = 'lj_' + st.lj;
 """
-JS_D = _VALS + r"""    base.lj = null;
-    Object.assign(jumps, { lj_drv: { ...jumps.list, lj: 'drv' }, lj_ok: { ...jumps.list, lj: 'ok' } });
+JS_D = _VALS + r"""    base.lj = null; base.far = null;
+    Object.assign(jumps, { lj_drv: { ...jumps.list, lj: 'drv' }, lj_ok: { ...jumps.list, lj: 'ok' },
+      lj_fix1: { ...jumps.fixed, lj: 'fix1' }, lj_fix2: { ...jumps.ride_go, far: 'trip', dl: 'cancel' },
+      lj_fix3: { ...jumps.w_susp, bl: 'lej' }, lj_fix4: { ...jumps.w_susp, bl: 'lejn' } });
+    // precio fijo lejos: «Sí, voy a ir» abre el viaje; si después lo cancela, queda inactivo
+    v.ljFix = st.lj === 'fix1'; v.ljGo = () => set({ ...base, ...jumps.ride_go, far: 'trip' }); v.ljPass = () => set({ ...base, ...jumps.list });
+    if (st.lj === 'fix1' && v.j) v.j = { ...v.j, pick: '3,4 km' };
+    if (st.far === 'trip' && st.dl === 'cancel') { v.d = { ...v.d, red: 'Si cancelas ahora, quedas inactivo por 1 día.' }; v.dlgOk = () => set({ ...base, ...jumps.off, far: 'day' }); }
+    if (st.far === 'day') v.toggle = () => set({ sh: 'bl', bl: 'lej' });
 """

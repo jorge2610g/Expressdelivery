@@ -27,7 +27,9 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 
 **Verificación con Socure (solo Chile, 2026-12-27):** en el registro aparece «Verifica tu identidad» encima de «Carga tu documento» solo con la función activa; abre `lib/socure_verification_page.dart`. Pantallas 9 «Registro en Chile» a «Identidad verificada» (al final de la sección). También al tocar «Documento de identidad → Corregir». Las fotos a mano no se ven hasta que Socure falla, no responde, llega al límite o termina.
 
-**Conductor lejos (2026-12-30):** pasos «2x» y «2y» de Solicitudes (`../flujo-pasajero/generador/lejos.py`). Con la recogida a 3 km o más, al aceptar o contraofertar en una solicitud por ofertas sale «Estás lejos del pasajero» («Sí, voy a ir» o «Dejar pasar», que no envía nada); no en precio fijo. Cuando el pasajero confirma ese viaje: «{Nombre} aceptó esperarte». Sin sanciones para el conductor. La tarjeta flotante sobre otra app no cambia. Interruptor `far_driver_warning_enabled`. En la app: `lib/far_driver_dialogs.dart`.
+**Conductor lejos (2026-12-30):** `../flujo-pasajero/generador/lejos.py`; recogida a 3 km o más. Interruptor `far_driver_warning_enabled`. La tarjeta flotante sobre otra app no cambia.
+- **En ofertas** (pasos «2x» y «2y»): elige el pasajero; al conductor solo se le avisa. Al aceptar o contraofertar sale «Estás lejos del pasajero» («Sí, voy a ir» o «Dejar pasar», que no envía nada) y, cuando el pasajero confirma, «{Nombre} aceptó esperarte». Ya está en la app (`lib/far_driver_dialogs.dart`).
+- **En precio fijo** (pasos «Precio fijo lejos 1» a «4»; para saber si ya está en la app, ver `docs/ESTADO_ACTUAL.md`): el aviso es solo del conductor, «Este pasajero está muy lejos». Si acepta y después cancela, queda 1 día inactivo; a la tercera vez en 30 días, hasta que un administrador lo active (no se le avisa antes). Reutiliza la solicitud de precio fijo, la ventana «Cancelar viaje» (con una caja roja) y la hoja de aviso de cuenta suspendida.
 
 ## Pantalla 1: Inicio, modelo A
 
