@@ -88,7 +88,7 @@ jobs:
           if [ -n "${IOS_BUILD_NUMBER:-}" ]; then
             BUILD_NUMBER_ARGS=(--build-number="$IOS_BUILD_NUMBER")
           fi
-          flutter build ios --release --no-codesign "${BUILD_NUMBER_ARGS[@]}" \
+          flutter build ios --release --no-codesign ${BUILD_NUMBER_ARGS[@]+"${BUILD_NUMBER_ARGS[@]}"} \
             --dart-define="MAPBOX_PUBLIC_TOKEN=$MAPBOX_PUBLIC_TOKEN" \
             --dart-define="EXPRESS_FIREBASE_API_KEY=$IOS_FIREBASE_API_KEY" \
             --dart-define="EXPRESS_FIREBASE_APP_ID=$IOS_FIREBASE_APP_ID" \
