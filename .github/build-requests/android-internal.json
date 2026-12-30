@@ -1,5 +1,5 @@
 {
-  "version_name": "1.6.32",
-  "build_number": 221,
-  "changelog": "Express 1.6.32 build 221 para Prueba interna. En una ciudad que solo tiene Envíos (Iquique) ya se puede pedir un envío; en la 220 seguía fallando. Incluye todo lo de la 220. QA manual en Android pendiente."
+  "version_name": "1.6.33",
+  "build_number": 222,
+  "changelog": "Express 1.6.33 build 222 para Prueba interna. Aviso cuando el conductor o el pasajero está lejos (3 km o más), encendido solo en las cuentas de Prueba. En Envíos, las condiciones salen al entrar, el remitente ya viene escrito y se puede repetir un envío desde el Historial. Incluye todo lo de la 221. QA manual en Android pendiente."
 }
