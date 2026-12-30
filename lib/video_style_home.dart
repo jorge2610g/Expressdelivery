@@ -26,6 +26,7 @@ import 'passenger_home_view.dart';
 import 'passenger_in_progress.dart';
 import 'in_app_camera.dart';
 import 'passenger_nearby.dart';
+import 'parcel_terms_dialog.dart';
 import 'passenger_schedule_sheet.dart';
 import 'trip_photo_viewer.dart';
 import 'driver_tutorials_page.dart';
@@ -1385,6 +1386,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   String? parcelKind = 'moto';
   final parcelSenderName = TextEditingController();
   final parcelSenderPhone = TextEditingController();
+  // El remitente se rellena con la cuenta una sola vez por solicitud.
+  bool _parcelSenderPrefilled = false;
   final parcelRecipientName = TextEditingController();
   final parcelRecipientPhone = TextEditingController();
   final parcelDescription = TextEditingController();
@@ -1644,6 +1647,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       unawaited(_consumeTripNotificationAction());
     });
     serviceType = widget.initialServiceType == 'delivery' ? 'delivery' : 'ride';
+    if (serviceType == 'delivery') unawaited(_prefillParcelSender());
     final initialLat = widget.initialPickupLatitude;
     final initialLng = widget.initialPickupLongitude;
     if (initialLat != null && initialLng != null &&
@@ -1688,9 +1692,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         latitude: destinationLat,
         longitude: destinationLng,
       );
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && pickup != null && destination != null) _openRoute();
-      });
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => unawaited(_openReplayedRoute()));
     }
     if (widget.initialZone != null && widget.initialZone!.isNotEmpty) {
       activeZone = Map<String, dynamic>.from(widget.initialZone!);
@@ -1832,6 +1835,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   /// recálculo de recogida o ruta: Taxi y Envíos usan el mismo motor.
   void _setServiceType(String value, {bool force = false}) {
     if (!force && value == 'delivery' && !parcelAvailable) return;
+    // Elegir Envíos a mano pide antes las condiciones.
+    if (!force &&
+        value == 'delivery' &&
+        serviceType != value &&
+        _askParcelTermsFirst(() => _setServiceType(value))) {
+      return;
+    }
+    if (value != 'delivery') _parcelTermsAccepted = false;
     final changed = serviceType != value;
     setState(() {
       serviceType = value;
@@ -1846,6 +1857,61 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     if (changed && routeConfirmed) {
       unawaited(_refreshFareQuote());
     }
+    if (value == 'delivery') unawaited(_prefillParcelSender());
+  }
+
+  /// Condiciones de Envíos aceptadas para el pedido que se está armando. Se
+  /// olvidan al salir de Envíos, al volver al inicio y al publicar la solicitud.
+  bool _parcelTermsAccepted = false;
+  bool _askingParcelTerms = false;
+
+  /// La ventana sale sobre [over] (el mapa de Envíos); sin él, sobre lo que
+  /// muestre esta pantalla.
+  Future<bool> _ensureParcelTerms([BuildContext? over]) async {
+    if (_parcelTermsAccepted) return true;
+    if (_askingParcelTerms || !mounted) return false;
+    _askingParcelTerms = true;
+    try {
+      _parcelTermsAccepted = await showParcelTermsDialog(over ?? context);
+    } finally {
+      _askingParcelTerms = false;
+    }
+    return mounted && _parcelTermsAccepted;
+  }
+
+  /// Para las entradas que no esperan: muestra las condiciones y repite
+  /// [retry] al aceptarlas. False si ya estaban aceptadas.
+  bool _askParcelTermsFirst(VoidCallback retry) {
+    if (_parcelTermsAccepted) return false;
+    unawaited(_ensureParcelTerms().then((accepted) {
+      if (accepted) retry();
+    }));
+    return true;
+  }
+
+  Future<void> _prefillParcelSender() async {
+    if (_parcelSenderPrefilled) return;
+    Map<String, dynamic>? account;
+    try {
+      account = await widget.service.myUser();
+    } catch (_) {
+      return;
+    }
+    if (!mounted || _parcelSenderPrefilled || account == null) return;
+    // Un campo sin tocar no tiene texto ni cursor.
+    bool touched(TextEditingController field) =>
+        field.text.isNotEmpty || field.selection.isValid;
+    final sender = parcelSenderPrefill(
+      account: account,
+      nameTouched: touched(parcelSenderName),
+      phoneTouched: touched(parcelSenderPhone),
+    );
+    _parcelSenderPrefilled = true;
+    if (sender == null) return;
+    setState(() {
+      parcelSenderName.text = sender.name;
+      parcelSenderPhone.text = sender.phone;
+    });
   }
 
   void _subscribeZoneServiceCatalog() {
@@ -2024,10 +2090,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         rows = await widget.service.serviceCatalog(audience: 'passenger');
       }
 
-      final canSendParcel = hasCoordinates &&
-          rows.any((row) =>
-            row['service_key']?.toString() == 'parcel' &&
-            row['enabled'] == true && row['passenger_visible'] == true);
+      final canSendParcel = hasCoordinates && passengerParcelAvailable(rows);
       final visibleServices = rows
           .where((row) =>
               row['passenger_visible'] != false &&
@@ -2126,6 +2189,12 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       }
 
       var categoryChanged = false;
+      // El envío repetido no se convierte en viaje: se vuelve al inicio.
+      var replayParcelLost = false;
+      if (hasCoordinates && _replayParcelPending) {
+        _replayParcelPending = false;
+        replayParcelLost = !canSendParcel;
+      }
       setState(() {
         rideServices = [...usableServices];
         _nearby.setKinds(nearbyVehiclesFor(rideServices));
@@ -2138,6 +2207,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         }
         if (hasCoordinates && !canSendParcel && serviceType == 'delivery') {
           serviceType = 'ride';
+          _parcelTermsAccepted = false;
         }
         runtimeSettings = effectiveSettings;
         // A catalog refresh without coordinates must never erase the last
@@ -2183,7 +2253,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         }
       });
 
-      if (categoryChanged && routeConfirmed && destination != null) {
+      if (replayParcelLost) {
+        _backFromPassengerSetup();
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Ese servicio no está disponible en esa dirección.')));
+      } else if (categoryChanged && routeConfirmed && destination != null) {
         unawaited(_refreshFareQuote());
       }
     } catch (_) {
@@ -3645,6 +3719,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       scheduledFor = null;
       _pickedPriceMode = null;
       serviceType = _homeRideType;
+      _parcelTermsAccepted = false;
+      _replayParcelPending = false;
       routeDistanceKm = null;
       routeDurationMinutes = null;
       roadRoute = const [];
@@ -3670,6 +3746,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     // Si el origen era GPS, actualizamos el punto para el siguiente viaje.
     // Un origen manual ya salió arriba y se conserva al volver al mapa.
     unawaited(_locate(resetPickupToGps: true));
+    if (serviceType == 'delivery') unawaited(_prefillParcelSender());
   }
 
   void _backFromPassengerFlow() {
@@ -3968,6 +4045,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     );
   }
 
+  /// Ya hay un mapa de Envíos pidiendo las condiciones (evita abrir dos).
+  bool _parcelMapOpen = false;
+
   /// Elegir a dónde ir. Con [openPlan] se abre directo la hoja para escribir
   /// (caja de ruta de «Tu ruta»).
   Future<void> _pickDestination({LocationPlanField? openPlan}) async {
@@ -3977,6 +4057,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final countryCode = await _passengerCountryCode();
     final searchZone = await _passengerSearchZone();
     if (!mounted) return;
+    final parcel = serviceType == 'delivery';
+    // Las condiciones las pide el mapa ya abierto; al rechazarlas se cierra
+    // sin resultado.
+    final askTerms = parcel && !_parcelTermsAccepted;
+    if (askTerms) {
+      if (_parcelMapOpen) return;
+      _parcelMapOpen = true;
+    }
     final previousPickup = pickup;
     final previousDestination = destination;
     final wasConfirmed = routeConfirmed;
@@ -3991,7 +4079,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           title: serviceType == 'delivery'
               ? 'Dirección de entrega'
               : '¿A dónde vas?',
-          parcel: serviceType == 'delivery',
+          parcel: parcel,
+          beforeUse: askTerms ? _ensureParcelTerms : null,
           planOrigin: pickup,
           planOriginLabel: _pickupFromGps ? _pickupGpsAddress : null,
           openPlan: openPlan,
@@ -4000,7 +4089,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
             _pickupFromGps = false;
             pickup = origin;
           },
-          nearby: serviceType == 'delivery' ? null : _nearby,
+          nearby: parcel ? null : _nearby,
           initialLabel: destination?.label,
           initialLatitude: destination?.latitude,
           initialLongitude: destination?.longitude,
@@ -4011,10 +4100,12 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         ),
       ),
     );
+    if (askTerms) _parcelMapOpen = false;
     if (!mounted) return;
     if (result == null && !(originChanged && destination != null)) {
       // Se cerró sin elegir: el inicio vuelve a ser el de un viaje.
       _pendingCoupon = null;
+      if (destination == null) _parcelTermsAccepted = false;
       if (destination == null && serviceType != _homeRideType) {
         _setServiceType(_homeRideType, force: true);
       }
@@ -4047,6 +4138,28 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   bool _openingRoute = false;
 
+  /// Envío repetido desde el Historial: falta saber si la zona de su recogida
+  /// tiene Envíos.
+  late bool _replayParcelPending = widget.initialFromTripReplay &&
+      widget.initialServiceType == 'delivery';
+
+  /// Abre la ruta repetida. Un envío espera primero a su zona: las condiciones
+  /// no salen si ahí no hay Envíos.
+  Future<void> _openReplayedRoute() async {
+    final start = pickup;
+    if (_replayParcelPending && start != null) {
+      await _loadRideServices(
+        latitude: start.latitude,
+        longitude: start.longitude,
+      );
+      // Una carga más nueva (GPS) pudo reemplazar a esta: se le da un momento.
+      for (var i = 0; i < 20 && mounted && _replayParcelPending; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      }
+    }
+    if (mounted && pickup != null && destination != null) await _openRoute();
+  }
+
   /// Caja de ruta: abre la hoja para escribir con el origen seleccionado.
   String _routeOriginLabel() {
     final origin = pickup;
@@ -4065,7 +4178,12 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     PickedLocation? fallbackPickup,
     PickedLocation? fallbackDestination,
   }) async {
-    if (_openingRoute) return;
+    // Con la ventana abierta, otra llamada (llegó el GPS) no vuelve al inicio.
+    if (_openingRoute || _askingParcelTerms) return;
+    if (serviceType == 'delivery' && !await _ensureParcelTerms()) {
+      if (mounted) _backFromPassengerSetup();
+      return;
+    }
     setState(() => _openingRoute = true);
     try {
       if (pickup == null) {
@@ -4124,13 +4242,19 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
   }
 
-  void _openService(String key) {
+  Future<void> _openService(String key) async {
     if (key != 'ride' && key != 'delivery') {
       widget.onOpenMarketService?.call(key);
       return;
     }
     if (_blockedByOpenService()) return;
-    if (serviceType != key) _setServiceType(key);
+    if (key == 'delivery') {
+      if (serviceType != key && !parcelAvailable) return;
+      if (locating && pickup == null) return;
+    }
+    // Las condiciones de Envíos las pide el mapa (_pickDestination), y al
+    // rechazarlas el inicio vuelve al servicio de siempre.
+    if (serviceType != key) _setServiceType(key, force: true);
     if (serviceType != key) return;
     unawaited(_pickDestination());
   }
@@ -4626,6 +4750,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final lng = asDouble(row['longitude']);
     if (lat == null || lng == null || _openingRoute) return;
     if (_blockedByOpenService()) return;
+    // En Envíos las condiciones las pide _openRoute, ya con el mapa detrás y
+    // antes de cotizar.
     if (serviceType != _homeRideType) {
       _setServiceType(_homeRideType, force: true);
     }
@@ -6285,14 +6411,18 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         routeDurationMinutes = null;
         roadRoute = const [];
         fareManuallyEdited = false;
+        _parcelTermsAccepted = false;
         parcelPhotoPaths.clear();
-        parcelSenderName.clear();
-        parcelSenderPhone.clear();
+        // `clear()` dejaría el cursor puesto y contarían como tocados.
+        parcelSenderName.value = TextEditingValue.empty;
+        parcelSenderPhone.value = TextEditingValue.empty;
+        _parcelSenderPrefilled = false;
         parcelRecipientName.clear();
         parcelRecipientPhone.clear();
         parcelDescription.clear();
         parcelKind = parcelCards.first['service_key']?.toString();
       });
+      if (serviceType == 'delivery') unawaited(_prefillParcelSender());
 
       _focusPickup(at);
       _movePassengerSheet(.36);
@@ -6308,6 +6438,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   Future<void> _createServiceBody() async {
     if (_expressOfflineBlocked(context)) return;
+    // Guarda: ningún envío se pide sin las condiciones aceptadas.
+    if (serviceType == 'delivery' && !await _ensureParcelTerms()) return;
+    if (!mounted) return;
     if (serviceType == 'delivery' && (!parcelAvailable ||
         parcelSenderName.text.trim().isEmpty ||
         parcelSenderPhone.text.trim().isEmpty ||
@@ -6357,13 +6490,15 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     if (confirmedPickup == null || !mounted) return;
 
     final from = confirmedPickup;
+    // Antes de recargar: una zona sin Envíos cambia `serviceType` a viaje y el
+    // envío no debe publicarse como viaje.
+    final parcelRequest = serviceType == 'delivery';
     await _loadRideServices(
       latitude: from.latitude,
       longitude: from.longitude,
     );
     if (!mounted) return;
 
-    final parcelRequest = serviceType == 'delivery';
     if (zoneOutsideCoverage ||
         !passengerZoneTakesRequest(
           parcel: parcelRequest,
@@ -6550,7 +6685,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         () => runExpressPublishing<Map<String, dynamic>>(
           context,
           () => runWithWhatsAppVerification<Map<String, dynamic>>(context, () => widget.service.createRideRequest(
-          category: category,
+          // Sin viajes en la ciudad, `category` puede ser la de otra ciudad.
+          category: serviceType == 'delivery' && rideServices.isEmpty
+              ? 'motorcycle'
+              : category,
           serviceMode: serviceType == 'delivery' ? 'parcel' : 'taxi',
           parcelKind: serviceType == 'delivery' ? parcelKind : null,
           senderName: serviceType == 'delivery' ? parcelSenderName.text : null,
@@ -17989,6 +18127,13 @@ class _ParcelCollapsedFieldsState extends State<_ParcelCollapsedFields> {
   int open = 0;
   bool complete(TextEditingController a, TextEditingController b) =>
       a.text.trim().isNotEmpty && b.text.trim().isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    // Con el remitente ya completo solo falta escribir el destinatario.
+    if (complete(widget.fromName, widget.fromPhone)) open = 1;
+  }
 
   Widget field(TextEditingController c, String label, {bool phone = false,
       int? after}) => TextField(

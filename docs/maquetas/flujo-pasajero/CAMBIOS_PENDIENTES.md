@@ -196,3 +196,5 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 - **Falta:** probarlo en teléfono con viajes, envíos y pedidos reales a la vez.
 | 27 | 2026-12-26 | Viajes: si el precio fijo es más barato que la oferta, se ven las dos filas y se elige; si no, una sola. Tocar la oferta quita cupón, billetera y Moto Plus. Envíos sin cambio | ✅ (4; capturas sin rehacer) | ✅ (sin unir) | ⬜ tarifas por zona aparte; la app no cambia el servidor |
 | 28 | 2026-12-26 | Efectos de movimiento: la foto del local crece, el producto vuela al carrito y la ruta del pedido se dibuja (`ESPECIFICACION.md`, «Efectos de movimiento») | ✅ (aprobación del propietario pendiente) | ⬜ | ⬜ no aplica |
+| 29 | 2026-12-29 | Envíos: el remitente sale ya escrito con el nombre y teléfono de la cuenta, se puede cambiar; abre en Destinatario | ✅ (3; capturas sin rehacer) | ✅ (#1339) | No aplica |
+| 30 | 2026-12-30 | Envíos: al entrar sale una ventana con las condiciones (10 kilos como máximo, qué se puede y qué no) y una casilla para aceptarlas | ✅ (capturas sin rehacer) | ✅ (#1340) | No aplica |

@@ -614,7 +614,7 @@ Cada opción: tarjeta blanca de radio 20 con borde `#E5E7EB`, filas de 56 px, í
 3. «Mapa del viaje» («Mapa del envío»), 230 px. En la app se mueve y se acerca.
 4. «Ruta»: Origen y Destino.
 5. «Detalles del viaje» («Detalles del envío»): código, distancia, duración estimada, tarifa («Tarifa del viaje» si hubo cupón), método de pago, conductor y, si se canceló, el motivo en rojo.
-6. Completado: Recibo · Soporte · Repetir viaje · Ruta de regreso. En los demás casos, solo «Soporte».
+6. Completado: Recibo · Soporte · Repetir viaje («Repetir envío» en un envío) · Ruta de regreso. En los demás casos, solo «Soporte».
 
 **Detalle de un pedido** (restaurante o súper): se abre la pantalla que ya tiene la app (`_DeliveryOrderTrackingPage`, `lib/express_delivery_v2_page.dart`). «Código de entrega» y «Calificar pedido», que hoy están en «Mis pedidos», no se pueden perder.
 
@@ -697,10 +697,17 @@ Inicio ──(Envíos)──▶ 1 Dirección de entrega ──▶ 2 Vehículo y 
 6 ──(Aceptar)──▶ 7 Camino a recoger ──▶ 8 En la recogida ──▶ 9 Paquete en camino ──▶ 10 Entregado y calificar
 ```
 
+**Condiciones al entrar a Envíos** (propietario, 2026-12-30). Al tocar Envíos (o «¿A dónde enviamos?») se abre enseguida el mapa de «Fija la dirección de entrega» y, encima de él, antes de poder elegir nada, sale una ventana (`lib/parcel_terms_dialog.dart`; «Máximo 10 kilos» lleva una pesa dibujada): «Antes de enviar tu paquete» · «Máximo 10 kilos»: «El conductor solo puede llevar algo pequeño y fácil de cargar.» · «Qué puedes enviar»: «Documentos, llaves, ropa o una caja pequeña bien cerrada.» · «Está prohibido enviar» (rojo): «Drogas, armas, explosivos, productos inflamables o cualquier cosa ilegal.» · casilla «Acepto las condiciones: mi paquete pesa 10 kilos o menos y no lleva nada prohibido.» · botón «Aceptar y continuar», apagado hasta marcarla · «Volver».
+- Sale en cada entrada, siempre sin marcar. No se repite dentro del mismo pedido ni al ver un envío en curso; después de publicar un envío, el siguiente la vuelve a pedir.
+- No se cierra tocando fuera. «Volver» o el botón atrás la cierran junto con el mapa: se vuelve al inicio con el servicio de siempre.
+- Con un lugar guardado o reciente, o al repetir un envío del Historial, sale sobre el mapa de la ruta, antes de cotizar; con «Volver» se vuelve al inicio.
+- Si se iba a escribir la dirección, la hoja sube después de aceptar.
+- En una ciudad solo con Envíos, la entrada es tocar el buscador, «¿A dónde enviamos?» o un lugar guardado, no abrir la app.
+
 1. **Dirección de entrega:** igual a 4.2, con «Fija la dirección de entrega», «¿A dónde enviamos?» y «Confirmar entrega».
 2. **Vehículo y precio:** igual a 4.4, con tres vehículos siempre a la vista: **Moto, Auto y Carga** (`expressParcelVehicleCards`), cada uno con la tarifa propia de envíos (`parcel_moto`, `parcel_auto`, `parcel_carga`). En vez del número de pasajeros dice «Paquete». **Solo precio fijo** (propietario, 2026-12-25): una sola fila «Precio fijo», sin «+» ni «−», sin barra de cupones, y el envío se pide siempre con `pricing_mode = fixed` (si una ciudad todavía cotiza solo ofertado, se muestra lo que admite el servidor). Botón «Ingresar detalles».
 3. **Datos del paquete** («Detalles de la solicitud»): tres partes que se abren y se cierran:
-   - Remitente: nombre y teléfono (obligatorios);
+   - Remitente: nombre y teléfono (obligatorios). Salen ya escritos con los de la cuenta de quien pide, sin quedar fijos: se pueden borrar o cambiar, y lo que la persona cambie no se vuelve a pisar en esa solicitud. Con el remitente completo, «Detalles» abre directo en Destinatario (propietario, 2026-12-29);
    - Destinatario: nombre y teléfono (obligatorios);
    - Descripción y fotos (opcional): hasta 4 fotos. **Se toman con la cámara dentro de Express** (`lib/in_app_camera.dart`): «Foto del paquete», botón, «¿Se ve bien la foto?» y «Usar esta foto». Con la cámara del teléfono Android cerraba la app o el navegador al guardar (propietario, 2026-12-28); queda solo como respaldo si la propia no abre.
    - Cada parte completa muestra un visto verde y su resumen. Si falta algo: «Completa remitente y destinatario para el envío.». Volver regresa al precio sin perder lo escrito.
@@ -1086,7 +1093,7 @@ La pantalla de llamada es la de la app (`lib/express_call_page.dart`). El conduc
 - **D10 – Billetera.** Qué se queda, qué se quita y qué cambia del inventario de 4.15.
 - **D11 – Puntos de recogida.** Resuelto (2026-12-22): si no hay calles cerca, el punto se pone a mano. Pendiente: ¿El panel podrá agregar, mover o quitar puntos (terminal, hospital, mall)? ¿El destino también usa puntos fijos? Al ser un cambio grande, ¿lleva interruptor por zona?
 - **D12 – Precio y punto de partida.** El precio se ve antes de elegir el punto exacto, que puede moverse hasta 200 m. ¿Se mantiene el precio mostrado (sugerido) o se recalcula?
-- **D13 – Envíos.** (a) En la app hay que elegir el vehículo; la maqueta entra con Moto ya elegida. (b) ¿Llenar solo el remitente con el nombre y teléfono de la cuenta? (c) ¿Pedir un código al destinatario para confirmar la entrega? Hoy los envíos no tienen PIN. (d) ¿Qué métodos de pago admite un envío y puede pagar el destinatario?
+- **D13 – Envíos.** (a) En la app hay que elegir el vehículo; la maqueta entra con Moto ya elegida. (b) Resuelto (propietario, 2026-12-29): el remitente sale ya escrito con el nombre y teléfono de la cuenta, se puede cambiar, y el destinatario sigue vacío. (c) ¿Pedir un código al destinatario para confirmar la entrega? Hoy los envíos no tienen PIN. (d) ¿Qué métodos de pago admite un envío y puede pagar el destinatario?
 - **D14 – Pedidos.** (a) Resuelto (propietario, 2026-12-24): el cliente cancela hasta que el local lo acepte, salvo pedido ya pagado. (b) Al agregar de otro local el carrito se vacía sin avisar: ¿se pregunta antes (sugerido)? (c) Un cupón que no sirve no muestra ningún aviso: ¿se agrega (sugerido)? (d) Resuelto (2026-12-24): la compra mínima impide pedir.
 
 - **D15 – Avisos, soporte y calificaciones.** (a) Resuelto: Avisos es solo para lo que envía Express; las notificaciones de viajes y pedidos no se guardan ahí. (b) ¿El pasajero ve su nota en el Perfil (sugerido)? (c) ¿El chat abierto desde un viaje le dice a soporte de qué viaje se trata (sugerido)? Hoy no lo dice. (d) ¿Se avisa cuando soporte responde, con un contador? (e) Resuelto (2026-12-24): se pueden cambiar y borrar.

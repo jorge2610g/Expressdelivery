@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:expressdelivery/passenger_service_presentation.dart';
 
@@ -79,5 +81,70 @@ void main() {
     expect(ride('motorcycle'), isTrue);
     expect(ride('motorcycle_comfort'), isFalse);
     expect(ride('economy'), isFalse);
+  });
+
+  test('publicar: el envío mira Envíos y el viaje mira su categoría', () {
+    bool allows(bool parcel, Object? services) => passengerZoneAllowsPublishing(
+          parcel: parcel,
+          services: services,
+          category: 'motorcycle',
+        );
+    Map<String, dynamic> row(String key, {bool on = true}) =>
+        {'service_key': key, 'enabled': on, 'passenger_visible': true};
+
+    // Envíos activo sin ningún viaje en la zona.
+    expect(allows(true, [row('parcel')]), isTrue);
+    expect(allows(true, const []), isFalse);
+    expect(allows(true, null), isFalse);
+    expect(allows(true, [row('parcel', on: false), row('motorcycle')]), isFalse);
+    // Los viajes siguen igual.
+    expect(allows(false, const []), isFalse);
+    expect(allows(false, [row('parcel')]), isFalse);
+    expect(allows(false, [row('motorcycle')]), isTrue);
+    expect(allows(false, [row('motorcycle', on: false)]), isFalse);
+  });
+
+  test('servicio y pantalla usan la misma lectura de Envíos', () {
+    final service = File('lib/services/express_service.dart').readAsStringSync();
+    final start = service.indexOf('createRideRequest({');
+    final body =
+        service.substring(start, service.indexOf('cancelRideRequest(', start));
+    expect(body, contains('passengerZoneAllowsPublishing('));
+    expect(body, contains("parcel: serviceMode == 'parcel'"));
+    // No debe volver a buscar la categoría de viaje por su cuenta.
+    expect(body, isNot(contains("['service_key']")));
+    expect(File('lib/video_style_home.dart').readAsStringSync(),
+        contains('passengerParcelAvailable(rows)'));
+  });
+
+  group('remitente de Envíos con los datos de la cuenta', () {
+    const account = <String, dynamic>{
+      'full_name': ' Ana Soto ',
+      'phone': '+56912345678',
+    };
+    ({String name, String phone})? fill(Map<String, dynamic>? data,
+            {bool nameTouched = false, bool phoneTouched = false}) =>
+        parcelSenderPrefill(
+          account: data,
+          nameTouched: nameTouched,
+          phoneTouched: phoneTouched,
+        );
+
+    test('rellena los campos vacíos', () {
+      expect(fill(account), (name: 'Ana Soto', phone: '+56912345678'));
+    });
+
+    test('no pisa ni mezcla si ya usó cualquiera de los dos', () {
+      expect(fill(account, nameTouched: true), isNull);
+      expect(fill(account, phoneTouched: true), isNull);
+      expect(fill(account, nameTouched: true, phoneTouched: true), isNull);
+    });
+
+    test('un dato que falta queda vacío', () {
+      expect(fill({'full_name': 'Ana Soto', 'phone': null}),
+          (name: 'Ana Soto', phone: ''));
+      expect(fill({'phone': '71234567'}), (name: '', phone: '71234567'));
+      expect(fill(null), isNull);
+    });
   });
 }

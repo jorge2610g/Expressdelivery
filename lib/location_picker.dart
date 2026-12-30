@@ -106,6 +106,11 @@ class LocationPickerPage extends StatefulWidget {
   /// Conductores en vivo sobre el mapa.
   final NearbyDriversController? nearby;
 
+  /// Se pregunta una sola vez, ya sobre el mapa y antes de poder usarlo (las
+  /// condiciones de Envíos). Con false la pantalla se cierra sin resultado.
+  /// Recibe el contexto de esta pantalla.
+  final Future<bool> Function(BuildContext context)? beforeUse;
+
   const LocationPickerPage({
     super.key,
     required this.title,
@@ -119,6 +124,7 @@ class LocationPickerPage extends StatefulWidget {
     this.onPlanOrigin,
     this.openPlan,
     this.nearby,
+    this.beforeUse,
     this.initialLabel,
     this.initialLatitude,
     this.initialLongitude,
@@ -160,11 +166,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
   void initState() {
     super.initState();
     labelController = TextEditingController(text: widget.initialLabel ?? '');
-    if (widget.openPlan != null) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _openPlan(widget.openPlan!, closesPicker: true),
-      );
-    }
+    var locateOnStart = false;
     if (widget.initialLatitude != null && widget.initialLongitude != null) {
       selected = LatLng(widget.initialLatitude!, widget.initialLongitude!);
       centerHint = selected;
@@ -185,10 +187,34 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
         labelController.text = 'Mi ubicación actual';
       }
     } else {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _useCurrentLocation(silent: true),
-      );
+      locateOnStart = true;
     }
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => unawaited(_start(locate: locateOnStart)),
+    );
+  }
+
+  /// Lo que se abre solo al entrar espera a [LocationPickerPage.beforeUse].
+  Future<void> _start({required bool locate}) async {
+    if (!mounted) return;
+    final gate = widget.beforeUse;
+    if (gate != null) {
+      final accepted = await gate(context);
+      if (!mounted) return;
+      if (!accepted) {
+        final route = ModalRoute.of(context);
+        if (route == null) return;
+        if (route.isCurrent) {
+          Navigator.pop(context);
+        } else if (route.isActive) {
+          Navigator.removeRoute(context, route);
+        }
+        return;
+      }
+    }
+    final plan = widget.openPlan;
+    if (plan != null) unawaited(_openPlan(plan, closesPicker: true));
+    if (locate) unawaited(_useCurrentLocation(silent: true));
   }
 
   bool get _destinationMode =>

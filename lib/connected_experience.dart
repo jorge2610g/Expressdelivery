@@ -1994,11 +1994,25 @@ class _CustomerShellState extends State<_CustomerShell> {
         'Termina tu viaje actual antes de pedir otro.')) {
       return;
     }
+    final service = historyReplayService(route, homeServices);
+    if (service == null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(
+            content: Text('Ese servicio no está disponible en tu zona.')));
+      setState(() {
+        passengerHomeEpoch++;
+        selectedHomeModule = null;
+        passengerFlowActive = false;
+        index = 0;
+      });
+      return;
+    }
     final replay = tripRouteForReplay(route, reverse: reverse);
     setState(() {
       repeatTripRoute = replay;
       passengerHomeEpoch++;
-      selectedHomeModule = 'ride';
+      selectedHomeModule = service;
       index = 0;
     });
   }

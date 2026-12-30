@@ -23,6 +23,30 @@ List<Map<String, dynamic>> expressPassengerServiceCards(
   return cards;
 }
 
+/// La zona ofrece Envíos según `services` del contexto de la zona. Es la única
+/// lectura de este dato: la usan la pantalla y `createRideRequest`.
+bool passengerParcelAvailable(Object? services) =>
+    services is List &&
+    services.whereType<Map>().any((service) =>
+        service['service_key']?.toString() == 'parcel' &&
+        service['enabled'] == true &&
+        service['passenger_visible'] == true);
+
+/// Comprobación previa a publicar la solicitud. Un envío lleva la categoría del
+/// vehículo (p. ej. moto), pero no depende de que ese viaje exista en la zona.
+bool passengerZoneAllowsPublishing({
+  required bool parcel,
+  required Object? services,
+  required String category,
+}) {
+  if (parcel) return passengerParcelAvailable(services);
+  return services is List &&
+      services.whereType<Map>().any((service) =>
+          service['service_key']?.toString() == category &&
+          service['enabled'] != false &&
+          service['passenger_visible'] != false);
+}
+
 /// La zona atiende lo que se pide. Los envíos no dependen de los viajes: una
 /// ciudad puede tener solo Envíos y [rideServices] llega vacío. Con [category]
 /// se exige además que ese servicio de viaje siga disponible.
@@ -41,6 +65,22 @@ bool passengerZoneTakesRequest({
 
 String expressSelectedPassengerServiceKey(String serviceType, String category) =>
     serviceType == 'delivery' ? 'parcel' : category;
+
+/// Envíos: el remitente sale ya escrito con los datos de la cuenta que pide, sin
+/// quedar fijo. `null` = no se toca nada: si la persona ya usó cualquiera de los
+/// dos campos, no se mezcla su contacto con el de la cuenta. Un dato que falta
+/// queda vacío.
+({String name, String phone})? parcelSenderPrefill({
+  required Map<String, dynamic>? account,
+  required bool nameTouched,
+  required bool phoneTouched,
+}) {
+  if (account == null || nameTouched || phoneTouched) return null;
+  return (
+    name: account['full_name']?.toString().trim() ?? '',
+    phone: account['phone']?.toString().trim() ?? '',
+  );
+}
 
 /// Etiqueta de demanda autorizada por el propietario: "Demanda x1", "Demanda x1.5",
 /// "Demanda x2", "Demanda x2.5", "Demanda x3". La palabra es fija; cambia el
