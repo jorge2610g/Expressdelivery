@@ -1,5 +1,5 @@
 {
- "huella": "94b8124ac503fc004eeac3cbbf1102517132dadccd6f05ce051829fbce637433",
+ "huella": "d16f793294967a7042deaf32f20fbafc8cff3042dcb618dcbe6d2c56829af0e3",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -2703,6 +2703,14 @@
    "driver_profiles",
    "service_zones"
   ],
+  "driver_far_cancel_v1": [
+   "passenger_wait_suspensions"
+  ],
+  "driver_far_online_guard_v1": [
+   "passenger_wait_suspensions",
+   "service_zones",
+   "users"
+  ],
   "driver_fixed_on_v1": [
    "driver_work_modes"
   ],
@@ -3288,6 +3296,18 @@
    "driver_profiles",
    "passenger_wait_acks",
    "ride_requests"
+  ],
+  "far_pickup_ack_v1": [
+   "driver_far_acks",
+   "driver_profiles",
+   "ride_requests"
+  ],
+  "far_pickup_cancel_notice_v1": [
+   "trips"
+  ],
+  "far_pickup_cancel_rule_v1": [
+   "driver_far_acks",
+   "trips"
   ],
   "fare_rounding_increment": [
    "fare_rounding_currency_policies"
@@ -5874,6 +5894,12 @@
    "benefit_user_coupons",
    "service_zones",
    "trips"
+  ],
+  "wait_block_v1": [
+   "passenger_wait_suspensions"
+  ],
+  "wait_occurrence_v1": [
+   "passenger_wait_suspensions"
   ],
   "wallet_balance_guard": [
    "service_zones"

@@ -11,6 +11,7 @@ def() { python3 -I "$aqui/../formas_de_pedir/extraer.py" "$m/$1" "$2"; }
   def 049_multizone_core_services_subscriptions.sql geo_distance_km
   def 20261208240000_service_coming_soon_per_service.sql feature_switch_enabled_v1
   cat "$m/20270214000000_aviso_conductor_lejos.sql" "$aqui/prueba.sql"
+  cat "$m/20270216000000_precio_fijo_lejano_conductor.sql" "$aqui/precio_fijo.sql"
 } > "$d/todo.sql"
 chmod 644 "$d/todo.sql"
 $como "$bin/initdb" -D "$d/datos" -A trust >/dev/null
