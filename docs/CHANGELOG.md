@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- **En el detalle de un envío del Historial el botón dice «Repetir envío».** En los viajes sigue «Repetir viaje». La web lo tiene al publicar; en Android llega con el próximo APK.
 - **Repetir un envío desde el Historial abre Envíos, no Viajes.** Con la misma recogida y entrega, las condiciones y el remitente escrito; destinatario, descripción y fotos quedan vacíos. Si ya no hay Envíos, avisa y no abre un viaje. Tampoco se publica como viaje un envío cuya recogida se mueve a una zona sin Envíos. La web lo tiene al publicar; en Android, con el próximo APK.
 - **Envíos: condiciones al entrar.** Pedido del propietario. Al tocar Envíos, una ventana explica que se envían como máximo 10 kilos y nada prohibido; hay que marcar la casilla y aceptar para seguir. La web lo tiene al publicar; en Android llega con el próximo APK. Sin cambios en la base. Falta verlo en teléfono.
 - **Envíos: el remitente sale ya escrito.** Pedido del propietario. En «Detalles de la solicitud», el nombre y el teléfono de quien pide se rellenan solos, se pueden borrar o cambiar, y se abre directo en Destinatario. La web lo tiene al publicar; en Android llega con el próximo APK. Sin cambios en la base. Falta verlo en teléfono.
