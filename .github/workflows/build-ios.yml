@@ -80,6 +80,9 @@ jobs:
       - name: Resolve dependencies
         run: flutter pub get
 
+      - name: Prepare ZEGO native engine
+        run: bash tool/ios/preparar_zego.sh
+
       - name: Compile check without signing
         shell: bash
         run: |

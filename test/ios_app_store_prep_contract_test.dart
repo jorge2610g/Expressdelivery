@@ -172,6 +172,13 @@ void main() {
     expect(Directory('ios_overlay').existsSync(), isFalse);
   });
 
+  test('ZEGO se prepara antes de compilar para iPhone', () {
+    final workflow = File('.github/workflows/build-ios.yml').readAsStringSync();
+    final preparar = workflow.indexOf('tool/ios/preparar_zego.sh');
+    expect(preparar, greaterThan(workflow.indexOf('flutter pub get')));
+    expect(preparar, lessThan(workflow.indexOf('flutter build')));
+  });
+
   test('el workflow no se dispara por push y el PR solo compila sin firmar', () {
     expect(workflow, contains('workflow_dispatch:'));
     expect(workflow, isNot(contains('\n  push:')));

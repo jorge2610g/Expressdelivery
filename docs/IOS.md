@@ -44,6 +44,10 @@ Los complementos se resuelven con Swift Package Manager y CocoaPods. Tras la pri
 - Sin permiso de avisos «urgentes» (time-sensitive): el modo Concentración puede callarlos.
 - El código del asesor no se recupera tras instalar (no existe el referrer de Google Play) y los enlaces `expressviajes.online` no abren la app (faltan dominios asociados).
 
+## Compilar en una Mac
+
+Después de `flutter pub get`, ejecutar `bash tool/ios/preparar_zego.sh`: sin eso, `pod install` falla porque ZEGO mezcla CocoaPods y Swift Package Manager. El workflow ya lo hace. No afecta a Android.
+
 ## Riesgos para la revisión de Apple
 
 - Planes de conductor por QR frente a la guía 3.1.1 (compras dentro de la app).
