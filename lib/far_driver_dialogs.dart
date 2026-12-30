@@ -299,7 +299,7 @@ Future<FarDriverChoice?> showDriverFarPickupDialog(
           const SizedBox(height: 16),
           _box(
               fixedPrice
-                  ? 'Si lo aceptas y después cancelas, quedas inactivo por 1 día.'
+                  ? 'Si cancelas, o si el pasajero cancela por la espera, quedas inactivo por 1 día.'
                   : 'Oferta solo si vas a ir directo a recogerlo.',
               c.amberBox,
               c.amberText),
@@ -339,6 +339,7 @@ Future<void> showDriverFarSuspensionNotice(
   BuildContext context, {
   required DateTime? until,
   required bool requiresAdmin,
+  bool passengerCancelled = false,
   required VoidCallback onSupport,
 }) async {
   var back = '';
@@ -353,8 +354,10 @@ Future<void> showDriverFarSuspensionNotice(
     danger: true,
     title: requiresAdmin ? 'Cuenta suspendida' : 'Estás inactivo por 1 día',
     message: requiresAdmin
-        ? 'Cancelaste varios viajes lejanos después de aceptarlos. Un administrador va a revisar tu cuenta.'
-        : 'Cancelaste un viaje lejano después de aceptarlo.$back',
+        ? 'Se cancelaron varios viajes lejanos que aceptaste. Un administrador va a revisar tu cuenta.'
+        : passengerCancelled
+            ? 'El pasajero canceló por la espera un viaje lejano que aceptaste.$back'
+            : 'Cancelaste un viaje lejano después de aceptarlo.$back',
     primaryLabel: 'Escribir a soporte',
     secondaryLabel: 'Entendido',
   );

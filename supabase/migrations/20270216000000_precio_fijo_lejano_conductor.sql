@@ -1,6 +1,7 @@
 -- Precio fijo con el pasajero a 3 km o más: el conductor confirma antes de aceptar y,
 -- si después cancela sin haber llegado, queda 1 día inactivo; a la tercera en 30 días,
--- hasta que un administrador lo active. Mismo interruptor que el aviso del pasajero
+-- hasta que un administrador lo active. Vale igual si cancela el pasajero con el motivo
+-- «El tiempo de espera es muy largo» (pedido del propietario). Mismo interruptor que el aviso del pasajero
 -- (`far_driver_warning_enabled`) y misma lista del panel.
 -- Además, reactivar una suspensión de 1 día ya no borra la cuenta: solo la borra
 -- reactivar la de la tercera vez (pedido del propietario, vale para los dos).
@@ -8,6 +9,8 @@
 alter table public.passenger_wait_suspensions
   add column if not exists suspended_role text not null default 'passenger'
   check (suspended_role in ('passenger', 'driver'));
+alter table public.passenger_wait_suspensions
+  add column if not exists passenger_cancelled boolean not null default false;
 create index if not exists passenger_wait_suspensions_driver_idx
   on public.passenger_wait_suspensions (driver_id, created_at desc) where suspended_role = 'driver';
 
@@ -180,6 +183,9 @@ begin
     return jsonb_build_object('suspended', false, 'until', null, 'requires_admin', false);
   end if;
   return jsonb_build_object('suspended', true, 'requires_admin', b.requires_admin,
+    'passenger_cancelled', (select s.passenger_cancelled from public.passenger_wait_suspensions s
+       where s.suspended_role = 'driver' and s.driver_id = auth.uid() and s.lifted_at is null
+       order by s.created_at desc limit 1),
     'until', case when b.requires_admin then null else b.suspended_until end);
 end;
 $function$;
@@ -196,18 +202,24 @@ declare
   v_rule jsonb;
   v_n integer;
 begin
-  if auth.uid() is distinct from old.driver_id then return null; end if;
+  if auth.uid() is distinct from old.driver_id
+     and not (auth.uid() is not distinct from old.passenger_id
+              and coalesce(new.cancellation_reason, '') = 'El tiempo de espera es muy largo') then
+    return null;
+  end if;
   begin
     v_rule := public.far_pickup_cancel_rule_v1(old.id, old.status);
     if not coalesce((v_rule->>'suspends')::boolean, false) then return null; end if;
     perform pg_advisory_xact_lock(hashtext('wait_suspension:' || old.driver_id::text));
     v_n := public.wait_occurrence_v1(old.driver_id, 'driver');
     insert into public.passenger_wait_suspensions(suspended_role, passenger_id, trip_id, driver_id, environment,
-        zone_id, distance_km, eta_minutes, elapsed_minutes, cancel_reason, occurrence, suspended_until, requires_admin)
+        zone_id, distance_km, eta_minutes, elapsed_minutes, cancel_reason, occurrence, suspended_until, requires_admin,
+        passenger_cancelled)
     values ('driver', old.passenger_id, old.id, old.driver_id, v_rule->>'environment', (v_rule->>'zone_id')::uuid,
         (v_rule->>'distance_km')::numeric, (v_rule->>'eta_minutes')::integer,
         (v_rule->>'elapsed_minutes')::numeric, new.cancellation_reason, v_n,
-        case when v_n < 3 then now() + interval '1 day' end, v_n >= 3)
+        case when v_n < 3 then now() + interval '1 day' end, v_n >= 3,
+        auth.uid() is distinct from old.driver_id)
     on conflict (trip_id) do nothing;
   exception when others then
     raise warning 'Inactividad por viaje lejano no registrada (viaje %): %', old.id, sqlerrm;
@@ -241,9 +253,9 @@ begin
     return new;
   end if;
   if b.requires_admin then
-    raise exception 'Tu cuenta está suspendida: cancelaste varios viajes lejanos después de aceptarlos. Un administrador va a revisarla.';
+    raise exception 'Tu cuenta está suspendida: se cancelaron varios viajes lejanos que aceptaste. Un administrador va a revisarla.';
   end if;
-  raise exception 'Estás inactivo por 1 día: cancelaste un viaje lejano después de aceptarlo.';
+  raise exception 'Estás inactivo por 1 día: se canceló un viaje lejano que aceptaste.';
 end;
 $function$;
 revoke all on function public.driver_far_online_guard_v1() from public, anon, authenticated;
@@ -265,7 +277,7 @@ begin
   return (
     select coalesce(jsonb_agg(to_jsonb(x) order by x.active desc, x.created_at desc), '[]'::jsonb)
     from (
-      select s.id, s.suspended_role, s.passenger_id, p.full_name as passenger_name, p.phone as passenger_phone,
+      select s.id, s.suspended_role, s.passenger_cancelled, s.passenger_id, p.full_name as passenger_name, p.phone as passenger_phone,
              s.driver_id, d.full_name as driver_name, d.phone as driver_phone,
              s.trip_id, z.name as zone_name, s.distance_km, s.eta_minutes,
              s.elapsed_minutes, s.cancel_reason, s.occurrence, s.created_at, s.suspended_until,

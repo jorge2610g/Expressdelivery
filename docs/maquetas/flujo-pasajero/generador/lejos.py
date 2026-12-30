@@ -46,7 +46,7 @@ HTML = (
 # Precio fijo lejos (solo maqueta del conductor): el aviso es solo del conductor.
 HTML_D = dialog('ljFix', [circle('schedule', '#FEF3C7', '#B45309'), title('Este pasajero está muy lejos'), nums('hasta la recogida'),
     '<b style="font-size:16px">¿Quieres aceptar el viaje?</b>',
-    box('Si lo aceptas y después cancelas, quedas inactivo por 1 día.', '#FFF7E0', '#7C4A03'),
+    box('Si cancelas, o si el pasajero cancela por la espera, quedas inactivo por 1 día.', '#FFF7E0', '#7C4A03'),
     btn('Sí, voy a ir', 'ljGo'), btn('Dejar pasar', 'ljPass', 's')], low=True)
 
 STEPS_P = [('lj_ask', 'Lejos 1. Al tocar Aceptar'), ('lj_cancel', 'Lejos 2. Si quiere cancelar'),

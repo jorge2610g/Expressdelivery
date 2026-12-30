@@ -42,6 +42,18 @@ begin
   perform t.ok(t.suelta(v) = 'online' and t.n() = 0, 'a menos de 3 km: sin sanción');
   v := t.fijo();
   perform t.ok(t.suelta(v, 'aa') = 'online' and t.n() = 0, 'cancela el pasajero: nadie queda sancionado');
+  -- El pasajero cancela por la espera: queda inactivo el conductor.
+  v := t.fijo(); perform t.como('aa');
+  update public.trips set status = 'cancelled', cancellation_reason = 'El tiempo de espera es muy largo' where id = v;
+  update public.driver_profiles set online_status = 'online';
+  perform t.ok((select online_status = 'offline' from public.driver_profiles) and t.n() = 1, 'el pasajero cancela por la espera: conductor fuera de línea');
+  perform t.como('c1');
+  perform t.ok(public.my_far_pickup_suspension_v1()->>'passenger_cancelled' = 'true', 'sabe que canceló el pasajero');
+  perform t.ok(t.conecta() like 'Estás inactivo%' and t.pide() = 'pide', 'solo queda inactivo el conductor');
+  delete from public.passenger_wait_suspensions;
+  v := t.fijo(false); perform t.como('aa');
+  update public.trips set status = 'cancelled', cancellation_reason = 'El tiempo de espera es muy largo' where id = v;
+  perform t.ok(t.n() = 0, 'por la espera pero sin aviso aceptado: sin sanción');
   v := t.fijo(); update public.trips set status = 'driver_waiting' where id = v;
   perform t.ok(t.suelta(v) = 'online' and t.n() = 0, 'ya llegó: sin sanción');
 

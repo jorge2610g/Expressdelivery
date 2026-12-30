@@ -29,7 +29,7 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 
 **Conductor lejos (2026-12-30):** `../flujo-pasajero/generador/lejos.py`; recogida a 3 km o más. Interruptor `far_driver_warning_enabled`. La tarjeta flotante sobre otra app no cambia.
 - **En ofertas** (pasos «2x» y «2y»): elige el pasajero; al conductor solo se le avisa. Al aceptar o contraofertar sale «Estás lejos del pasajero» («Sí, voy a ir» o «Dejar pasar», que no envía nada) y, cuando el pasajero confirma, «{Nombre} aceptó esperarte». Ya está en la app (`lib/far_driver_dialogs.dart`).
-- **En precio fijo** (pasos «Precio fijo lejos 1» a «4»; para saber si ya está en la app, ver `docs/ESTADO_ACTUAL.md`): el aviso es solo del conductor, «Este pasajero está muy lejos». Si acepta y después cancela, queda 1 día inactivo; a la tercera vez en 30 días, hasta que un administrador lo active (no se le avisa antes). Reutiliza la solicitud de precio fijo, la ventana «Cancelar viaje» (con una caja roja) y la hoja de aviso de cuenta suspendida.
+- **En precio fijo** (pasos «Precio fijo lejos 1» a «4»; para saber si ya está en la app, ver `docs/ESTADO_ACTUAL.md`): el aviso es solo del conductor, «Este pasajero está muy lejos». Si acepta y después cancela, o el pasajero cancela por el tiempo de espera, queda 1 día inactivo (en ese caso el aviso dice «El pasajero canceló por la espera un viaje lejano que aceptaste»); a la tercera vez en 30 días, hasta que un administrador lo active (no se le avisa antes). Reutiliza la solicitud de precio fijo, la ventana «Cancelar viaje» (con una caja roja) y la hoja de aviso de cuenta suspendida.
 
 ## Pantalla 1: Inicio, modelo A
 

@@ -12455,6 +12455,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                         : null));
               }
             }
+            // Precio fijo lejano que el pasajero canceló por la espera.
+            if (type == 'trip_cancelled') unawaited(_showFarSuspension());
             if (refreshTypes.contains(payload.newRecord['type']?.toString())) {
               // Precio fijo: la ventana del conductor de turno es corta, así
               // que el popup se abre con solo la lista de solicitudes y la
@@ -13441,6 +13443,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
         context,
         until: DateTime.tryParse(state['until']?.toString() ?? ''),
         requiresAdmin: state['requires_admin'] == true,
+        passengerCancelled: state['passenger_cancelled'] == true,
         onSupport: () {
           if (!mounted) return;
           Navigator.push<void>(

@@ -131,7 +131,7 @@ void main() {
     expect(find.text('¿Quieres aceptar el viaje?'), findsOneWidget);
     expect(
         find.text(
-            'Si lo aceptas y después cancelas, quedas inactivo por 1 día.'),
+            'Si cancelas, o si el pasajero cancela por la espera, quedas inactivo por 1 día.'),
         findsOneWidget);
     expect(find.text('Sí, voy a ir'), findsOneWidget);
     await tap(tester, 'Dejar pasar');
@@ -163,6 +163,16 @@ void main() {
     expect(find.textContaining('conectarte mañana a las'), findsOneWidget);
     await tap(tester, 'Entendido');
     expect(support, 0);
+
+    showDriverFarSuspensionNotice(context,
+        until: DateTime.now().add(const Duration(days: 1)),
+        requiresAdmin: false,
+        passengerCancelled: true,
+        onSupport: () => support++);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('El pasajero canceló por la espera'),
+        findsOneWidget);
+    await tap(tester, 'Entendido');
 
     showDriverFarSuspensionNotice(context,
         until: null, requiresAdmin: true, onSupport: () => support++);

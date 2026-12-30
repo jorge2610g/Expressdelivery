@@ -1,5 +1,5 @@
 {
- "huella": "d16f793294967a7042deaf32f20fbafc8cff3042dcb618dcbe6d2c56829af0e3",
+ "huella": "bd9a8f115bf5fa411e3586aaa9bc281b1682b7f1fa75c9e1cd393bffd6a64598",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -4609,6 +4609,9 @@
    "driver_zone_extra_settings",
    "driver_zone_extra_slots",
    "service_zones"
+  ],
+  "my_far_pickup_suspension_v1": [
+   "passenger_wait_suspensions"
   ],
   "my_identity_verification_status": [
    "identity_verifications"
