@@ -240,4 +240,15 @@ void main() {
     expect(home, contains("ride['dispatch_style'] == 'sequential' ||"));
     expect(home, contains('if (!await _confirmFarDriverOffer(offer)) return;'));
   });
+
+  test('la oferta en vivo trae la distancia, con respaldo si falta', () {
+    final home = File('lib/video_style_home.dart').readAsStringSync();
+    expect(home,
+        contains(".offersForRide(offer['ride_request_id'].toString())"));
+    final migration = File('supabase/migrations/'
+            '20270215000000_ofertas_en_vivo_con_distancia.sql')
+        .readAsStringSync();
+    expect(migration, contains('driver_distance_km'));
+    expect(migration, contains('passenger_live_offer_state_v2'));
+  });
 }
