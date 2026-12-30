@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - .github/workflows/sync-play-production.yml
+      # Cada versión nueva abre la vigilancia de abajo.
+      - .github/build-requests/android-internal.json
   schedule:
     - cron: '*/15 * * * *'
   workflow_dispatch:
@@ -14,12 +16,11 @@ permissions:
   contents: read
   id-token: write
 
-concurrency:
-  group: sync-play-production
-  cancel-in-progress: false
-
 jobs:
   sync:
+    concurrency:
+      group: sync-play-production
+      cancel-in-progress: false
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
@@ -54,3 +55,51 @@ jobs:
             -H 'Content-Type: application/json' \
             --data "$BODY")"
           echo "$RESULT"
+
+  # GitHub atrasa horas el horario de arriba. Después de pedir una versión, se mira Google
+  # Play cada 10 minutos (hasta unas 11 horas) y el panel se actualiza en cuanto esa versión
+  # aparece en Producción. Solo lee: no promueve ni envía avisos.
+  watch:
+    name: Vigilar la versión nueva
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    concurrency:
+      group: watch-play-production-${{ matrix.turno }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        turno: [1, 2]
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Wait for the new build in Production
+        shell: bash
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          WORKER_URL: https://zgpijrznvaskgcmauwxx.supabase.co/functions/v1/android-build-worker
+          TURNO: ${{ matrix.turno }}
+        run: |
+          set -uo pipefail
+          python -m pip install --disable-pip-version-check --quiet 'google-auth==2.62.0' 'requests==2.34.2'
+          TARGET="$(jq -er .build_number .github/build-requests/android-internal.json)" || exit 1
+          # La subida a Prueba interna usa la misma cuenta de Play: se le deja terminar.
+          if [ "$TURNO" = 1 ]; then sleep 1500; fi
+          END=$((SECONDS + 5 * 3600))
+          while [ "$SECONDS" -lt "$END" ]; do
+            if RELEASES="$(python scripts/sync_play_production.py)" &&
+              jq -e --argjson target "$TARGET" 'any(.[]; .status == "completed" and any(.version_codes[]; tonumber >= $target))' <<<"$RELEASES" >/dev/null; then
+              OIDC_TOKEN="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=supabase-android-build-worker" | jq -er .value)" &&
+                jq -cn --argjson releases "$RELEASES" '{action:"sync_play_production",releases:$releases}' |
+                  curl -fsS -X POST "$WORKER_URL" -H "Authorization: Bearer $OIDC_TOKEN" \
+                    -H 'Content-Type: application/json' --data @- && exit 0
+            fi
+            sleep 600
+          done
+          echo "::notice::La versión $TARGET todavía no está en Producción; sigue la revisión programada."
