@@ -28,3 +28,7 @@ El scaffold Android se genera de nuevo en CI antes de aplicar el overlay. `.gith
 5. La build 1.6.3+144 está subida a Play Internal. En `ExpressQA144`, el arranque frío de la APK oficial tomó 8.764 s y mostró el acceso en español. Fine/coarse location estaban denegados y no apareció el prompt GPS antes del acceso; el gate solicita ubicación después de autenticar. La prueba del prompt GPS y de “En línea” con notificación foreground continúa pendiente porque falta una sesión QA de conductor. Los AVD con sesiones existentes tienen firma debug distinta; se actualizaron con una build debug del mismo SHA sin borrar datos. No desinstalarlos para reemplazar la firma.
 
 No crear viajes ni ofertas reales para esta verificación. La APK de esta build ya está publicada en Play Internal. Se confirmó el arranque en limpio, pero no se marcó completa la QA de dispositivo porque falta una sesión autenticada de conductor para probar “En línea” y la notificación persistente.
+
+## iPhone
+
+Desde el 2026-12-30 el conductor en línea o en viaje sigue compartiendo ubicación en segundo plano también en iPhone (indicador del sistema, permiso «mientras se usa»). Ver `docs/IOS.md`. Sin probar en un teléfono.

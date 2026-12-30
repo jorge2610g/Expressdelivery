@@ -1,5 +1,7 @@
 # Preparación iOS para App Store — 17-11-2026
 
+> **SUPERADO el 2026-12-30 por [`docs/IOS.md`](../IOS.md).** Solo historia: ya no hay `ios_overlay/`, el proyecto `ios/` está guardado en el repositorio y el conductor sí comparte ubicación en segundo plano.
+
 Estado: **código preparado, sin compilar en macOS, sin subir nada**.
 Decisión del propietario: lanzar la primera versión iOS con planes de conductor pagados por QR dentro de la app, y ver qué responde Apple en la revisión.
 

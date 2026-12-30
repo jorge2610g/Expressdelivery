@@ -174,10 +174,14 @@ Future<bool> expressZegoCallsEnabled() async {
   }
 }
 
-/// Llamadas con Stream en este teléfono Android para esta cuenta. Si no se puede
-/// leer, se asume apagado y no se pide nada nuevo.
+/// Llamadas con Stream en este teléfono (Android o iPhone) para esta cuenta. Si
+/// no se puede leer, se asume apagado y no se pide nada nuevo.
 Future<bool> expressStreamCallsEnabled() async {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+  if (kIsWeb ||
+      (defaultTargetPlatform != TargetPlatform.android &&
+          defaultTargetPlatform != TargetPlatform.iOS)) {
+    return false;
+  }
   if (!await expressZegoCallsEnabled()) return false;
   try {
     final on = await supabase
@@ -225,6 +229,8 @@ Future<void> promptOverlayIfNeeded(
   // Pasajero: ya no se pide sobreposición. La llamada en segundo plano llega como
   // notificación del teléfono; solo se pide el permiso de notificaciones (cuadro
   // normal del sistema, una vez por viaje). El conductor conserva su burbuja.
+  // iPhone no tiene burbuja flotante: el conductor sigue igual que el pasajero.
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) driver = false;
   if (!driver) {
     if (!await expressZegoCallsEnabled()) return;
     if (!await callNotificationsGranted()) {

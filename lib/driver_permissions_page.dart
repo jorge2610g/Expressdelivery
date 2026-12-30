@@ -14,6 +14,7 @@ import 'driver_background_location.dart';
 import 'friendly_app_error.dart';
 import 'core/supabase_client.dart';
 import 'services/express_service.dart';
+import 'platform_support.dart';
 
 /// Un servicio que el conductor puede tener activo o pendiente. La pantalla solo
 /// informa: nada se activa al abrirla, y cada acción requiere un toque del usuario.
@@ -116,7 +117,9 @@ class _DriverPermissionsPageState extends State<DriverPermissionsPage>
         active: locationOn && gpsPermitted,
         activeText: android
             ? 'Permiso activo. Al estar En línea, Express mantiene un servicio de ubicación visible con notificación.'
-            : 'Activo. Express usa tu ubicación para ofrecerte viajes cercanos.',
+            : expressIsIOS
+                ? 'Activo. Al estar En línea, Express comparte tu ubicación aunque cambies de app.'
+                : 'Activo. Express usa tu ubicación para ofrecerte viajes cercanos.',
         pendingText: !locationOn
             ? 'Pendiente. El GPS del teléfono está apagado. Se necesita activarlo para recibir viajes cercanos.'
             : 'Pendiente. Permite la ubicación de Express mientras usas la app para recibir viajes cercanos.',
@@ -157,6 +160,8 @@ class _DriverPermissionsPageState extends State<DriverPermissionsPage>
           if (result.isPermanentlyDenied) await openAppSettings();
         },
       ),
+      // iPhone no permite dibujar sobre otras apps: la fila no existe.
+      if (!expressIsIOS)
       _ServiceStatus(
         title: 'Ventana flotante',
         active: overlay && bubbleOn,

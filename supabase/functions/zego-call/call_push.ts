@@ -1,6 +1,8 @@
-// Aviso FCM de solo datos para las llamadas de Stream en Android. La app lo
-// dibuja sola (`CallNotifier`); nunca lleva teléfono ni correo.
+// Avisos FCM de las llamadas de Stream; nunca llevan teléfono ni correo.
+// Android: solo datos, la app lo dibuja sola (`CallNotifier`). iPhone: aviso
+// visible sin CallKit, que se reemplaza cuando la llamada deja de sonar.
 // El envío es el de `express-push-dispatch`, con el mismo secreto.
+import {apnsBackgroundBlock, apnsBlock} from '../_shared/apns.ts';
 
 // Versión de la app que ya sabe mostrar estos avisos.
 export const streamCallMinBuild = 212;
@@ -57,25 +59,71 @@ async function accessToken(account: {
   return String(token);
 }
 
-// Envía `data` a los teléfonos Android de esas personas que ya entienden ese
-// aviso. Con `channel` null no se filtra por entorno.
+// Mensaje para un iPhone. `event` dice por qué dejó de sonar (`call_ended`).
+export function iosCallMessage(data: Record<string, string>, event = '') {
+  const callId = data.call_id ?? '';
+  if (data.type === 'incoming_call') {
+    return {
+      notification: {
+        title: 'Llamada de Express',
+        body: `${data.caller_name || 'Tu viaje'} te está llamando. Toca para contestar.`,
+      },
+      data,
+      apns: apnsBlock({
+        urgent: true,
+        expiresAtMillis: Number(data.expires_at_millis) || Date.now() + 30000,
+        threadId: callId,
+        collapseId: callId,
+        sound: 'express_llamada_entrante.wav',
+      }),
+    };
+  }
+  if (data.type === 'call_ended') {
+    return {
+      notification: {
+        title: 'Llamada de Express',
+        body: event === 'accepted'
+          ? 'Llamada contestada.'
+          : event === 'cancelled' || event === 'missed'
+          ? 'Llamada perdida.'
+          : 'La llamada terminó.',
+      },
+      data,
+      // Mismo identificador: reemplaza al aviso que decía que estaba sonando.
+      apns: apnsBlock({
+        urgent: false,
+        ttlSeconds: 3600,
+        threadId: callId,
+        collapseId: callId,
+        sound: null,
+        passive: true,
+      }),
+    };
+  }
+  return {data, apns: apnsBackgroundBlock()};
+}
+
+// Envía `data` a los teléfonos de esas personas que ya entienden ese aviso. Con
+// `channel` null no se filtra por entorno. La versión mínima es solo de Android:
+// la app de iPhone ya nace con las llamadas y numera sus compilaciones aparte.
 export async function sendCallPush(
   admin: any,
   userIds: string | string[],
   channel: string | null,
   data: Record<string, string>,
+  event = '',
 ) {
   const raw = Deno.env.get('FIREBASE_SERVICE_ACCOUNT_JSON') ?? '';
   const ids = Array.isArray(userIds) ? userIds : [userIds];
   if (!raw || !ids.length) return;
+  const minBuild =
+    data.type === 'calls_refresh' ? callsRefreshMinBuild : streamCallMinBuild;
   let query = admin
     .from('native_push_tokens')
-    .select('token')
+    .select('token,platform')
     .in('user_id', ids)
     .eq('active', true)
-    .eq('platform', 'android')
-    .gte('app_build',
-      data.type === 'calls_refresh' ? callsRefreshMinBuild : streamCallMinBuild);
+    .or(`platform.eq.ios,and(platform.eq.android,app_build.gte.${minBuild})`);
   if (channel !== null) query = query.eq('channel', channel);
   const {data: devices, error} = await query;
   if (error) throw error;
@@ -84,16 +132,18 @@ export async function sendCallPush(
   const authorization = 'Bearer ' + await accessToken(account);
   const url = 'https://fcm.googleapis.com/v1/projects/' +
     encodeURIComponent(account.project_id) + '/messages:send';
-  await Promise.all(devices.map(async (device: {token: string}) => {
+  await Promise.all(devices.map(async (device: {token: string; platform: string}) => {
     const response = await fetch(url, {
       method: 'POST',
       headers: {Authorization: authorization, 'Content-Type': 'application/json'},
       body: JSON.stringify({
-        message: {
-          token: device.token,
-          data,
-          android: {priority: 'HIGH', ttl: '30s'},
-        },
+        message: device.platform === 'ios'
+          ? {token: device.token, ...iosCallMessage(data, event)}
+          : {
+            token: device.token,
+            data,
+            android: {priority: 'HIGH', ttl: '30s'},
+          },
       }),
       signal: AbortSignal.timeout(8000),
     });

@@ -52,6 +52,10 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 - No encender en Producción hasta que los conductores tengan la app nueva: en una anterior la solicitud sale con monto 0 y «Aceptar» falla.
 - Panel: publicado el 2026-12-27 (Adminexpress #425) con el interruptor «Más formas de pedir un viaje» y los viajes sin precio ni destino. Migración `20270106000000_panel_formas_de_pedir` aplicada (en la base, `20261227073906`). Falta probarlo con una sesión real; Express Admin en Android lo recibe con el próximo APK.
 
+## Express para iPhone: programada, sin compilar
+
+Desde el 2026-12-30 el proyecto `ios/` está en el repositorio y el código de la app está adaptado a iPhone (detalle, pasos del propietario y límites en `docs/IOS.md`). Comprobado solo con `flutter analyze` y `flutter test` en Linux: **falta la primera compilación en macOS, la prueba en iPhone y la cuenta de Apple**. No hay nada en TestFlight ni en la App Store.
+
 ## En espera del próximo APK
 
 - **Dos versiones pedidas el 2026-12-30 («genera la APK»):** Express 1.6.33 (222), solicitada para Prueba interna, y Express Admin 1.1.21 (69), dentro de la app. Van en la 222 el aviso de conductor o pasajero lejos con su inactividad por cancelar (#1344, #1345 y #1346, solo en Prueba), también en la tarjeta flotante, y los cambios de Envíos (#1339 a #1342). Va en la 69 «Suspendidos por cancelar» en Clientes y Conductores. Express Aliados no cambió. Falta la prueba en teléfono; Producción sigue en la 218.

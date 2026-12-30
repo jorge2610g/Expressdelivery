@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'platform_support.dart';
 
 const MethodChannel _channel = MethodChannel('express/floating_offers');
 
@@ -35,6 +36,13 @@ Future<bool> openPaymentTab(Uri uri) async {
 
 /// Cierra la ventana del pago, si sigue abierta.
 Future<void> closePaymentTab() async {
+  if (expressIsIOS) {
+    // La ventana integrada de Safari se cierra sola al confirmarse el pago.
+    try {
+      await closeInAppWebView();
+    } catch (_) {}
+    return;
+  }
   if (!_android) return;
   try {
     await _channel.invokeMethod<void>('closePaymentTab');

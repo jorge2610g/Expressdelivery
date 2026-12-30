@@ -1,7 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { fetchIosClientConfig, merchantApnsBlock } from "../_shared/apns.ts";
 
 // Avisos de las apps Android de restaurantes y del panel (app=admin). Separada de express-push-dispatch (viajes y pasajeros).
-// GET  ?client_config=android[&app=admin]  → datos públicos de Firebase de esta app, para compilarla.
+// GET  ?client_config=android|ios[&app=admin]  → datos públicos de Firebase de esta app.
 // POST con x-express-push-secret (solo la base) → envía a los teléfonos del local o del administrador.
 const APPS = {
   restaurante: { id: "com.expressdelivery.restaurante", tokens: "merchant_push_tokens" },
@@ -147,18 +148,34 @@ async function clientConfig(target: App) {
   };
 }
 
+async function iosClientConfig(target: App) {
+  const acc = account();
+  const token = await firebaseToken(acc, "https://www.googleapis.com/auth/firebase.readonly");
+  const config = await fetchIosClientConfig(acc.project_id, token, target.id);
+  if (!config) return null;
+  const { apiKey, appId, messagingSenderId, projectId } = config;
+  return { apiKey, appId, messagingSenderId, projectId };
+}
+
 async function send(target: App, tokens: string[], data: Record<string, string>) {
   const acc = account();
   const access = await firebaseToken(acc, "https://www.googleapis.com/auth/firebase.messaging");
+  const ttlSeconds = data.kind === "chat" ? 3600 : 10800;
   const results = await Promise.all(tokens.map(async (token) => {
     const r = await fetch(
       "https://fcm.googleapis.com/v1/projects/" + encodeURIComponent(acc.project_id) + "/messages:send",
       {
         method: "POST",
         headers: { Authorization: "Bearer " + access, "Content-Type": "application/json" },
-        // Solo datos: la app arma el aviso con el sonido que eligió el local y lo repite hasta atenderlo.
+        // Android, solo datos: la app arma el aviso con el sonido que eligió el local y lo repite
+        // hasta atenderlo. El iPhone de un local necesita el bloque apns (el panel admin no).
         body: JSON.stringify({
-          message: { token, data, android: { priority: "HIGH", ttl: data.kind === "chat" ? "3600s" : "10800s" } },
+          message: {
+            token,
+            data,
+            android: { priority: "HIGH", ttl: `${ttlSeconds}s` },
+            ...(target === APPS.restaurante ? { apns: merchantApnsBlock(data, ttlSeconds) } : {}),
+          },
         }),
       },
     );
@@ -176,8 +193,10 @@ Deno.serve(async (req: Request) => {
   try {
     if (req.method === "GET") {
       const query = new URL(req.url).searchParams;
-      if (query.get("client_config") !== "android") return json({ error: "No encontrado" }, 404);
-      const config = await clientConfig(appFor(query.get("app")));
+      const platform = query.get("client_config");
+      if (platform !== "android" && platform !== "ios") return json({ error: "No encontrado" }, 404);
+      const target = appFor(query.get("app"));
+      const config = platform === "ios" ? await iosClientConfig(target) : await clientConfig(target);
       return config ? json(config) : json({ error: "App sin registrar en Firebase" }, 404);
     }
     if (req.method !== "POST") return json({ error: "Método no permitido" }, 405);

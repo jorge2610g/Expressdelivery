@@ -1,12 +1,15 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'platform_support.dart';
 
 /// Checks the location grant needed to start Express's foreground location
 /// service while the driver is visible in the app. Android continues that
-/// service with an ongoing notification after the app is backgrounded.
+/// service with an ongoing notification after the app is backgrounded; iOS keeps
+/// the updates started in foreground and shows its location indicator.
 Future<bool> ensureDriverBackgroundLocation(BuildContext context) async {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+  if (kIsWeb ||
+      (defaultTargetPlatform != TargetPlatform.android && !expressIsIOS)) {
     return true;
   }
 
@@ -22,11 +25,16 @@ Future<bool> ensureDriverBackgroundLocation(BuildContext context) async {
     builder: (dialogContext) => AlertDialog(
       icon: const Icon(Icons.location_searching_rounded),
       title: const Text('Permite la ubicación'),
-      content: const Text(
-        'Para ponerte En línea, permite que Express use tu ubicación mientras usas la app. '
-        'Mientras estés en línea, Express mantendrá un servicio visible con una notificación '
-        'para actualizar tu ubicación aunque cambies a otra app. Si eliges Ahora no, '
-        'seguirás desconectado.',
+      content: Text(
+        expressIsIOS
+            ? 'Para ponerte En línea, permite que Express use tu ubicación mientras usas la app. '
+                'Mientras estés en línea, Express seguirá compartiendo tu ubicación aunque '
+                'cambies a otra app, y el iPhone lo mostrará con un indicador. Si eliges '
+                'Ahora no, seguirás desconectado.'
+            : 'Para ponerte En línea, permite que Express use tu ubicación mientras usas la app. '
+                'Mientras estés en línea, Express mantendrá un servicio visible con una notificación '
+                'para actualizar tu ubicación aunque cambies a otra app. Si eliges Ahora no, '
+                'seguirás desconectado.',
       ),
       actions: [
         TextButton(

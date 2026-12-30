@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/account_device_cache.dart';
+import 'platform_support.dart';
 
 /// Location bootstrap is intentionally patch-safe: the last valid fix can
 /// keep Home usable while live GPS/network recovery happens behind the UI.
@@ -210,6 +211,27 @@ class ExpressLocationService {
                 setOngoing: true,
               )
             : null,
+      );
+    }
+
+    if (expressIsIOS) {
+      return AppleSettings(
+        // El conductor no cambia de ajustes entre «en línea» y «en viaje»:
+        // reiniciar el GPS con la app en segundo plano puede cortarlo en iPhone.
+        accuracy: driverBackgroundTracking
+            ? LocationAccuracy.best
+            : (highFrequency
+                ? LocationAccuracy.bestForNavigation
+                : LocationAccuracy.high),
+        distanceFilter: driverBackgroundTracking || highFrequency ? 0 : 20,
+        activityType: driverBackgroundTracking
+            ? ActivityType.automotiveNavigation
+            : ActivityType.other,
+        pauseLocationUpdatesAutomatically: false,
+        // Solo el conductor en línea o en viaje sigue en segundo plano, con el
+        // indicador azul a la vista. Basta el permiso «mientras se usa».
+        allowBackgroundLocationUpdates: driverBackgroundTracking,
+        showBackgroundLocationIndicator: driverBackgroundTracking,
       );
     }
 
@@ -462,15 +484,36 @@ class ExpressLocationService {
     bool driverBackgroundTracking = false,
     bool driverHeartbeat = false,
   }) {
-    return Geolocator.getPositionStream(
+    final stream = Geolocator.getPositionStream(
       locationSettings: _trackingSettings(
         highFrequency: highFrequency,
         driverBackgroundTracking: driverBackgroundTracking,
         driverHeartbeat: driverHeartbeat,
       ),
-    ).map((position) {
+    );
+    final paced = expressIsIOS && driverBackgroundTracking
+        ? _atMostEvery(stream, iosDriverUpdateInterval)
+        : stream;
+    return paced.map((position) {
       primeStartupPosition(position);
       return position;
+    });
+  }
+
+  /// iPhone no deja fijar cada cuánto llega el GPS (Android sí): aquí se
+  /// espacian las posiciones del conductor para no saturar el servidor.
+  static const iosDriverUpdateInterval = Duration(seconds: 3);
+
+  static Stream<Position> _atMostEvery(Stream<Position> source, Duration gap) {
+    DateTime? last;
+    return source.where((position) {
+      final previous = last;
+      if (previous != null &&
+          position.timestamp.difference(previous).abs() < gap) {
+        return false;
+      }
+      last = position.timestamp;
+      return true;
     });
   }
 

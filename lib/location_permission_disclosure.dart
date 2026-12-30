@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'platform_support.dart';
 
 Future<bool> confirmExpressLocationUse(
   BuildContext context, {
@@ -25,8 +26,9 @@ Future<bool> confirmExpressLocationUse(
         continuousDriverTracking
             ? 'Express necesita tu ubicación precisa para mostrar tu posición '
                 'a pasajeros cercanos y actualizar el viaje mientras estás '
-                'En línea o en un servicio activo. Android mostrará una '
-                'notificación persistente mientras el seguimiento esté activo. '
+                'En línea o en un servicio activo. '
+                '${expressIsIOS ? 'También si cambias de app; el iPhone mostrará un indicador de ubicación' : 'Android mostrará una notificación persistente'} '
+                'mientras el seguimiento esté activo. '
                 'Puedes detenerlo pasando a Fuera de línea. Express no usa tu '
                 'ubicación para publicidad.'
             : 'Express necesita tu ubicación para ubicar el punto de recogida, '

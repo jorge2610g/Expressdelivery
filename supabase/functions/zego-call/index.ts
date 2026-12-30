@@ -25,7 +25,7 @@ const tokenTtlSeconds = 6 * 60 * 60;
 const callInviteTimeoutSeconds = 30;
 const maxCallSeconds = 5 * 60;
 
-// Stream (getstream.io Video): web y Android, solo con el interruptor stream_calls_enabled.
+// Stream (getstream.io Video): web, Android y iPhone, solo con el interruptor stream_calls_enabled.
 const streamApiBase = 'https://video.stream-io-api.com/api/v2';
 // Tiempo máximo por intento y espera antes del único reintento.
 const streamTimeoutMs = 4000;
@@ -401,7 +401,7 @@ async function resolveUseStream(
   fullName: unknown,
 ) {
   if (!Array.isArray(body?.supports) || !body.supports.includes('stream')) return false;
-  if (!['web', 'android'].includes(body?.platform) || !streamConfigured()) return false;
+  if (!['web', 'android', 'ios'].includes(body?.platform) || !streamConfigured()) return false;
   const {data, error} = await admin.rpc('feature_switch_enabled_v1', {
     p_key: 'stream_calls_enabled',
     p_user: userId,
@@ -423,7 +423,9 @@ async function noteVoiceSession(
   try {
     const row = {
       provider,
-      platform: platform === 'web' || platform === 'android' ? platform : null,
+      platform: platform === 'web' || platform === 'android' || platform === 'ios'
+        ? platform
+        : null,
       last_seen_at: new Date().toISOString(),
     };
     const {error} = provider === 'stream'
@@ -441,8 +443,9 @@ function pushCall(
   userId: string,
   channel: string,
   data: Record<string, string>,
+  event = '',
 ) {
-  const task = sendCallPush(admin, userId, channel, data)
+  const task = sendCallPush(admin, userId, channel, data, event)
     .catch(() => console.warn('call push no disponible'));
   (globalThis as any).EdgeRuntime?.waitUntil(task);
 }
@@ -1046,7 +1049,7 @@ Deno.serve(async (req: Request) => {
         pushCall(admin, row.callee_id, row.channel, {
           type: 'call_ended',
           call_id: row.call_id,
-        });
+        }, event);
       }
       return json({ok: true});
     }

@@ -17,6 +17,7 @@ import 'express_motion.dart';
 import 'email_typo_guard.dart';
 import 'phone_utils.dart';
 import 'sales_advisor.dart';
+import 'platform_support.dart';
 
 const _googleAuthEnabled = bool.fromEnvironment(
   'EXPRESS_GOOGLE_AUTH_ENABLED',
@@ -193,6 +194,20 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
     }
   }
 
+  // No depende de la pantalla: al iniciar sesión esta ya puede haberse cerrado.
+  static StreamSubscription<AuthState>? _oauthSheet;
+
+  static void _closeSheetOnSignIn() {
+    unawaited(_oauthSheet?.cancel());
+    final auth = Supabase.instance.client.auth;
+    _oauthSheet = auth.onAuthStateChange.listen((state) {
+      if (state.event != AuthChangeEvent.signedIn) return;
+      unawaited(_oauthSheet?.cancel());
+      _oauthSheet = null;
+      unawaited(closeInAppWebView().catchError((_) {}));
+    }, onError: (_) {});
+  }
+
   Future<void> _signInWithGoogle() async {
     FocusScope.of(context).unfocus();
     setState(() => busy = true);
@@ -201,11 +216,17 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
       if (kIsWeb && isSalesAdvisorPortalUri(Uri.base)) {
         await SalesPortalIntent.mark();
       }
+      // iPhone: la ventana de Safari va dentro de la app (Apple rechaza mandar
+      // al navegador para iniciar sesión) y se cierra al volver con la sesión.
+      if (expressIsIOS) _closeSheetOnSignIn();
       final started = await supabase.auth.signInWithOAuth(
         OAuthProvider.google,
         redirectTo: redirectTo,
-        authScreenLaunchMode:
-            kIsWeb ? LaunchMode.platformDefault : LaunchMode.externalApplication,
+        authScreenLaunchMode: kIsWeb
+            ? LaunchMode.platformDefault
+            : expressIsIOS
+                ? LaunchMode.inAppBrowserView
+                : LaunchMode.externalApplication,
       );
       if (!started) {
         _message('No se pudo abrir el inicio de sesión con Google.');

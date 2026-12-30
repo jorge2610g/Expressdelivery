@@ -133,6 +133,7 @@ import 'driver_zone_extras_ui.dart';
 import 'driver_home_pieces.dart';
 import 'driver_notice_sheet.dart';
 import 'driver_photo_reupload_banner.dart';
+import 'platform_support.dart';
 import 'driver_page_kit.dart' show DriverSheetTitle;
 
 // Official Flutter panels reused by the public, backend-free presentation.
@@ -12901,6 +12902,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
   }
 
   void _startTracking({required bool highFrequency}) {
+    // En iPhone el seguimiento del conductor tiene un solo ajuste: no se
+    // reinicia al empezar o terminar un viaje.
+    if (expressIsIOS) highFrequency = false;
     if (positionSubscription != null &&
         driverTrackingHighFrequency == highFrequency) {
       return;

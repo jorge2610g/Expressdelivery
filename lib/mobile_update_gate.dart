@@ -5,6 +5,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'core/supabase_client.dart';
+import 'platform_support.dart';
 
 class AndroidReleaseUpdateGate extends StatefulWidget {
   final Widget child;
@@ -51,7 +52,7 @@ class _AndroidReleaseUpdateGateState extends State<AndroidReleaseUpdateGate> {
       final build = int.tryParse(info.buildNumber) ?? 0;
       final raw = await supabase.rpc(
         'latest_app_release',
-        params: {'p_platform': 'android'},
+        params: {'p_platform': expressIsIOS ? 'ios' : 'android'},
       );
 
       Map<String, dynamic>? next;
@@ -60,7 +61,12 @@ class _AndroidReleaseUpdateGateState extends State<AndroidReleaseUpdateGate> {
         final remote = (map['build_number'] as num?)?.toInt() ??
             int.tryParse(map['build_number']?.toString() ?? '') ??
             0;
-        if (remote > build) next = map;
+        // En iPhone, sin dirección de la App Store no hay aviso.
+        if (remote > build &&
+            (!expressIsIOS ||
+                expressAppStoreUri(map['play_store_url']) != null)) {
+          next = map;
+        }
       }
 
       if (!mounted) return;
@@ -99,10 +105,12 @@ class _AndroidReleaseUpdateGateState extends State<AndroidReleaseUpdateGate> {
     // Old app_releases rows might not have stored play_store_url, so
     // Production still has a safe store destination without APK sideloads.
     final storedPlay = data['play_store_url']?.toString().trim() ?? '';
-    final play = storedPlay.startsWith(
-        'https://play.google.com/store/apps/details?id=com.express.usuario1')
-        ? storedPlay
-        : 'https://play.google.com/store/apps/details?id=com.express.usuario1';
+    final play = expressIsIOS
+        ? (expressAppStoreUri(storedPlay)?.toString() ?? '')
+        : storedPlay.startsWith(
+                'https://play.google.com/store/apps/details?id=com.express.usuario1')
+            ? storedPlay
+            : 'https://play.google.com/store/apps/details?id=com.express.usuario1';
 
     final card = Material(
       color: Colors.transparent,
@@ -190,7 +198,7 @@ class _AndroidReleaseUpdateGateState extends State<AndroidReleaseUpdateGate> {
                       foregroundColor: Colors.white,
                     ),
                     icon: const Icon(Icons.shop_2_outlined),
-                    label: const Text('Play Store'),
+                    label: Text(expressIsIOS ? 'App Store' : 'Play Store'),
                   ),
                 if (!mandatory)
                   TextButton(

@@ -14,6 +14,7 @@ import 'friendly_app_error.dart';
 import 'live_rows.dart';
 import 'map_provider.dart';
 import 'services/express_service.dart';
+import 'platform_support.dart';
 
 typedef ShippingRpc = Future<dynamic> Function(String fn, Map<String, dynamic> params);
 typedef ShippingRoute = ({List<LatLng> points, double? meters, double? seconds});
@@ -418,6 +419,5 @@ String shipmentShareText(Object? recipient, String token) {
   final name = shipText(recipient);
   final url = Uri.https('expressviajes.online', '/', {'trip_share': token});
   return '${name.isEmpty ? 'Hola' : 'Hola, $name'}. Sigue tu envío en vivo: $url\n\n'
-      'Tus envíos, más rápidos en Express. Descarga la app: '
-      'https://play.google.com/store/apps/details?id=com.express.usuario1';
+      '${expressDownloadInvite('Tus envíos, más rápidos en Express.')}';
 }

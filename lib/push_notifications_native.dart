@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
@@ -166,6 +167,15 @@ Future<bool> _claimPushMessage(RemoteMessage message, {bool opened = false}) asy
   }
 }
 
+/// iPhone. Este archivo no entra en la web, así que no hace falta mirar kIsWeb.
+bool get _isIOS => defaultTargetPlatform == TargetPlatform.iOS;
+
+/// Plataforma y etiqueta con las que este teléfono registra su token.
+@visibleForTesting
+({String platform, String label}) expressPushDevice() => _isIOS
+    ? (platform: 'ios', label: 'Express iPhone')
+    : (platform: 'android', label: 'Express Android');
+
 int _androidNotificationId(RemoteMessage message) {
   final key = _stablePushKey(message);
   if (key == null) {
@@ -228,6 +238,14 @@ Future<void> _handleForegroundMessage(RemoteMessage message) async {
 }
 
 Future<void> _handleOpenedMessage(RemoteMessage message) async {
+  // iPhone: el aviso de llamada es visible y se toca. Abre la pantalla de
+  // contestar si sigue viva. En Android estos mensajes son de solo datos.
+  final callType = _messageType(message);
+  if (callType == 'incoming_call') {
+    expressOpenedCall(message.data);
+    return;
+  }
+  if (callType == 'call_ended') return;
   if (!await _claimPushMessage(message, opened: true)) {
     unawaited(
       AppErrorReporter.event(
@@ -265,9 +283,17 @@ FirebaseOptions get _firebaseOptions => FirebaseOptions(
       projectId: _firebaseProjectId,
       storageBucket:
           _firebaseStorageBucket.isEmpty ? null : _firebaseStorageBucket,
+      iosBundleId: _isIOS ? _firebasePackageName : null,
     );
 
-const String _firebaseClientConfigPreference = 'express_firebase_client_config_v1';
+/// Cada plataforma guarda su configuración aparte.
+String get _firebaseClientConfigPreference => _isIOS
+    ? 'express_firebase_client_config_ios_v1'
+    : 'express_firebase_client_config_v1';
+
+// iPhone sin app en Firebase todavía: no se vuelve a preguntar en cada llamada.
+DateTime? _iosConfigMissingAt;
+const Duration _iosConfigRetry = Duration(minutes: 10);
 
 /// Lee la configuración Firebase guardada para este mismo paquete. Cualquier
 /// error (preferencias no disponibles, JSON incompleto) devuelve null.
@@ -295,6 +321,7 @@ Future<FirebaseOptions?> _readCachedFirebaseOptions(String packageName) async {
       messagingSenderId: messagingSenderId,
       projectId: projectId,
       storageBucket: storageBucket.isEmpty ? null : storageBucket,
+      iosBundleId: _isIOS ? packageName : null,
     );
   } catch (_) {
     return null;
@@ -339,12 +366,19 @@ Future<FirebaseOptions?> _resolveFirebaseOptions() async {
     return cached;
   }
 
+  final missing = _iosConfigMissingAt;
+  if (_isIOS &&
+      missing != null &&
+      DateTime.now().difference(missing) < _iosConfigRetry) {
+    return null;
+  }
+
   try {
     final uri = Uri.parse(
       '$supabaseUrl/functions/v1/express-push-dispatch',
     ).replace(
       queryParameters: {
-        'client_config': 'android',
+        'client_config': _isIOS ? 'ios' : 'android',
         'package': _firebasePackageName,
       },
     );
@@ -354,7 +388,10 @@ Future<FirebaseOptions?> _resolveFirebaseOptions() async {
     if (response.statusCode != 200) return null;
 
     final raw = jsonDecode(response.body);
-    if (raw is! Map || raw['found'] != true) return null;
+    if (raw is! Map || raw['found'] != true) {
+      if (_isIOS) _iosConfigMissingAt = DateTime.now();
+      return null;
+    }
 
     final apiKey = raw['apiKey']?.toString() ?? '';
     final appId = raw['appId']?.toString() ?? '';
@@ -376,6 +413,7 @@ Future<FirebaseOptions?> _resolveFirebaseOptions() async {
       messagingSenderId: messagingSenderId,
       projectId: projectId,
       storageBucket: storageBucket.isEmpty ? null : storageBucket,
+      iosBundleId: _isIOS ? _firebasePackageName : null,
     );
     // Guardamos la configuración del paquete para arrancar sin depender de la
     // red en el siguiente inicio. Si falla, solo se pierde la caché.
@@ -428,6 +466,12 @@ Future<void> _ensureLocalNotificationsReady() async {
 
   const initialization = InitializationSettings(
     android: AndroidInitializationSettings('ic_stat_express'),
+    // El permiso de iPhone lo pide [enablePushNotifications], nunca el arranque.
+    iOS: DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
+    ),
   );
   await _localNotifications.initialize(
     settings: initialization,
@@ -507,6 +551,13 @@ Future<void> _showForegroundSystemNotification(
         enableVibration: !silent,
         visibility: NotificationVisibility.public,
       ),
+      iOS: DarwinNotificationDetails(
+        presentBanner: true,
+        presentList: true,
+        presentSound: !silent,
+        threadIdentifier: _pushDataValue(message.data, 'trip_id') ??
+            _pushDataValue(message.data, 'ride_request_id'),
+      ),
     );
 
     await _localNotifications.show(
@@ -567,8 +618,8 @@ Future<bool> _sendPushToken(String token, bool Function() stillCurrent) async {
         'register_native_push_token_v3',
         params: {
           'p_token': token,
-          'p_platform': 'android',
-          'p_device_label': 'Express Android',
+          'p_platform': expressPushDevice().platform,
+          'p_device_label': expressPushDevice().label,
           'p_channel': ExpressRuntimeChannel.name,
           'p_app_version': info?.version,
           'p_app_build': int.tryParse(info?.buildNumber ?? ''),
@@ -580,8 +631,8 @@ Future<bool> _sendPushToken(String token, bool Function() stillCurrent) async {
         'register_native_push_token_v2',
         params: {
           'p_token': token,
-          'p_platform': 'android',
-          'p_device_label': 'Express Android',
+          'p_platform': expressPushDevice().platform,
+          'p_device_label': expressPushDevice().label,
           'p_channel': ExpressRuntimeChannel.name,
         },
       );
@@ -640,6 +691,8 @@ Future<bool> _ensureFirebaseReadyBody() async {
   try {
     final options = await _resolveFirebaseOptions();
     if (options == null) {
+      // iPhone sin Firebase configurado: la app sigue sin avisos y sin ruido.
+      if (_isIOS) return false;
       unawaited(
         AppErrorReporter.warning(
           'FirebaseOptions no disponibles.',
@@ -659,6 +712,16 @@ Future<bool> _ensureFirebaseReadyBody() async {
         _expressFirebaseBackgroundHandler,
       );
       _firebaseReady = true;
+      if (_isIOS) {
+        // Con la app abierta manda [_handleForegroundMessage], como en Android:
+        // el sistema no muestra ni suena por su cuenta.
+        await FirebaseMessaging.instance
+            .setForegroundNotificationPresentationOptions(
+          alert: false,
+          badge: false,
+          sound: false,
+        );
+      }
 
       // Las notificaciones locales son complementarias. Un fallo al preparar
       // el canal Android no debe impedir que Firebase obtenga permisos/token.
@@ -836,26 +899,48 @@ Future<String?> _refreshInvalidNativeToken(String? token) async {
   return token;
 }
 
+/// iPhone: Apple entrega su token (APNs) un momento después del permiso y sin
+/// él Firebase no da el suyo. Espera con reintentos, sin insistir para siempre.
+@visibleForTesting
+Future<bool> expressWaitForApnsToken(
+  Future<String?> Function() read, {
+  int attempts = 10,
+  Duration delay = const Duration(seconds: 1),
+}) async {
+  for (var attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      final token = await read();
+      if (token != null && token.isNotEmpty) return true;
+    } catch (_) {
+      // Todavía no está listo.
+    }
+    if (attempt < attempts) await Future<void>.delayed(delay);
+  }
+  return false;
+}
+
 Future<bool> enablePushNotifications(String accessToken) async {
   try {
     // Android 13+ requiere disparar explícitamente POST_NOTIFICATIONS.
     // Esta petición no depende de que Firebase esté completamente listo.
     bool? androidGranted;
     try {
-      await _ensureLocalNotificationsReady();
+      if (!_isIOS) await _ensureLocalNotificationsReady();
       final android = _localNotifications
           .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin>();
       androidGranted = await android?.requestNotificationsPermission();
 
-      unawaited(
-        AppErrorReporter.event(
-          'ANDROID_NOTIFICATION_PERMISSION_RESULT',
-          source: 'push_permission',
-          screen: 'push',
-          context: {'granted': androidGranted},
-        ),
-      );
+      if (!_isIOS) {
+        unawaited(
+          AppErrorReporter.event(
+            'ANDROID_NOTIFICATION_PERMISSION_RESULT',
+            source: 'push_permission',
+            screen: 'push',
+            context: {'granted': androidGranted},
+          ),
+        );
+      }
     } catch (error, stack) {
       unawaited(
         AppErrorReporter.capture(
@@ -881,6 +966,14 @@ Future<bool> enablePushNotifications(String accessToken) async {
 
     if (settings.authorizationStatus != AuthorizationStatus.authorized &&
         settings.authorizationStatus != AuthorizationStatus.provisional) {
+      return false;
+    }
+
+    // Sin token de Apple se deja para después: `onTokenRefresh` lo registra.
+    if (_isIOS &&
+        !await expressWaitForApnsToken(
+          FirebaseMessaging.instance.getAPNSToken,
+        )) {
       return false;
     }
 

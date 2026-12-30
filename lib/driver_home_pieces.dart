@@ -12,6 +12,7 @@ import 'passenger_service_bar.dart';
 import 'services/express_service.dart';
 import 'social_links.dart';
 import 'view_request.dart';
+import 'platform_support.dart';
 
 // Piezas del Inicio del conductor (docs/maquetas/flujo-conductor, pantallas 1).
 
@@ -844,12 +845,14 @@ class _DriverMenuState extends State<DriverMenu> {
             ),
             // Siempre visible: es el único lugar para activar la burbuja y las
             // ofertas flotantes.
-            _MenuRow(
-              icon: Icons.layers_rounded,
-              title: 'Ventana flotante',
-              subtitle: 'Burbuja fuera de la app',
-              onTap: () => _open(actions.onFloatingWindow),
-            ),
+            // En iPhone no existe.
+            if (!expressIsIOS)
+              _MenuRow(
+                icon: Icons.layers_rounded,
+                title: 'Ventana flotante',
+                subtitle: 'Burbuja fuera de la app',
+                onTap: () => _open(actions.onFloatingWindow),
+              ),
           ],
         ),
         const SizedBox(height: 12),
