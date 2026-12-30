@@ -56,7 +56,7 @@ class _ParcelTermsDialogState extends State<ParcelTermsDialog> {
               const _Rule(
                 icon: Icons.scale_outlined,
                 title: 'Máximo 10 kilos',
-                text: 'El conductor no lleva mochila. Envía algo pequeño y '
+                text: 'El conductor solo puede llevar algo pequeño y '
                     'fácil de cargar.',
               ),
               Divider(height: 1, color: _P.border(context)),

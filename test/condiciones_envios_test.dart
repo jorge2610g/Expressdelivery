@@ -44,6 +44,7 @@ void main() {
     final results = await open(t);
     expect(find.text('Antes de enviar tu paquete'), findsOneWidget);
     expect(find.text('Máximo 10 kilos'), findsOneWidget);
+    expect(find.textContaining('mochila'), findsNothing);
     expect(find.text('Está prohibido enviar'), findsOneWidget);
     expect(enabled(t), isFalse);
     await t.tapAt(const Offset(4, 4));

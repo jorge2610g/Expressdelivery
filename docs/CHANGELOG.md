@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- **Condiciones de Envíos: ya no se menciona la mochila.** Pedido del propietario: dice «El conductor solo puede llevar algo pequeño y fácil de cargar.» en todas las ciudades. La web lo tiene al publicar; en Android, con el próximo APK.
 - **En el detalle de un envío del Historial el botón dice «Repetir envío».** En los viajes sigue «Repetir viaje». La web lo tiene al publicar; en Android llega con el próximo APK.
 - **Repetir un envío desde el Historial abre Envíos, no Viajes.** Con la misma recogida y entrega, las condiciones y el remitente escrito; destinatario, descripción y fotos quedan vacíos. Si ya no hay Envíos, avisa y no abre un viaje. Tampoco se publica como viaje un envío cuya recogida se mueve a una zona sin Envíos. La web lo tiene al publicar; en Android, con el próximo APK.
 - **Envíos: condiciones al entrar.** Pedido del propietario. Al tocar Envíos, una ventana explica que se envían como máximo 10 kilos y nada prohibido; hay que marcar la casilla y aceptar para seguir. La web lo tiene al publicar; en Android llega con el próximo APK. Sin cambios en la base. Falta verlo en teléfono.
