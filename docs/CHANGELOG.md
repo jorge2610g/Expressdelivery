@@ -1,5 +1,7 @@
 # Registro de cambios de Express
 
+- **Las solicitudes sin precio no van a apps anteriores a 1.6.28.** «Pedir sin destino» y «Tarifa propuesta por el conductor» llegaban a conductores con la 1.6.27, que las muestra sin precio. Migración `20270209000000_formas_de_pedir_solo_app_nueva`, aplicada en Producción el 2026-12-29 por orden del propietario. Falta probarlo con un teléfono.
+
 - **Condiciones de Envíos: salen sobre el mapa, como en la maqueta.** Pedido del propietario: al tocar Envíos se abre el mapa de entrega y la ventana aparece encima (antes salía sobre el inicio). El ícono de «Máximo 10 kilos» ahora es una pesa. La web lo tiene al publicar; en Android, con el próximo APK. Sin cambios en la base.
 - **Condiciones de Envíos: ya no se menciona la mochila.** Pedido del propietario: dice «El conductor solo puede llevar algo pequeño y fácil de cargar.» en todas las ciudades. La web lo tiene al publicar; en Android, con el próximo APK.
 - **En el detalle de un envío del Historial el botón dice «Repetir envío».** En los viajes sigue «Repetir viaje». La web lo tiene al publicar; en Android llega con el próximo APK.

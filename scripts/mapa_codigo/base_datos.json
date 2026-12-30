@@ -1,5 +1,5 @@
 {
- "huella": "74070325e023d1868f5f1f58a6392dbea30be2fffc599491f488f8c5d9de08de",
+ "huella": "f93298b4b69fe044284c93130cf3810f3012a606450e9de9d8184e7c31765312",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -2557,6 +2557,9 @@
   ],
   "driver_ads_v2": [
    "passenger_landing_banners"
+  ],
+  "driver_app_shows_request_v1": [
+   "native_push_tokens"
   ],
   "driver_auto_approval_access_v1": [
    "account_runtime_bindings",
