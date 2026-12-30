@@ -172,9 +172,15 @@ Deno.serve(async (request) => {
       useBoliviaSender = environment === 'production'
         || (environment === 'preview' && action === 'send' && to === '59157657165');
     }
-    const token = Deno.env.get(useBoliviaSender ? 'EXPRESS_WA_DIRECT_ACCESS_TOKEN' : 'WHATSAPP_ACCESS_TOKEN');
-    const phoneId = useBoliviaSender ? '1582254808296363' : Deno.env.get('WHATSAPP_PHONE_NUMBER_ID');
-    const template = useBoliviaSender ? 'express_codigo_verificacion' : Deno.env.get('WHATSAPP_TEMPLATE_NAME');
+    // Chile (+56 y 9 dígitos) sale por el número chileno de la misma cuenta de WhatsApp.
+    // Los demás países siguen con el número general de los secretos.
+    const useChileSender = /^56[0-9]{9}$/.test(to);
+    const directPhoneId = useBoliviaSender
+      ? '1582254808296363'
+      : useChileSender ? '1254852494386527' : null;
+    const token = Deno.env.get(directPhoneId ? 'EXPRESS_WA_DIRECT_ACCESS_TOKEN' : 'WHATSAPP_ACCESS_TOKEN');
+    const phoneId = directPhoneId ?? Deno.env.get('WHATSAPP_PHONE_NUMBER_ID');
+    const template = directPhoneId ? 'express_codigo_verificacion' : Deno.env.get('WHATSAPP_TEMPLATE_NAME');
     if (!token || !phoneId || !template) return json({ ok: false, error: 'not_configured' }, 503);
 
     const now = Date.now();
@@ -212,7 +218,7 @@ Deno.serve(async (request) => {
     const buf = new Uint32Array(1);
     crypto.getRandomValues(buf);
     const code = String(buf[0] % 1000000).padStart(6, '0');
-    const lang = useBoliviaSender ? 'es' : (Deno.env.get('WHATSAPP_TEMPLATE_LANG') ?? 'es');
+    const lang = directPhoneId ? 'es' : (Deno.env.get('WHATSAPP_TEMPLATE_LANG') ?? 'es');
     const res = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },

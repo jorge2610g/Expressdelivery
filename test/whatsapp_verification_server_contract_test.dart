@@ -36,6 +36,13 @@ void main() {
     expect(edge, contains('whatsapp_verified_phone: phone, updated_at: stamp'));
   });
 
+  test('cada país propio sale por su número', () {
+    expect(edge, contains(r'/^591[0-9]{8}$/'));
+    expect(edge, contains('1582254808296363'));
+    expect(edge, contains(r'/^56[0-9]{9}$/'));
+    expect(edge, contains('1254852494386527'));
+  });
+
   test(
     'la parte A no crea interruptores y cierra el cambio directo de teléfono',
     () {
