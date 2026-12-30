@@ -48,6 +48,8 @@ void main() {
                     title: 'Dirección de entrega',
                     parcel: true,
                     openPlan: openPlan,
+                    // Como en la app: la hoja lleva origen y destino.
+                    onPlanOrigin: (_) {},
                     beforeUse: gate ?? showParcelTermsDialog,
                     // Con origen no se pide el GPS.
                     forbiddenLatitude: -20.2401,

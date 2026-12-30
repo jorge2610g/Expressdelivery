@@ -4076,7 +4076,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           countryCode: countryCode,
           zoneCenter: searchZone?.center,
           zoneRadiusKm: searchZone?.radiusKm,
-          title: parcel ? 'Dirección de entrega' : '¿A dónde vas?',
+          title: serviceType == 'delivery'
+              ? 'Dirección de entrega'
+              : '¿A dónde vas?',
           parcel: parcel,
           beforeUse: askTerms ? _ensureParcelTerms : null,
           planOrigin: pickup,
