@@ -1,6 +1,7 @@
 // Aviso de conductor lejos y suspensión por cancelar después de aceptar esperar.
 import 'dart:io';
 
+import 'package:expressdelivery/driver_service_sheets.dart';
 import 'package:expressdelivery/far_driver_dialogs.dart';
 import 'package:expressdelivery/services/express_service.dart';
 import 'package:flutter/material.dart';
@@ -118,6 +119,67 @@ void main() {
       await tap(tester, entry.key);
       expect(await result, entry.value);
     }
+  });
+
+  testWidgets('conductor: variante de precio fijo', (tester) async {
+    final context = await host(tester);
+    final result = showDriverFarPickupDialog(context,
+        distanceKm: 3.4, available: () => true, fixedPrice: true);
+    await tester.pumpAndSettle();
+    expect(find.text('Este pasajero está muy lejos'), findsOneWidget);
+    expect(find.text('10 min'), findsOneWidget);
+    expect(find.text('¿Quieres aceptar el viaje?'), findsOneWidget);
+    expect(
+        find.text(
+            'Si cancelas, o si el pasajero cancela por la espera, quedas inactivo por 1 día.'),
+        findsOneWidget);
+    expect(find.text('Sí, voy a ir'), findsOneWidget);
+    await tap(tester, 'Dejar pasar');
+    expect(await result, FarDriverChoice.other);
+  });
+
+  testWidgets('conductor: la hoja de cancelar avisa la inactividad',
+      (tester) async {
+    const warning = 'Si cancelas ahora, quedas inactivo por 1 día.';
+    final context = await host(tester);
+    for (final shown in [null, warning]) {
+      showDriverCancelReason(context, 'viaje', warning: shown);
+      await tester.pumpAndSettle();
+      expect(find.text(warning), shown == null ? findsNothing : findsOneWidget);
+      await tap(tester, 'Seguir viaje');
+    }
+  });
+
+  testWidgets('conductor: aviso de inactividad y de cuenta suspendida',
+      (tester) async {
+    final context = await host(tester);
+    var support = 0;
+    showDriverFarSuspensionNotice(context,
+        until: DateTime.now().add(const Duration(days: 1)),
+        requiresAdmin: false,
+        onSupport: () => support++);
+    await tester.pumpAndSettle();
+    expect(find.text('Estás inactivo por 1 día'), findsOneWidget);
+    expect(find.textContaining('conectarte mañana a las'), findsOneWidget);
+    await tap(tester, 'Entendido');
+    expect(support, 0);
+
+    showDriverFarSuspensionNotice(context,
+        until: DateTime.now().add(const Duration(days: 1)),
+        requiresAdmin: false,
+        passengerCancelled: true,
+        onSupport: () => support++);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('El pasajero canceló por la espera'),
+        findsOneWidget);
+    await tap(tester, 'Entendido');
+
+    showDriverFarSuspensionNotice(context,
+        until: null, requiresAdmin: true, onSupport: () => support++);
+    await tester.pumpAndSettle();
+    expect(find.text('Cuenta suspendida'), findsOneWidget);
+    await tap(tester, 'Escribir a soporte');
+    expect(support, 1);
   });
 
   testWidgets('conductor: el pasajero aceptó esperarte', (tester) async {
@@ -238,7 +300,25 @@ void main() {
         contains('if (runtimeSettings[farDriverSwitchKey] != true ||'));
     expect(home, contains('if (!farDriverWarningEnabled || direct ||'));
     expect(home, contains("ride['dispatch_style'] == 'sequential' ||"));
-    expect(home, contains('if (!await _confirmFarDriverOffer(offer)) return;'));
+    expect(
+        home,
+        contains('if (!await _confirmFarDriverOffer(offer, '
+            'automatic: automatic)) return;'));
+  });
+
+  test('precio fijo lejano: confirma, sanciona y el automático no adivina', () {
+    final home = File('lib/video_style_home.dart').readAsStringSync();
+    expect(home, contains('fixedPrice: fixedPrice,'));
+    expect(home, contains('.farPickupAck(rideId)'));
+    expect(home, contains('.declineFixedDispatch(rideId)'));
+    expect(
+        home,
+        contains('if (!await _confirmFarFloatingPickup(row)) '
+            'return _appInForeground;'));
+    expect(home, contains('.farPickupCancelNotice(tripId)'));
+    expect(home, contains('await _showFarSuspension(rejected: true)'));
+    expect(home, contains('if (km == null && automatic) {'));
+    expect(home, contains('await _selectOffer(valid.first, automatic: true);'));
   });
 
   test('la oferta en vivo trae la distancia, con respaldo si falta', () {

@@ -939,6 +939,24 @@ class ExpressService {
     return row is Map ? Map<String, dynamic>.from(row) : <String, dynamic>{};
   }
 
+  /// Precio fijo lejano, «Sí, voy a ir»: el servidor mide y guarda la aceptación.
+  Future<void> farPickupAck(String rideRequestId) async {
+    await supabase.rpc('far_pickup_ack_v1',
+        params: {'p_ride_request_id': rideRequestId});
+  }
+
+  /// ¿Cancelar este viaje deja inactivo al conductor?
+  Future<Map<String, dynamic>> farPickupCancelNotice(String tripId) async {
+    final row = await supabase
+        .rpc('far_pickup_cancel_notice_v1', params: {'p_trip_id': tripId});
+    return row is Map ? Map<String, dynamic>.from(row) : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> myFarPickupSuspension() async {
+    final row = await supabase.rpc('my_far_pickup_suspension_v1');
+    return row is Map ? Map<String, dynamic>.from(row) : <String, dynamic>{};
+  }
+
   Future<Map<String, dynamic>> myWaitSuspension() async {
     final row = await supabase.rpc('my_wait_suspension_v1');
     return row is Map ? Map<String, dynamic>.from(row) : <String, dynamic>{};

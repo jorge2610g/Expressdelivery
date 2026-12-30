@@ -9,11 +9,13 @@ create table public.users(id uuid primary key, full_name text, phone text, last_
 create table public.account_runtime_bindings(user_id uuid primary key, environment text);
 create table public.service_zones(id uuid primary key, name text, country_code text);
 create table public.driver_profiles(id uuid primary key, zone_id uuid, latitude numeric, longitude numeric,
-  location_updated_at timestamptz);
+  location_updated_at timestamptz,
+  online_status text default 'online', approval_status text default 'approved');
 create table public.ride_requests(id uuid primary key default gen_random_uuid(), passenger_id uuid, zone_id uuid,
   channel text default 'preview', status text default 'searching', pickup_latitude numeric, pickup_longitude numeric,
   expires_at timestamptz default now() + interval '5 minutes', scheduled_for timestamptz,
-  merchant_courier boolean default false);
+  merchant_courier boolean default false,
+  dispatch_style text default 'bidding', pricing_mode text default 'offer');
 create table public.driver_offers(id uuid primary key default gen_random_uuid(), ride_request_id uuid,
   driver_id uuid, status text default 'pending', eta_minutes int, expires_at timestamptz default now() + interval '30 seconds');
 create table public.trips(id uuid primary key default gen_random_uuid(), ride_request_id uuid, passenger_id uuid,

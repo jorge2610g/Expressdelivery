@@ -690,17 +690,21 @@ class _Key extends StatelessWidget {
       );
 }
 
-/// Motivo de cancelación del conductor. `null` = no cancela.
-Future<String?> showDriverCancelReason(BuildContext context, String service) =>
+/// Motivo de cancelación del conductor. `null` = no cancela. [warning] avisa
+/// en rojo lo que pasa al cancelar.
+Future<String?> showDriverCancelReason(BuildContext context, String service,
+        {String? warning}) =>
     showDriverSheet<String>(
       context,
       plain: true,
-      builder: (context) => [_CancelForm(service: service)],
+      builder: (context) =>
+          [_CancelForm(service: service, warning: warning)],
     );
 
 class _CancelForm extends StatefulWidget {
   final String service;
-  const _CancelForm({required this.service});
+  final String? warning;
+  const _CancelForm({required this.service, this.warning});
 
   @override
   State<_CancelForm> createState() => _CancelFormState();
@@ -732,6 +736,26 @@ class _CancelFormState extends State<_CancelForm> {
           const SizedBox(height: 10),
           _text(context, 'Puedes cancelar ahora. El motivo es opcional.'),
           const SizedBox(height: 14),
+          if (widget.warning != null) ...[
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: PassengerPalette.red.withValues(alpha: .1),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                widget.warning!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: PassengerPalette.red,
+                  fontSize: 14,
+                  height: 1.4,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           for (final reason in _reasons) ...[
             _OptionTile(
               icon: _selected == reason

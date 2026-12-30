@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'driver_notice_sheet.dart';
 import 'services/express_service.dart';
 
 const String farDriverSwitchKey = 'far_driver_warning_enabled';
@@ -267,24 +268,40 @@ Future<FarDriverChoice?> showPassengerFarDriverDialog(
               () => Navigator.pop(context, FarDriverChoice.proceed)),
         ]);
 
-/// Conductor, antes de ofertar. [FarDriverChoice.proceed] = «Sí, voy a ir».
+/// Conductor, antes de ofertar o, con [fixedPrice], antes de aceptar un precio
+/// fijo. [FarDriverChoice.proceed] = «Sí, voy a ir».
 Future<FarDriverChoice?> showDriverFarPickupDialog(
   BuildContext context, {
   required double distanceKm,
   required bool Function() available,
+  bool fixedPrice = false,
 }) =>
     _showChoice(context, bottom: true, available: available, body: (context, c) => [
           _circle(Icons.schedule_rounded, c.amberBack, c.amberIcon, 60),
           const SizedBox(height: 14),
-          _title('Estás lejos del pasajero', c),
+          _title(
+              fixedPrice
+                  ? 'Este pasajero está muy lejos'
+                  : 'Estás lejos del pasajero',
+              c),
           const SizedBox(height: 18),
           _numbers(distanceKm, 'hasta la recogida', c),
           const SizedBox(height: 12),
-          _paragraph(
-              'Si ofertas, el pasajero verá que tardas unos ${farDriverEtaMinutes(distanceKm)} minutos.',
-              c),
+          if (fixedPrice)
+            Text('¿Quieres aceptar el viaje?',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    color: c.text, fontSize: 16, fontWeight: FontWeight.w700))
+          else
+            _paragraph(
+                'Si ofertas, el pasajero verá que tardas unos ${farDriverEtaMinutes(distanceKm)} minutos.',
+                c),
           const SizedBox(height: 16),
-          _box('Oferta solo si vas a ir directo a recogerlo.', c.amberBox,
+          _box(
+              fixedPrice
+                  ? 'Si cancelas, o si el pasajero cancela por la espera, quedas inactivo por 1 día.'
+                  : 'Oferta solo si vas a ir directo a recogerlo.',
+              c.amberBox,
               c.amberText),
           const SizedBox(height: 18),
           _primary('Sí, voy a ir', c,
@@ -316,6 +333,36 @@ Future<void> showDriverWaitAcceptedDialog(
             _primary('Ir a la recogida', c, () => Navigator.pop(context)),
           ]),
     );
+
+/// Conductor inactivo por cancelar un precio fijo lejano (hoja de avisos).
+Future<void> showDriverFarSuspensionNotice(
+  BuildContext context, {
+  required DateTime? until,
+  required bool requiresAdmin,
+  bool passengerCancelled = false,
+  required VoidCallback onSupport,
+}) async {
+  var back = '';
+  if (until != null) {
+    final when = waitSuspensionUntilText(until, DateTime.now());
+    back = ' Podrás volver a conectarte '
+        '${when[0].toLowerCase()}${when.substring(1)}.';
+  }
+  final support = await showDriverNotice(
+    context,
+    icon: Icons.gpp_bad_rounded,
+    danger: true,
+    title: requiresAdmin ? 'Cuenta suspendida' : 'Estás inactivo por 1 día',
+    message: requiresAdmin
+        ? 'Se cancelaron varios viajes lejanos que aceptaste. Un administrador va a revisar tu cuenta.'
+        : passengerCancelled
+            ? 'El pasajero canceló por la espera un viaje lejano que aceptaste.$back'
+            : 'Cancelaste un viaje lejano después de aceptarlo.$back',
+    primaryLabel: 'Escribir a soporte',
+    secondaryLabel: 'Entendido',
+  );
+  if (support) onSupport();
+}
 
 /// Antes de cancelar un viaje. Devuelve false si el pasajero decide seguir esperando.
 /// Si la consulta falla se sigue con la cancelación de siempre.
