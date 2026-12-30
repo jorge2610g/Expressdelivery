@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- **Envíos se confirma también en la app ya instalada (1.6.30), sin APK.** Pedido del propietario. En una ciudad con solo Envíos (Iquique), el servidor entrega además «Envío · Moto» como servicio, que es lo que esa versión exige para confirmar; el envío se guarda con la categoría de siempre. No aparece ningún viaje y donde hay viajes la respuesta no cambia. Migración `20270213000000_envios_en_app_instalada`, **sin aplicar**. Prueba local: `supabase/tests/envios_app_instalada/correr.sh`; para deshacerla, `volver_atras.sql` en la misma carpeta.
 - **Condiciones de Envíos: salen sobre el mapa, como en la maqueta.** Pedido del propietario: al tocar Envíos se abre el mapa de entrega y la ventana aparece encima (antes salía sobre el inicio). El ícono de «Máximo 10 kilos» ahora es una pesa. La web lo tiene al publicar; en Android, con el próximo APK. Sin cambios en la base.
 - **Condiciones de Envíos: ya no se menciona la mochila.** Pedido del propietario: dice «El conductor solo puede llevar algo pequeño y fácil de cargar.» en todas las ciudades. La web lo tiene al publicar; en Android, con el próximo APK.
 - **En el detalle de un envío del Historial el botón dice «Repetir envío».** En los viajes sigue «Repetir viaje». La web lo tiene al publicar; en Android llega con el próximo APK.
