@@ -229,4 +229,20 @@ void main() {
     expect(find.text('Súper Central'), findsOneWidget);
     expect(find.text('Sabores del Puerto'), findsNothing);
   });
+
+  testWidgets('el detalle de un envío ofrece «Repetir envío»', (tester) async {
+    for (final parcel in [true, false]) {
+      final trip = _trip(0);
+      if (parcel) (trip['ride_requests'] as Map)['service_mode'] = 'parcel';
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, _FakeService(trips: [trip]));
+      await tester.tap(find.text('A Destino 0'));
+      await tester.pumpAndSettle();
+      final label = find.text(parcel ? 'Repetir envío' : 'Repetir viaje');
+      await tester.ensureVisible(label);
+      expect(label, findsOneWidget);
+      expect(find.text(parcel ? 'Repetir viaje' : 'Repetir envío'), findsNothing);
+      expect(find.text('Ruta de regreso'), findsOneWidget);
+    }
+  });
 }

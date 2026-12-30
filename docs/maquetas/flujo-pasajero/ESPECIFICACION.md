@@ -614,7 +614,7 @@ Cada opción: tarjeta blanca de radio 20 con borde `#E5E7EB`, filas de 56 px, í
 3. «Mapa del viaje» («Mapa del envío»), 230 px. En la app se mueve y se acerca.
 4. «Ruta»: Origen y Destino.
 5. «Detalles del viaje» («Detalles del envío»): código, distancia, duración estimada, tarifa («Tarifa del viaje» si hubo cupón), método de pago, conductor y, si se canceló, el motivo en rojo.
-6. Completado: Recibo · Soporte · Repetir viaje · Ruta de regreso. En los demás casos, solo «Soporte».
+6. Completado: Recibo · Soporte · Repetir viaje («Repetir envío» en un envío) · Ruta de regreso. En los demás casos, solo «Soporte».
 
 **Detalle de un pedido** (restaurante o súper): se abre la pantalla que ya tiene la app (`_DeliveryOrderTrackingPage`, `lib/express_delivery_v2_page.dart`). «Código de entrega» y «Calificar pedido», que hoy están en «Mis pedidos», no se pueden perder.
 

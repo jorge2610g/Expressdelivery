@@ -783,6 +783,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
           if (!widget.driver && entry.trip && status == 'completed' &&
               !rideIsAgreed(route)) ...[
             _TripDetailActions(
+              repeatLabel: isParcel ? 'Repetir envío' : 'Repetir viaje',
               onReceipt: () => _showReceipt(
                 code: code,
                 date: _hubDate(entry.data['completed_at'] ?? entry.data['created_at']),
@@ -819,18 +820,19 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
 }
 
 class _TripDetailActions extends StatelessWidget {
+  final String repeatLabel;
   final VoidCallback onReceipt;
   final VoidCallback onSupport;
   final VoidCallback onRepeat;
   final VoidCallback onReturn;
-  const _TripDetailActions({required this.onReceipt, required this.onSupport, required this.onRepeat, required this.onReturn});
+  const _TripDetailActions({required this.repeatLabel, required this.onReceipt, required this.onSupport, required this.onRepeat, required this.onReturn});
 
   @override
   Widget build(BuildContext context) => _HubCard(
         child: Row(children: [
           _TripAction(icon: Icons.receipt_long_outlined, label: 'Recibo', onTap: onReceipt),
           _TripAction(icon: Icons.support_agent_rounded, label: 'Soporte', onTap: onSupport),
-          _TripAction(icon: Icons.refresh_rounded, label: 'Repetir viaje', onTap: onRepeat),
+          _TripAction(icon: Icons.refresh_rounded, label: repeatLabel, onTap: onRepeat),
           _TripAction(icon: Icons.swap_horiz_rounded, label: 'Ruta de regreso', onTap: onReturn),
         ]),
       );
