@@ -697,9 +697,11 @@ Inicio ──(Envíos)──▶ 1 Dirección de entrega ──▶ 2 Vehículo y 
 6 ──(Aceptar)──▶ 7 Camino a recoger ──▶ 8 En la recogida ──▶ 9 Paquete en camino ──▶ 10 Entregado y calificar
 ```
 
-**Condiciones al entrar a Envíos** (propietario, 2026-12-30). Apenas se toca Envíos, antes de elegir cualquier dirección, sale una ventana (`lib/parcel_terms_dialog.dart`): «Antes de enviar tu paquete» · «Máximo 10 kilos»: «El conductor no lleva mochila. Envía algo pequeño y fácil de cargar.» · «Qué puedes enviar»: «Documentos, llaves, ropa o una caja pequeña bien cerrada.» · «Está prohibido enviar» (rojo): «Drogas, armas, explosivos, productos inflamables o cualquier cosa ilegal.» · casilla «Acepto las condiciones: mi paquete pesa 10 kilos o menos y no lleva nada prohibido.» · botón «Aceptar y continuar», apagado hasta marcarla · «Volver».
+**Condiciones al entrar a Envíos** (propietario, 2026-12-30). Al tocar Envíos (o «¿A dónde enviamos?») se abre enseguida el mapa de «Fija la dirección de entrega» y, encima de él, antes de poder elegir nada, sale una ventana (`lib/parcel_terms_dialog.dart`; «Máximo 10 kilos» lleva una pesa dibujada): «Antes de enviar tu paquete» · «Máximo 10 kilos»: «El conductor solo puede llevar algo pequeño y fácil de cargar.» · «Qué puedes enviar»: «Documentos, llaves, ropa o una caja pequeña bien cerrada.» · «Está prohibido enviar» (rojo): «Drogas, armas, explosivos, productos inflamables o cualquier cosa ilegal.» · casilla «Acepto las condiciones: mi paquete pesa 10 kilos o menos y no lleva nada prohibido.» · botón «Aceptar y continuar», apagado hasta marcarla · «Volver».
 - Sale en cada entrada, siempre sin marcar. No se repite dentro del mismo pedido ni al ver un envío en curso; después de publicar un envío, el siguiente la vuelve a pedir.
-- No se cierra tocando fuera. «Volver» o el botón atrás la cierran sin entrar a Envíos: se queda en el inicio o en el servicio anterior.
+- No se cierra tocando fuera. «Volver» o el botón atrás la cierran junto con el mapa: se vuelve al inicio con el servicio de siempre.
+- Con un lugar guardado o reciente, o al repetir un envío del Historial, sale sobre el mapa de la ruta, antes de cotizar; con «Volver» se vuelve al inicio.
+- Si se iba a escribir la dirección, la hoja sube después de aceptar.
 - En una ciudad solo con Envíos, la entrada es tocar el buscador, «¿A dónde enviamos?» o un lugar guardado, no abrir la app.
 
 1. **Dirección de entrega:** igual a 4.2, con «Fija la dirección de entrega», «¿A dónde enviamos?» y «Confirmar entrega».

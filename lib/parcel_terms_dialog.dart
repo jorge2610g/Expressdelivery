@@ -54,9 +54,9 @@ class _ParcelTermsDialogState extends State<ParcelTermsDialog> {
                 ),
               ),
               const _Rule(
-                icon: Icons.scale_outlined,
+                // Sin ícono: la pesa dibujada.
                 title: 'Máximo 10 kilos',
-                text: 'El conductor no lleva mochila. Envía algo pequeño y '
+                text: 'El conductor solo puede llevar algo pequeño y '
                     'fácil de cargar.',
               ),
               Divider(height: 1, color: _P.border(context)),
@@ -167,12 +167,12 @@ class _ParcelTermsDialogState extends State<ParcelTermsDialog> {
 }
 
 class _Rule extends StatelessWidget {
-  final IconData icon;
+  final IconData? icon;
   final String title;
   final String text;
   final bool forbidden;
   const _Rule({
-    required this.icon,
+    this.icon,
     required this.title,
     required this.text,
     this.forbidden = false,
@@ -180,6 +180,7 @@ class _Rule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = forbidden ? _P.red : _P.accent(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 16),
       child: Row(
@@ -196,8 +197,15 @@ class _Rule extends StatelessWidget {
                   : _P.accentSoft(context),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon,
-                size: 24, color: forbidden ? _P.red : _P.accent(context)),
+            child: icon == null
+                ? Center(
+                    child: CustomPaint(
+                      key: const ValueKey('parcel-terms-weight'),
+                      size: const Size.square(24),
+                      painter: _WeightPainter(ink),
+                    ),
+                  )
+                : Icon(icon, size: 24, color: ink),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -227,4 +235,34 @@ class _Rule extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Pesa (argolla y cuerpo que se ensancha), la de la maqueta. Material no trae
+/// una: «scale» se ve como un reloj de arena.
+class _WeightPainter extends CustomPainter {
+  final Color color;
+  const _WeightPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 24, size.height / 24);
+    final line = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawCircle(const Offset(12, 5), 2.6, line);
+    canvas.drawPath(
+      Path()
+        ..moveTo(6, 8)
+        ..lineTo(18, 8)
+        ..lineTo(20.5, 20)
+        ..lineTo(3.5, 20)
+        ..close(),
+      line,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_WeightPainter old) => old.color != color;
 }

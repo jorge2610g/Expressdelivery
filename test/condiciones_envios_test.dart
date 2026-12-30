@@ -44,6 +44,8 @@ void main() {
     final results = await open(t);
     expect(find.text('Antes de enviar tu paquete'), findsOneWidget);
     expect(find.text('Máximo 10 kilos'), findsOneWidget);
+    expect(find.byKey(const ValueKey('parcel-terms-weight')), findsOneWidget);
+    expect(find.textContaining('mochila'), findsNothing);
     expect(find.text('Está prohibido enviar'), findsOneWidget);
     expect(enabled(t), isFalse);
     await t.tapAt(const Offset(4, 4));
@@ -128,14 +130,44 @@ void main() {
 
     for (final entry in [
       'void _setServiceType(String value',
-      'Future<void> _openService(String key)',
-      'Future<void> _pickDestination(',
       'Future<void> _openRoute(',
-      'void _applySavedPlace(',
       'Future<void> _createServiceBody()',
     ]) {
-      expect(body(entry), matches(RegExp('_ensureParcelTerms\\(|_askParcelTermsFirst\\(')),
+      expect(body(entry),
+          matches(RegExp('_ensureParcelTerms\\(|_askParcelTermsFirst\\(')),
           reason: entry);
     }
+
+    String method(String start, String next) {
+      final i = src.indexOf(start);
+      expect(i, greaterThan(0), reason: start);
+      final end = src.indexOf(next, i);
+      expect(end, greaterThan(i), reason: next);
+      return src.substring(i, end);
+    }
+
+    // El selector las pide sobre su mapa, no antes de abrirlo.
+    final pick = method('Future<void> _pickDestination(', 'String get _homeRideType');
+    expect(pick, contains('final askTerms = parcel && !_parcelTermsAccepted;'));
+    expect(pick, contains('beforeUse: askTerms ? _ensureParcelTerms : null,'));
+    expect(pick, isNot(contains('await _ensureParcelTerms(')));
+
+    // Envíos desde el inicio abre ese selector sin preguntar dos veces.
+    final open = method('Future<void> _openService(String key)',
+        'List<Map<String, dynamic>> get _agreedServices');
+    expect(open, contains('_setServiceType(key, force: true)'));
+    expect(open, contains('unawaited(_pickDestination())'));
+    expect(open, isNot(contains('_ensureParcelTerms()')));
+
+    // Lugar guardado: pasa por _openRoute, que pregunta antes de cotizar.
+    final saved = method(
+        'void _applySavedPlace(', 'bool get _bothPrices');
+    expect(saved, contains('unawaited(_openRoute())'));
+    expect(saved, isNot(contains('_refreshFareQuote')));
+    final route = method('Future<void> _openRoute(', '// ---- Inicio ----');
+    expect(route.indexOf('_ensureParcelTerms()'),
+        lessThan(route.indexOf('_fitRoute()')));
+    // Otra llamada con la ventana abierta no vuelve al inicio.
+    expect(route, contains('if (_openingRoute || _askingParcelTerms) return;'));
   });
 }

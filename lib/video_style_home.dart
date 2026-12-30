@@ -1865,12 +1865,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   bool _parcelTermsAccepted = false;
   bool _askingParcelTerms = false;
 
-  Future<bool> _ensureParcelTerms() async {
+  /// La ventana sale sobre [over] (el mapa de Envíos); sin él, sobre lo que
+  /// muestre esta pantalla.
+  Future<bool> _ensureParcelTerms([BuildContext? over]) async {
     if (_parcelTermsAccepted) return true;
     if (_askingParcelTerms || !mounted) return false;
     _askingParcelTerms = true;
     try {
-      _parcelTermsAccepted = await showParcelTermsDialog(context);
+      _parcelTermsAccepted = await showParcelTermsDialog(over ?? context);
     } finally {
       _askingParcelTerms = false;
     }
@@ -4043,22 +4045,26 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     );
   }
 
+  /// Ya hay un mapa de Envíos pidiendo las condiciones (evita abrir dos).
+  bool _parcelMapOpen = false;
+
   /// Elegir a dónde ir. Con [openPlan] se abre directo la hoja para escribir
   /// (caja de ruta de «Tu ruta»).
   Future<void> _pickDestination({LocationPlanField? openPlan}) async {
     // Mientras se carga la primera ubicación no se abre el selector: evita una
     // pantalla vacía porque el origen todavía no existe.
     if (locating && pickup == null) return;
-    if (serviceType == 'delivery' && !await _ensureParcelTerms()) {
-      _pendingCoupon = null;
-      if (mounted && destination == null && serviceType != _homeRideType) {
-        _setServiceType(_homeRideType, force: true);
-      }
-      return;
-    }
     final countryCode = await _passengerCountryCode();
     final searchZone = await _passengerSearchZone();
     if (!mounted) return;
+    final parcel = serviceType == 'delivery';
+    // Las condiciones las pide el mapa ya abierto; al rechazarlas se cierra
+    // sin resultado.
+    final askTerms = parcel && !_parcelTermsAccepted;
+    if (askTerms) {
+      if (_parcelMapOpen) return;
+      _parcelMapOpen = true;
+    }
     final previousPickup = pickup;
     final previousDestination = destination;
     final wasConfirmed = routeConfirmed;
@@ -4073,7 +4079,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           title: serviceType == 'delivery'
               ? 'Dirección de entrega'
               : '¿A dónde vas?',
-          parcel: serviceType == 'delivery',
+          parcel: parcel,
+          beforeUse: askTerms ? _ensureParcelTerms : null,
           planOrigin: pickup,
           planOriginLabel: _pickupFromGps ? _pickupGpsAddress : null,
           openPlan: openPlan,
@@ -4082,7 +4089,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
             _pickupFromGps = false;
             pickup = origin;
           },
-          nearby: serviceType == 'delivery' ? null : _nearby,
+          nearby: parcel ? null : _nearby,
           initialLabel: destination?.label,
           initialLatitude: destination?.latitude,
           initialLongitude: destination?.longitude,
@@ -4093,6 +4100,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         ),
       ),
     );
+    if (askTerms) _parcelMapOpen = false;
     if (!mounted) return;
     if (result == null && !(originChanged && destination != null)) {
       // Se cerró sin elegir: el inicio vuelve a ser el de un viaje.
@@ -4170,7 +4178,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     PickedLocation? fallbackPickup,
     PickedLocation? fallbackDestination,
   }) async {
-    if (_openingRoute) return;
+    // Con la ventana abierta, otra llamada (llegó el GPS) no vuelve al inicio.
+    if (_openingRoute || _askingParcelTerms) return;
     if (serviceType == 'delivery' && !await _ensureParcelTerms()) {
       if (mounted) _backFromPassengerSetup();
       return;
@@ -4241,10 +4250,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     if (_blockedByOpenService()) return;
     if (key == 'delivery') {
       if (serviceType != key && !parcelAvailable) return;
-      // Antes de cambiar de servicio: si no acepta, todo queda como estaba.
-      if (!await _ensureParcelTerms()) return;
+      if (locating && pickup == null) return;
     }
-    if (serviceType != key) _setServiceType(key);
+    // Las condiciones de Envíos las pide el mapa (_pickDestination), y al
+    // rechazarlas el inicio vuelve al servicio de siempre.
+    if (serviceType != key) _setServiceType(key, force: true);
     if (serviceType != key) return;
     unawaited(_pickDestination());
   }
@@ -4740,10 +4750,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final lng = asDouble(row['longitude']);
     if (lat == null || lng == null || _openingRoute) return;
     if (_blockedByOpenService()) return;
-    if (_homeRideType == 'delivery' &&
-        _askParcelTermsFirst(() => _applySavedPlace(row))) {
-      return;
-    }
+    // En Envíos las condiciones las pide _openRoute, ya con el mapa detrás y
+    // antes de cotizar.
     if (serviceType != _homeRideType) {
       _setServiceType(_homeRideType, force: true);
     }
