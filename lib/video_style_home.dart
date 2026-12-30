@@ -6860,14 +6860,29 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   /// Conductor a 3 km o más: se pregunta antes de aceptar. Devuelve false si
   /// no hay que aceptar esta oferta.
   Future<bool> _confirmFarDriverOffer(Map<String, dynamic> offer) async {
-    final km = asDouble(offer['driver_distance_km']);
+    var km = asDouble(offer['driver_distance_km']);
     if (runtimeSettings[farDriverSwitchKey] != true ||
-        !isFarDriverDistance(km)) {
+        (km != null && !isFarDriverDistance(km))) {
       return true;
     }
     if (_farDriverDialogOpen) return false;
     _farDriverDialogOpen = true;
     try {
+      if (km == null) {
+        // Las filas de Realtime (driver_offers) no traen la distancia.
+        try {
+          final rows = await widget.service
+              .offersForRide(offer['ride_request_id'].toString())
+              .timeout(const Duration(seconds: 3));
+          km = asDouble(rows.firstWhere((row) =>
+              row['id']?.toString() ==
+              offer['id']?.toString())['driver_distance_km']);
+        } catch (_) {
+          // Sin distancia no hay aviso: se acepta como siempre.
+        }
+        if (!mounted) return false;
+        if (!isFarDriverDistance(km)) return true;
+      }
       stopExpressAlertSound();
       var choice = await showPassengerFarDriverDialog(
         context,
