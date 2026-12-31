@@ -163,6 +163,10 @@ class SessionClosedGuard with WidgetsBindingObserver {
   bool _foreground = true;
   bool _attached = false;
 
+  /// Encendido mientras la propia cuenta se está eliminando: esa sesión que
+  /// desaparece no es un cierre desde otro teléfono.
+  bool expectingClose = false;
+
   static String? _supabaseToken() =>
       Supabase.instance.client.auth.currentSession?.accessToken;
 
@@ -242,7 +246,7 @@ class SessionClosedGuard with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _expiredSubscription = _expired().listen(
       (_) {
-        if (_screenOut == null) _leave();
+        if (_screenOut == null && !expectingClose) _leave();
       },
       onError: (Object _) {},
     );
@@ -295,6 +299,7 @@ class SessionClosedGuard with WidgetsBindingObserver {
   /// Aviso de `session_closed` para la petición que llevaba [token]. Termina
   /// cuando la pantalla ya salió; la limpieza sigue por detrás.
   Future<void> report(String token, {String notice = kSessionClosedNotice}) {
+    if (expectingClose) return Future<void>.value();
     final leaving = _screenOut;
     if (leaving != null) {
       return token == _closingToken ? leaving : Future<void>.value();

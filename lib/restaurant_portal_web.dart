@@ -568,6 +568,8 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
                         'El panel se habilitará cuando Admin lo apruebe.',
                         textAlign: TextAlign.center,
                       ),
+                      const SizedBox(height: 8),
+                      MerchantDeleteAccountButton(onDeleted: _logout),
                     ],
                   ),
                 ),
@@ -585,6 +587,7 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
         ),
         body: RestaurantApplicationPage(
           previous: application.isEmpty ? null : application,
+          footer: MerchantDeleteAccountButton(onDeleted: _logout),
         ),
       );
     },

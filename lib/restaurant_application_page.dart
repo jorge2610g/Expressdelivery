@@ -19,7 +19,10 @@ const _muted = Color(0xFF697181);
 const _line = Color(0xFFE4E6ED);
 
 class RestaurantApplicationPage extends StatefulWidget {
-  const RestaurantApplicationPage({super.key, this.previous});
+  const RestaurantApplicationPage({super.key, this.previous, this.footer});
+
+  /// Acceso a «Eliminar mi cuenta» al final de la solicitud.
+  final Widget? footer;
 
   final Map<String, dynamic>? previous;
 
@@ -815,6 +818,7 @@ class _RestaurantApplicationPageState extends State<RestaurantApplicationPage> {
                             : const Icon(Icons.send_rounded),
                         label: Text(_busy ? 'Enviando…' : 'Enviar solicitud'),
                       ),
+                      if (widget.footer != null) widget.footer!,
                     ],
                   ),
           ),
@@ -1275,6 +1279,7 @@ class _RestaurantApplicationPageState extends State<RestaurantApplicationPage> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: _muted),
               ),
+              if (widget.footer != null) widget.footer!,
             ],
           ),
         ),
