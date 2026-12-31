@@ -55,7 +55,7 @@ begin
   begin
     execute p_sql;
   exception when others then
-    if sqlerrm ~* 'autoriz|permiso|permission denied|zona' then return; end if;
+    if sqlerrm ~* 'autoriz|permiso|permission denied|zona|solo admin|solo el administrador|solo administraci|superadmin|row-level security' then return; end if;
     raise exception 'FALLA: % (otro error: %)', p_msg, sqlerrm;
   end;
   raise exception 'FALLA: % (se permitió)', p_msg;

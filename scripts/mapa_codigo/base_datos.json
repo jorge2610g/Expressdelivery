@@ -1,5 +1,5 @@
 {
- "huella": "2b4db28c3579abd2a6d76e1df2b954247c688e4c029ab6ef06d773d23a7f2594",
+ "huella": "e6e11c12cc2dc94535d7217adb32b030a1fdf0dae3d32787e6e13044eb834363",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -938,10 +938,20 @@
    "marketplace_merchant_users",
    "users"
   ],
+  "admin_marketplace_merchant_zone_v1": [
+   "marketplace_demo_restaurants",
+   "marketplace_merchants"
+  ],
   "admin_marketplace_open_orders_v1": [
    "marketplace_express_payouts",
    "marketplace_merchants",
    "service_zones"
+  ],
+  "admin_marketplace_operator_file_v1": [
+   "marketplace_merchant_applications",
+   "marketplace_merchant_requirement_submissions",
+   "marketplace_orders",
+   "marketplace_weekly_cuts"
   ],
   "admin_marketplace_phase2_state": [
    "marketplace_merchants",
@@ -2002,6 +2012,10 @@
   "admin_zone_polygon_list": [
    "service_zone_polygons",
    "service_zones"
+  ],
+  "admin_zone_scope_v1": [
+   "admin_users",
+   "users"
   ],
   "admin_zone_service_list": [
    "service_catalog",
