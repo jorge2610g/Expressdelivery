@@ -15,6 +15,7 @@ import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'map_tile_handover.dart';
 import 'mapbox_native_basemap.dart';
+import 'pasted_location.dart';
 import 'vector_basemap.dart';
 import 'vector_tiles_layer.dart';
 
@@ -190,6 +191,20 @@ class ExpressMapProvider {
     final cleanQuery = query.trim();
     if (cleanQuery.length < 3 || countryCode.trim().length != 2) {
       return const [];
+    }
+    // Un Plus Code, unas coordenadas o un enlace de Maps ya dicen el punto.
+    final pasted = parsePastedLocation(cleanQuery, reference: proximity);
+    if (pasted != null) {
+      // Sin país: el punto puede no estar en el de la búsqueda.
+      final address = await reverseGeocodeLocationLabelCached(point: pasted)
+          .timeout(const Duration(seconds: 4), onTimeout: () => null);
+      return [
+        (
+          label: address ?? cleanQuery.replaceAll(RegExp(r'\s+'), ' '),
+          latitude: pasted.latitude,
+          longitude: pasted.longitude,
+        ),
+      ];
     }
     if (mapboxConfigured) {
       // Search Box tiene los lugares reales (universidades, hospitales, plazas)

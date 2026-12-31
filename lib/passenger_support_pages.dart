@@ -1,3 +1,4 @@
+import 'parcel_wording.dart';
 import 'ride_price_mode.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -1735,7 +1736,7 @@ class _PassengerRatingsPageState extends State<PassengerRatingsPage> {
           id: id,
           delivery: true,
           counterpart: service.userId == customer ? courier : customer,
-          title: 'Envío completado',
+          title: '${parcelNounCap(currency: delivery['currency'])} completado',
           sub: [
             if (destination.isNotEmpty) destination,
             if (date != null) _shortDate(date),

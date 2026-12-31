@@ -126,10 +126,14 @@ String passengerHistoryWhen(DateTime date, DateTime now) {
 const List<(String, String)> _historyServices = [
   ('all', 'Todos los servicios'),
   ('ride', 'Viajes'),
-  ('delivery', 'Envíos'),
+  ('delivery', 'Envíos'), // en Panamá, «Mandados» (_historyServiceName)
   ('restaurants', 'Restaurante'),
   ('markets', 'Súper'),
 ];
+
+String _historyServiceName((String, String) option) => option.$1 == 'delivery'
+    ? parcelNounsCap()
+    : option.$2;
 
 /// Servicios que cuentan para «activos de la zona»; la clave de cada uno es la
 /// de la barra de servicios (`ride`, `delivery`, `restaurants`, `markets`).
@@ -764,7 +768,8 @@ class _PassengerHistoryViewState extends State<_PassengerHistoryView> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          _historyServices.firstWhere((o) => o.$1 == _svc).$2,
+                          _historyServiceName(
+                              _historyServices.firstWhere((o) => o.$1 == _svc)),
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w900,
@@ -918,7 +923,9 @@ _HistoryRowText _historyRowText(
     final date = scheduled ? _hDate(route['scheduled_for']) : row.sortDate;
     final done = status == 'completed';
     return _HistoryRowText(
-      title: parcel ? 'Envío' : _hubServiceLabel(route['category']),
+      title: parcel
+          ? parcelNounCap(currency: route['currency'])
+          : _hubServiceLabel(route['category']),
       sub: rideIsAgreed(route) ? dest : 'A $dest',
       when: passengerHistoryWhen(date, now),
       // Sin oferta aceptada no hay precio.
@@ -1148,7 +1155,7 @@ class _HistoryServiceSheet extends StatelessWidget {
                             const SizedBox(width: 14),
                             Expanded(
                               child: Text(
-                                o.$2,
+                                _historyServiceName(o),
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: o.$1 == selected

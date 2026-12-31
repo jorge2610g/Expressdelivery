@@ -1,3 +1,4 @@
+import 'parcel_wording.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -363,7 +364,9 @@ class _FixedDispatchSearchCardState extends State<FixedDispatchSearchCard> {
 
   bool get _parcel => widget.ride['service_mode'] == 'parcel';
   String get _who => _parcel ? 'repartidor' : 'conductor';
-  String get _what => _parcel ? 'envío' : 'viaje';
+  String get _what => _parcel
+      ? parcelNoun(currency: widget.ride['currency'])
+      : 'viaje';
 
   @override
   Widget build(BuildContext context) {

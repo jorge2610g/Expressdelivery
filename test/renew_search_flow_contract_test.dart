@@ -90,7 +90,7 @@ void main() {
 
   test('decision copy names the request type and never says repartidor', () {
     expect(home, contains("'Seguimos buscando un conductor para tu '"));
-    expect(home, contains("'\${widget.isParcel ? 'envío' : 'viaje'}. '"));
+    expect(home, contains("'\${widget.isParcel ? parcelNoun() : 'viaje'}. '"));
     expect(home, isNot(contains('Seguimos buscando un repartidor')));
   });
 

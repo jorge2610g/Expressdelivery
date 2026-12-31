@@ -13,6 +13,9 @@ class PassengerArrivalSummary {
   final num total;
   final String currency;
 
+  /// Moneda que trae el viaje, sin el valor por defecto de [currency].
+  final String? rideCurrency;
+
   const PassengerArrivalSummary({
     required this.destination,
     required this.parcel,
@@ -21,6 +24,7 @@ class PassengerArrivalSummary {
     required this.walletPaid,
     required this.total,
     required this.currency,
+    this.rideCurrency,
     this.agreed = false,
   });
 
@@ -52,6 +56,8 @@ class PassengerArrivalSummary {
       walletPaid: wallet,
       total: due ?? charged,
       currency: ride['currency']?.toString() ?? 'BOB',
+      rideCurrency:
+          (ride['currency'] ?? pending['currency'])?.toString(),
     );
   }
 }
@@ -251,7 +257,9 @@ class _PassengerArrivedPageState extends State<PassengerArrivedPage> {
                     const SizedBox(height: 6),
                     Text(
                       s.parcel
-                          ? 'Gracias por enviar con Express'
+                          ? (ExpressParcelWording.isPanama(currency: s.rideCurrency)
+                              ? 'Gracias por pedir tu mandado en Express'
+                              : 'Gracias por enviar con Express')
                           : 'Gracias por viajar con Express',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 14, color: muted),
@@ -284,7 +292,7 @@ class _PassengerArrivedPageState extends State<PassengerArrivedPage> {
                                 Expanded(
                                   child: Text(
                                     s.parcel
-                                        ? 'Total del envío'
+                                        ? 'Total del ${parcelNoun(currency: s.rideCurrency)}'
                                         : 'Total del viaje',
                                     style: TextStyle(
                                       fontSize: 16,

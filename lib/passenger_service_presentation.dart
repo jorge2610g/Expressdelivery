@@ -1,3 +1,5 @@
+import 'parcel_wording.dart';
+
 /// Presentation-only logic for the passenger service selector.
 /// The real vehicle category and fare quote remain unchanged for parcels.
 List<Map<String, dynamic>> expressPassengerServiceCards(
@@ -14,7 +16,7 @@ List<Map<String, dynamic>> expressPassengerServiceCards(
   if (parcelAvailable) {
     cards.add({
       'service_key': 'parcel',
-      'name': 'Envíos',
+      'name': parcelNounsCap(),
       'vehicle_type': 'parcel',
       'enabled': true,
       'passenger_visible': true,

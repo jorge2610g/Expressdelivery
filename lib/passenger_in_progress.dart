@@ -1,3 +1,4 @@
+import 'parcel_wording.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -167,7 +168,7 @@ class InProgressItem {
           ? (service == 'markets' ? 'Súper' : 'Restaurante')
           : label;
     } else {
-      final name = parcel ? 'Envío' : inProgressRideName(category);
+      final name = parcel ? parcelNounCap() : inProgressRideName(category);
       final place = isExpressPlaceholderAddress(label)
           ? ''
           : label.split(',').first.trim();
@@ -230,7 +231,11 @@ List<InProgressItem> sortInProgress(Iterable<InProgressItem> items) {
 
 /// «1 viaje en curso», «5 viajes y 2 pedidos en curso».
 String inProgressTitle(List<InProgressItem> items) {
-  const words = [('viaje', 'viajes'), ('envío', 'envíos'), ('pedido', 'pedidos')];
+  final words = [
+    ('viaje', 'viajes'),
+    (parcelNoun(), parcelNouns()),
+    ('pedido', 'pedidos'),
+  ];
   final parts = <String>[];
   for (var g = 0; g < 3; g++) {
     final n = items.where((i) => i.group == g).length;
@@ -799,7 +804,7 @@ class _InProgressSheetState extends State<_InProgressSheet> {
 
   @override
   Widget build(BuildContext context) {
-    const names = ['Viajes', 'Envíos', 'Pedidos'];
+    final names = ['Viajes', parcelNounsCap(), 'Pedidos'];
     final text = PassengerPalette.text(context);
     return ListenableBuilder(
       listenable: widget.controller,

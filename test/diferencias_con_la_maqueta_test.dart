@@ -18,11 +18,16 @@ void main() {
   test('envío programado: título y texto de envío, minutos del ajuste', () {
     final home = _read('lib/video_style_home.dart');
     expect(home, contains("ride['service_mode'] == 'parcel'"));
-    expect(home, contains("parcel ? 'Envío programado' : 'Viaje programado'"));
+    // La palabra sale de parcel_wording («mandado» en Panamá).
     expect(
       home,
       contains(RegExp(
-          r"'Los repartidores recibirán tu envío '[\s\S]{0,120}expressScheduledPublishLeadMinutes")),
+          r"\? '\$\{parcelNounCap\(currency: ride\['currency'\]\)\} programado'\s*: 'Viaje programado'")),
+    );
+    expect(
+      home,
+      contains(RegExp(
+          r"'Los repartidores recibirán tu \$\{parcelNoun[\s\S]{0,120}expressScheduledPublishLeadMinutes")),
     );
   });
 

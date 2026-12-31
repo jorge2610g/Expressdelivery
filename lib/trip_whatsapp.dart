@@ -1,3 +1,4 @@
+import 'parcel_wording.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -30,25 +31,27 @@ String? parcelWhatsAppMessage({
   required bool toRecipient,
   required String? status,
   required String name,
+  Object? currency,
 }) {
   if (!parcelContactStatuses.contains(status)) return null;
   final who = name.trim();
   final delivering = status == 'in_progress';
+  final noun = parcelNoun(currency: currency);
   if (asDriver) {
     final soy = who.isEmpty ? 'soy el repartidor' : 'soy $who, el repartidor';
     if (toRecipient) {
       return delivering
-          ? 'Hola, buenas, $soy. Voy en camino con tu envío.'
-          : 'Hola, buenas, $soy. Voy a recoger un envío para ti.';
+          ? 'Hola, buenas, $soy. Voy en camino con tu $noun.'
+          : 'Hola, buenas, $soy. Voy a recoger un $noun para ti.';
     }
     return delivering
-        ? 'Hola, buenas, $soy. Ya voy en camino a entregar tu envío.'
-        : 'Hola, buenas, $soy. Voy en camino a recoger tu envío.';
+        ? 'Hola, buenas, $soy. Ya voy en camino a entregar tu $noun.'
+        : 'Hola, buenas, $soy. Voy en camino a recoger tu $noun.';
   }
   final soy = who.isEmpty ? 'soy el remitente' : 'soy $who, el remitente';
   return delivering
-      ? 'Hola, buenas, $soy. Quedo atento a la entrega del envío.'
-      : 'Hola, buenas, $soy. Te espero con el envío.';
+      ? 'Hola, buenas, $soy. Quedo atento a la entrega del $noun.'
+      : 'Hola, buenas, $soy. Te espero con el $noun.';
 }
 
 /// Mensaje que se abre ya escrito en WhatsApp, según quién escribe y la etapa.
@@ -131,6 +134,7 @@ Future<void> openTripWhatsApp(
             toRecipient: toRecipient,
             status: status,
             name: _firstName(myName),
+            currency: ExpressParcelWording.currencyOf(trip),
           )
         : tripWhatsAppMessage(
             asDriver: asDriver,

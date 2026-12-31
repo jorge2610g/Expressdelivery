@@ -1,3 +1,4 @@
+import 'parcel_wording.dart';
 import 'design/express_skeleton.dart';
 import 'design/passenger_palette.dart';
 import 'startup_profile.dart';
@@ -1094,6 +1095,9 @@ class _CustomerShellState extends State<_CustomerShell> {
       passengerLandingZone = Map<String, dynamic>.from(rawInitialZone);
     }
 
+    // Con un pedido en curso se abre sin pasar por la portada.
+    ExpressParcelWording.seeLanding(widget.initialPassengerLanding);
+
     final initial = widget.initialPassengerState;
     if (passengerActiveDeliveryOrNull(initial?['active_delivery']) != null) {
       selectedHomeModule = 'delivery_tracking';
@@ -1239,6 +1243,9 @@ class _CustomerShellState extends State<_CustomerShell> {
       );
     }
   }
+
+  /// Portada de la que ya se tomó el país para decir «mandado» o «envío».
+  Map<String, dynamic>? _wordedLanding;
 
   Future<Map<String, dynamic>> _loadPassengerLanding() async {
     try {
@@ -1576,7 +1583,7 @@ class _CustomerShellState extends State<_CustomerShell> {
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
           content: Text(
-            '${passengerServiceBarLabels[viewing] ?? 'Este servicio'} no está '
+            '${passengerServiceBarLabel(viewing) ?? 'Este servicio'} no está '
             'disponible en tu ciudad por ahora.',
           ),
         ));
@@ -1874,6 +1881,12 @@ class _CustomerShellState extends State<_CustomerShell> {
         }
 
         final data = snapshot.data ?? const <String, dynamic>{};
+
+        // Solo al llegar datos nuevos: si no, pisaría la zona elegida en el mapa.
+        if (!identical(snapshot.data, _wordedLanding)) {
+          _wordedLanding = snapshot.data;
+          ExpressParcelWording.seeLanding(snapshot.data);
+        }
 
         if (data['country_change_declined'] == true) {
           final detectedZone = data['zone'] is Map
@@ -2320,7 +2333,7 @@ class _ParcelOfferSelectionPageState extends State<_ParcelOfferSelectionPage> {
     }finally{if(mounted)setState(()=>accepting=false);}
   }
   @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:const Text('Ofertas de envío')),
+    appBar:AppBar(title:Text('Ofertas de ${parcelNoun(currency: widget.delivery['currency'])}')),
     body:FutureBuilder<List<Map<String,dynamic>>>(
       future:offers,builder:(context,snapshot){
         final items=snapshot.data??const <Map<String,dynamic>>[];
@@ -2348,7 +2361,7 @@ class _ParcelOfferSelectionPageState extends State<_ParcelOfferSelectionPage> {
               ]))),
           const SizedBox(height:15),
           OutlinedButton(onPressed:()=>Navigator.pop(context),
-            child:const Text('Volver a Mis envíos')),
+            child:Text('Volver a Mis ${parcelNouns(currency: widget.delivery['currency'])}')),
         ]);
       },
     ),

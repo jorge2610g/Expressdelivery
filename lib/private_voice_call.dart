@@ -1,3 +1,4 @@
+import 'parcel_wording.dart';
 import 'call_caller_label.dart';
 import 'express_call_page.dart';
 import 'friendly_app_error.dart';
@@ -352,7 +353,8 @@ class ExpressPrivateVoiceCall {
       'driver_assigned', 'driver_arriving', 'driver_waiting', 'in_progress'
     }.contains(trip['status']?.toString());
     if (!isActive) {
-      _message(context, 'Las llamadas están disponibles hasta finalizar el envío.');
+      _message(context,
+          'Las llamadas están disponibles hasta finalizar el ${parcelNoun(currency: ExpressParcelWording.currencyOf(trip))}.');
       return;
     }
 
