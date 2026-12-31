@@ -58,7 +58,7 @@ Desde el 2026-12-30 el proyecto `ios/` está en el repositorio y el código de l
 
 ## En espera del próximo APK
 
-- **Express Aliados 2.0.14 (2014), pedida el 2026-12-31 («genera la APK de Aliados»), solicitada para prueba interna; reemplaza a la 2.0.13.** Lleva «Eliminar mi cuenta» dentro de la app (#1352). Falta la prueba en teléfono.
+- **Express Aliados 2.0.14 (2014), pedida el 2026-12-31 («genera la APK de Aliados»), en prueba interna; reemplaza a la 2.0.13.** Lleva «Eliminar mi cuenta» dentro de la app (#1352). Falta la prueba en teléfono.
 - **Dos versiones pedidas el 2026-12-30 («genera la APK»):** Express 1.6.33 (222), solicitada para Prueba interna, y Express Admin 1.1.21 (69), dentro de la app. Van en la 222 el aviso de conductor o pasajero lejos con su inactividad por cancelar (#1344, #1345 y #1346, solo en Prueba), también en la tarjeta flotante, y los cambios de Envíos (#1339 a #1342). Va en la 69 «Suspendidos por cancelar» en Clientes y Conductores. Express Aliados no cambió. Falta la prueba en teléfono; Producción sigue en la 218.
 - **Dos versiones pedidas el 2026-12-29 («genera APK»):** Express 1.6.32 (221), solicitada para Prueba interna, y Express Admin 1.1.20 (68), dentro de la app. Va en la 221 el pedido de un envío en una ciudad que solo tiene Envíos (#1337), probado en la web con una cuenta de Prueba hasta completarlo; va en la 68 el aviso claro cuando el servidor está ocupado o no responde (Adminexpress #447). Falta la prueba en teléfono; Producción sigue en la 218.
 - **Dos versiones pedidas el 2026-12-29 («genera la APK»):** Express 1.6.31 (220), subida a Prueba interna el 2026-12-29, y Express Admin 1.1.19 (67), dentro de la app. Van en la 220 la confirmación del envío en una ciudad que solo tiene Envíos (#1334) y las redes sociales por ciudad o país (#1335). Falta la prueba en teléfono; Producción sigue en la 218.
@@ -107,7 +107,9 @@ Desde el 2026-12-30 el proyecto `ios/` está en el repositorio y el código de l
 |---|---|---|
 | **Trinidad** | Viajes en moto y Envíos en moto. Restaurante y Súper, «Muy pronto» | Viajes en moto |
 | **Iquique** | Solo Restaurante. `delivery` sigue activo para el registro de repartidores | Restaurante y Súper en la portada |
+| **David (Panamá)**, desde el 2026-12-31 | Envíos en moto y Restaurante, solo efectivo, en USD. Precios y «Restaurante de prueba Express» son de prueba, a pedido del propietario | Nada |
 
+- **David:** 12 km alrededor del centro, hora `America/Panama`. Envíos USD 2 / 2,50 / 3 / 3,50 hasta 3 / 5 / 7 / 8 km y 0,50 por km más. Entrega de restaurante USD 2 (conductor 1,50). Registro de conductores cerrado: los registra el administrador; Panamá no tiene documentos exigidos cargados. Planes de conductor apagados. Se creó con SQL directo, no con una migración. Android trata +507 bien desde el próximo APK (222 no lo lleva). Falta probarlo en David.
 - **Envíos: solo precio fijo, sin cupones** (Trinidad Bs 10 + 1 por km; Iquique $ 1.000 + 200 por km, mínimo $ 1.200).
 - **Temporal:** los restaurantes inventados de Iquique Producción (Pollos El Norte, Sushi Cavancha, Sabores del Puerto, Pizzería Don Luis y Dulce Norte) se apagan con sus banners cuando el propietario lo pida. **Pizza Tattu** es real y cobra con su Mercado Pago.
 - **Liquidaciones:** en Chile el local transfiere a la cuenta de Express (cargada en Iquique Producción) y sube su comprobante. En Bolivia Express recibe los pagos por QR y le paga al local en cada corte, descontando la comisión del efectivo. El día del corte lo elige Express por ciudad y entorno (hoy lunes en todas), y puede cerrar a mano lo pendiente de los locales que elija (2026-12-27). Falta probarlo con una sesión real; la app Android de locales dice «lunes» hasta su próxima versión.
