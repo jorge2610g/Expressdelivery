@@ -1,0 +1,51 @@
+name: Abrir Express en el simulador
+
+# Abre la app ya compilada por «Express para el simulador de iPhone» y guarda capturas y cierres.
+on:
+  push:
+    branches:
+      - claude/inspiring-newton-mzraco
+    paths:
+      - .github/workflows/abrir-simulador-ios.yml
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  abrir:
+    name: Abrir y diagnosticar
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: express-simulador
+          run-id: 53034901695
+          github-token: ${{ github.token }}
+          path: app
+      - name: Abrir
+        run: |
+          set -x
+          mkdir -p salida; ditto -x -k app/Express-simulador.zip app
+          xcrun simctl list runtimes
+          ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print([d["udid"] for v in json.load(sys.stdin)["devices"].values() for d in v if d["name"].startswith("iPhone")][-1])')
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null
+          xcrun simctl install "$ID" app/Runner.app
+          B=com.express.usuario1
+          for n in 1 2 3; do
+            xcrun simctl launch --stdout="$PWD/salida/stdout-$n.txt" --stderr="$PWD/salida/stderr-$n.txt" "$ID" $B 2>&1 | tee -a salida/lanzar.txt || true
+            sleep 25
+            xcrun simctl io "$ID" screenshot "salida/pantalla-$n.png"
+            if xcrun simctl spawn "$ID" launchctl list | grep $B; then echo "intento $n: ABIERTA" | tee -a salida/lanzar.txt; break
+            else echo "intento $n: NO ESTA ABIERTA" | tee -a salida/lanzar.txt; fi
+          done
+          sleep 20; xcrun simctl io "$ID" screenshot salida/pantalla-final.png
+          xcrun simctl spawn "$ID" log show --last 4m --style compact --predicate 'process == "Runner" OR (process == "SpringBoard" AND eventMessage CONTAINS "com.express.usuario1")' | tail -400 > salida/sistema.txt || true
+          cp ~/Library/Logs/DiagnosticReports/Runner* salida/ 2>/dev/null || echo "sin informes de cierre" | tee -a salida/lanzar.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diagnostico-simulador
+          path: salida
+          retention-days: 7
