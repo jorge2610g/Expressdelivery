@@ -10,7 +10,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 |---|---|---|
 | Web de pasajeros y conductores `https://expressviajes.online/` | 1.6.33+222, con todo lo de `main` | Sola, al unir en `main` |
 | Portal de comercios `https://expressviajes.online/restaurantes/` y menú propio `/local/<nombre>` | El mismo despliegue de la web | Sola, al unir en `main` |
-| Panel `https://admin.expressviajes.online/` | 1.1.21+69 | Al unir en Adminexpress con `[deploy-admin-central]` |
+| Panel `https://admin.expressviajes.online/` | 1.1.22+70 | Al unir en Adminexpress con `[deploy-admin-central]` |
 | Android Express `com.express.usuario1` | 1.6.29 (218) en Google Play Producción al 100 % desde el 2026-12-28 (antes, 1.6.27 (216)) | Solo si el propietario escribe «genera APK» |
 | Android del panel `com.expressdelivery.admin` | 1.1.21 (69), solicitada el 2026-12-30 | Se ofrece dentro de la app. No está en Google Play |
 | Android de comercios «Express Aliados» (antes Express Restaurante) `com.expressdelivery.restaurante` | 2.0.14 (2014), solicitada para prueba interna el 2026-12-31 | 2.0.12 (2012) en Producción de Google Play |
