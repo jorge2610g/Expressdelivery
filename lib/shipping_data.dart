@@ -227,6 +227,13 @@ String _grouped(String digits) {
   return out.toString();
 }
 
+/// Código telefónico del país del comercio, para dejarlo escrito en el campo.
+String shipDialCode(String? countryCode) => switch (countryCode?.toLowerCase()) {
+  'cl' => '+56',
+  'pa' => '+507',
+  _ => '+591',
+};
+
 /// «Bs 1.684» en Bolivia; «$ 2.500», sin decimales, en Chile.
 String shipMoney(Object? value, String currency) {
   final n = shipNum(value) ?? 0;

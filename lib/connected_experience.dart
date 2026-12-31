@@ -163,6 +163,7 @@ class _ExpressPhoneRequiredGateState
   static const _fallbackCountries = <Map<String, dynamic>>[
     {'country_code': 'CL', 'name': 'Chile', 'calling_code': '+56'},
     {'country_code': 'BO', 'name': 'Bolivia', 'calling_code': '+591'},
+    {'country_code': 'PA', 'name': 'Panamá', 'calling_code': '+507'},
   ];
 
   String _dial() => expressDialCodeFor(country, catalog) ?? '+56';

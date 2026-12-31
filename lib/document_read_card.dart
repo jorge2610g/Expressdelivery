@@ -40,6 +40,7 @@ class DocumentReadOutcome {
   static const _countries = {
     'BO': 'Bolivia',
     'CL': 'Chile',
+    'PA': 'Panamá',
     'OTHER': 'Otro país',
     'UNKNOWN': 'No se pudo saber',
   };

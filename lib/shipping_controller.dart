@@ -25,7 +25,7 @@ class ShippingController extends ChangeNotifier {
   ShippingDeps get deps => repo.deps;
   String get currency => profile['currency']?.toString() ?? 'BOB';
   String get country => (profile['country_code']?.toString() ?? 'BO').toLowerCase();
-  String get dialCode => country == 'cl' ? '+56 ' : '+591 ';
+  String get dialCode => '${shipDialCode(country)} ';
   bool get canEdit => role == 'owner' || role == 'manager';
 
   List<Map<String, dynamic>>? rows;

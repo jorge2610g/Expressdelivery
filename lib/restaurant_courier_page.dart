@@ -20,7 +20,7 @@ import 'money_format.dart';
 import 'restaurant_courier_live_map.dart';
 import 'restaurant_ui.dart';
 import 'platform_support.dart';
-import 'shipping_data.dart' show ShippingDeps;
+import 'shipping_data.dart' show ShippingDeps, shipDialCode;
 import 'shipping_detail.dart' show ShipmentPhotoDialog;
 import 'shipping_tracking.dart' show ShipRoadRoute;
 
@@ -219,7 +219,7 @@ class _CourierFormState extends State<_CourierForm> {
   @override
   void initState() {
     super.initState();
-    _customerPhone.text = _country == 'cl' ? '+56 ' : '+591 ';
+    _customerPhone.text = '${shipDialCode(_country)} ';
     final q = widget.debugQuote;
     if (widget.placeholderMap && q != null) {
       _destination = _origin;
