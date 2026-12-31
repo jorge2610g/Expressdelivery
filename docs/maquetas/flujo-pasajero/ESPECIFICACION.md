@@ -500,7 +500,7 @@ Partes de la tarjeta:
     - solo si es Moto Plus: «⛱ Moto Plus · con sombrilla» en azul;
     - a la derecha, el botón **Waze** (`navigation`, azul de marca sobre `#E6EEFC`).
   - En camino y llegó: el botón **«Cancelar viaje»** con borde rojo `#D92D20`, 48 px, en forma de píldora. En viaje no se muestra.
-    - Al tocarlo se confirma (propietario, 2026-12-24). Gratis los primeros 5 minutos desde que se asignó el conductor: «Cancelar ahora es gratis. Después de 5 minutos se cobran {monto}.» con «Seguir esperando» y «Cancelar viaje». Pasados los 5 minutos: «Cancelar con cobro», con el monto. Vale igual en camino y al llegar; el monto y el tiempo los calcula el servidor (`cancellation_fee_quote_v1`).
+    - Al tocarlo se confirma (propietario, 2026-12-31). El pasajero espera 5 minutos desde que el conductor acepta (si ya llegó, desde la llegada). Antes: «Cancelar con cobro», con «El conductor ya aceptó el viaje. Se registrará una deuda de {monto}. Si esperas {m:ss} más, puedes cancelar gratis. ¿Quieres continuar?», «Seguir esperando» y «Cancelar y aceptar el cobro». Después cancela gratis, sin aviso de cobro; el monto y el tiempo los calcula el servidor (`cancellation_fee_quote_v1`).
 - **En el mapa**:
   - la moto del conductor;
   - la ruta;

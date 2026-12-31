@@ -66,8 +66,8 @@ JS = r"""
       cuYes: () => set({ cuQ: false, screen: 'login', auR: false, auE: '', auW: '', auN: '', auP: '', auC: '', auSee: false, auS: 0, oToast: '' }),
       cxIs: !!st.cxO, cxNo: () => set({ cxO: false }), cxYes: () => set({ cxO: false, screen: 'route' }),
       cxTitle: st.cxPaid ? 'Cancelar con cobro' : 'Cancelar viaje',
-      cxText: st.cxPaid ? 'El conductor ya aceptó el viaje. Se registrará una deuda de $ 1.000. ¿Quieres continuar?' : 'Cancelar ahora es gratis. Después de 5 minutos se cobran $ 1.000.',
-      cxOk: st.cxPaid ? 'Cancelar y aceptar el cobro' : 'Cancelar viaje', cxSim: () => set({ cxPaid: !st.cxPaid }), cxSimLabel: st.cxPaid ? 'Simular: dentro de los 5 minutos ›' : 'Simular: pasaron 5 minutos ›',
+      cxText: st.cxPaid ? 'El conductor ya aceptó el viaje. Se registrará una deuda de $ 1.000. Si esperas 3:31 más, puedes cancelar gratis. ¿Quieres continuar?' : 'Ya pasaron 5 minutos: cancelar es gratis.',
+      cxOk: st.cxPaid ? 'Cancelar y aceptar el cobro' : 'Cancelar viaje', cxSim: () => set({ cxPaid: !st.cxPaid }), cxSimLabel: st.cxPaid ? 'Simular: pasaron 5 minutos ›' : 'Simular: antes de los 5 minutos ›',
     });
     const auR = !!st.auR, auS = st.auS || 0, auMail = (st.auE || '').trim(), auType = (k) => (e) => set({ [k]: e.target.value }), auCl = st.auCo !== 'BO';
     const auHome = { screen: 'home', auW: '', oToast: '' };

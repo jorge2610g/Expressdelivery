@@ -80,68 +80,44 @@ Future<num?> _openDriverCancellationQuote(
 }
 
 void main() {
-  testWidgets('pasados los 5 minutos el pasajero ve el monto, sin el plazo del conductor',
+  testWidgets('antes de 5 minutos el pasajero ve el cobro y cuánto falta para cancelar gratis',
       (tester) async {
     await _openPassengerCancellationQuote(tester, {
-      'fee': 500,
-      'currency': 'CLP',
+      'fee': 2,
+      'currency': 'BOB',
       'role': 'passenger',
-      'grace_seconds': 0,
+      'grace_seconds': 211,
     });
 
     expect(find.text('Cancelar con cobro'), findsOneWidget);
     expect(
-      find.textContaining('El conductor ya aceptó el viaje.'),
-      findsOneWidget,
-    );
-    expect(find.textContaining('CLP 500'), findsOneWidget);
-    expect(find.textContaining('Quedan'), findsNothing);
-    expect(find.text('Seguir esperando'), findsOneWidget);
-    expect(find.text('Cancelar y aceptar el cobro'), findsOneWidget);
-  });
-
-  testWidgets('en los 5 minutos gratis dice cuánto se cobrará después',
-      (tester) async {
-    await _openPassengerCancellationQuote(tester, {
-      'fee': 0,
-      'fee_after_grace': 500,
-      'currency': 'CLP',
-      'role': 'passenger',
-      'grace_seconds': 240,
-    });
-
-    expect(
       find.text(
-        'Cancelar ahora es gratis. Después de 5 minutos se cobran CLP 500.',
+        'El conductor ya aceptó el viaje. Se registrará una deuda de BOB 2. '
+        'Si esperas 3:31 más, puedes cancelar gratis. ¿Quieres continuar?',
       ),
       findsOneWidget,
     );
     expect(find.text('Seguir esperando'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Cancelar viaje').last);
-    await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Cancelar y aceptar el cobro'), findsOneWidget);
   });
 
-  testWidgets('sin tarifa en la zona no hay aviso de cobro', (tester) async {
+  testWidgets('pasados los 5 minutos, o sin tarifa, cancela gratis sin aviso',
+      (tester) async {
     final result = await _openPassengerCancellationQuote(tester, {
       'fee': 0,
-      'fee_after_grace': 0,
-      'currency': 'CLP',
+      'currency': 'BOB',
       'role': 'passenger',
-      'grace_seconds': 240,
+      'grace_seconds': 0,
     });
     expect(result, 0);
     expect(find.byType(AlertDialog), findsNothing);
   });
 
-  test('cotización y disparador usan la misma regla de 5 minutos', () {
+  test('se cobra antes de los 5 minutos, no después', () {
     final sql = File(
-      'supabase/migrations/20261226010000_cobro_por_cancelar_gracia.sql',
+      'supabase/migrations/20270228000000_cancelar_gratis_despues_de_5_minutos.sql',
     ).readAsStringSync();
-    expect(
-      'public.passenger_cancellation_fee_due_v1('.allMatches(sql).length,
-      greaterThanOrEqualTo(3),
-    );
+    expect(sql, contains('now() < public.passenger_cancellation_free_at_v1('));
     expect(sql, contains("interval '5 minutes'"));
     expect(sql, contains('from public, anon, authenticated'));
   });

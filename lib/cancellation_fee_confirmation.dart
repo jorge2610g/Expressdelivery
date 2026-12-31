@@ -35,8 +35,9 @@ Future<num?> confirmRideRequestCancellationFee(
   String rideRequestId,
 ) async {
   try {
-    final quote =
-        await service.cancellationFeeQuoteForRideRequest(rideRequestId);
+    final quote = await service.cancellationFeeQuoteForRideRequest(
+      rideRequestId,
+    );
     if (!context.mounted) return null;
     return await _confirmQuotedCancellationFee(context, quote);
   } catch (_) {
@@ -60,38 +61,9 @@ Future<num?> _confirmQuotedCancellationFee(
   final fee = num.tryParse(quote['fee']?.toString() ?? '') ?? 0;
   final seconds = int.tryParse(quote['grace_seconds']?.toString() ?? '') ?? 0;
   final isPassenger = quote['role']?.toString() == 'passenger';
-  if (fee <= 0) {
-    // En los 5 minutos gratis el pasajero ve cuánto se cobrará después.
-    final later =
-        num.tryParse(quote['fee_after_grace']?.toString() ?? '') ?? 0;
-    if (!isPassenger || seconds <= 0 || later <= 0) return 0;
-    if (!context.mounted) return null;
-    return await showDialog<num>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Cancelar viaje'),
-        content: Text(
-          'Cancelar ahora es gratis. Después de 5 minutos se cobran '
-          '${quote['currency'] ?? ''} ${_amount(later)}.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Seguir esperando'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, 0),
-            child: const Text('Cancelar viaje'),
-          ),
-        ],
-      ),
-    );
-  }
+  if (fee <= 0) return 0;
   if (!context.mounted) return null;
-  final remaining = !isPassenger && seconds > 0
-      ? ' Quedan ${(seconds ~/ 60)}:${(seconds % 60).toString().padLeft(2, '0')} para que termine el plazo de espera.'
-      : '';
-  final explanation = isPassenger ? 'El conductor ya aceptó el viaje. ' : '';
+  final clock = '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
   if (!isPassenger) {
     final accepted = await showDriverConfirm(
       context,
@@ -99,7 +71,8 @@ Future<num?> _confirmQuotedCancellationFee(
       title: 'Cancelar con cobro',
       message:
           'Se registrará una deuda de ${quote['currency'] ?? ''} ${_amount(fee)}.'
-          '$remaining ¿Quieres continuar?',
+          '${seconds > 0 ? ' Quedan $clock para que termine el plazo de espera.' : ''}'
+          ' ¿Quieres continuar?',
       okLabel: 'Cancelar y aceptar el cobro',
       noLabel: 'Seguir esperando',
       danger: true,
@@ -107,26 +80,28 @@ Future<num?> _confirmQuotedCancellationFee(
     return accepted ? fee : null;
   }
   return await showDialog<num>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          icon: const Icon(Icons.warning_amber_rounded),
-          title: const Text('Cancelar con cobro'),
-          content: Text(
-            '${explanation}Se registrará una deuda de ${quote['currency'] ?? ''} ${_amount(fee)}.'
-            '$remaining ¿Quieres continuar?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Seguir esperando'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, fee),
-              child: const Text('Cancelar y aceptar el cobro'),
-            ),
-          ],
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      icon: const Icon(Icons.warning_amber_rounded),
+      title: const Text('Cancelar con cobro'),
+      content: Text(
+        'El conductor ya aceptó el viaje. Se registrará una deuda de '
+        '${quote['currency'] ?? ''} ${_amount(fee)}.'
+        '${seconds > 0 ? ' Si esperas $clock más, puedes cancelar gratis.' : ''}'
+        ' ¿Quieres continuar?',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Seguir esperando'),
         ),
-      );
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, fee),
+          child: const Text('Cancelar y aceptar el cobro'),
+        ),
+      ],
+    ),
+  );
 }
 
 String _amount(num value) => value == value.roundToDouble()

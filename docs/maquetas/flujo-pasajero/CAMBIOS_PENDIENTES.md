@@ -25,7 +25,7 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 | 17 | 2026-12-22 | Restaurante y Súper «Muy pronto» en el inicio; Envíos solo con los vehículos activos | ✅ (1k) | ✅ | ✅ `20261224010000` |
 | 18 | 2026-12-23 | Selector Restaurante / Súper donde no hay Viajes ni Envíos | ✅ (1m) | ✅ | No aplica |
 | 19 | 2026-12-23 | Mercado Pago en Restaurante y Súper: pantalla «Paga con Mercado Pago» y «¡Pago recibido!» con Mercado Pago (`lib/market_mp_payment_page.dart`) | ✅ (paso 2d) | ✅ | ✅ `20261224080000` |
-| 20 | 2026-12-24 | Cancelar viaje: 5 minutos gratis desde la asignación y aviso del cobro | ✅ | ✅ | ✅ `20261226010000` aplicada |
+| 20 | 2026-12-31 | Cancelar viaje: con cobro antes de 5 minutos, gratis después (corrige la del 2026-12-24, que estaba al revés) | ✅ | ✅ | ✅ `20270228000000` |
 | 21 | 2026-12-24 | Compra mínima: impide continuar y pedir | ✅ | ✅ | ✅ `20261226020000` aplicada |
 | 22 | 2026-12-24 | El cliente cancela su pedido antes de que el local lo acepte | ✅ | ✅ | ✅ `20261226030000` aplicada |
 | 23 | 2026-12-30 | Conductor lejos: aviso al aceptar y al cancelar, y cuenta suspendida | ✅ (Lejos 1 a 4) | ✅ | Migración `20270214000000` sin aplicar |
