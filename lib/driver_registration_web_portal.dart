@@ -11,6 +11,7 @@ import 'driver_photo_reupload_banner.dart';
 import 'driver_registration_kit.dart';
 import 'driver_setup.dart';
 import 'phone_country_location.dart';
+import 'phone_utils.dart';
 import 'whatsapp_verification_gate.dart';
 import 'services/express_service.dart';
 
@@ -21,6 +22,8 @@ String? dialCodeForCountry(String? countryCode) {
       return '+591';
     case 'CL':
       return '+56';
+    case 'PA':
+      return '+507';
     default:
       return null;
   }
@@ -123,6 +126,8 @@ class _ExpressDriverRegistrationWebPortalState
             _phone.text = phoneValue.substring(4);
           } else if (phoneValue.startsWith('+56')) {
             _phone.text = phoneValue.substring(3);
+          } else if (phoneValue.startsWith('+507')) {
+            _phone.text = phoneValue.substring(4);
           } else {
             _phone.text = phoneValue.replaceAll(RegExp(r'\D'), '');
           }
@@ -130,7 +135,8 @@ class _ExpressDriverRegistrationWebPortalState
         if (!_dialChosenByUser) {
           final savedDial = dialCodeForCountry(
               phoneValue.startsWith('+591') ? 'BO'
-              : phoneValue.startsWith('+56') ? 'CL' : null);
+              : phoneValue.startsWith('+56') ? 'CL'
+              : phoneValue.startsWith('+507') ? 'PA' : null);
           if (savedDial != null) {
             _dialCode = savedDial;
             _dialFromSaved = true;
@@ -179,8 +185,8 @@ class _ExpressDriverRegistrationWebPortalState
   Future<void> _savePhoneAndContinue() async {
     var digits = _phone.text.replaceAll(RegExp(r'\D'), '');
     final dialDigits = _dialCode.replaceAll(RegExp(r'\D'), '');
-    if (digits.startsWith(dialDigits) && digits.length > dialDigits.length) {
-      digits = digits.substring(dialDigits.length);
+    if (digits.length > dialDigits.length) {
+      digits = expressStripDialDigits(dialDigits, digits);
     }
     if (digits.length < 7 || digits.length > 15) {
       _showMessage('Ingresa un teléfono válido con código de país.');
@@ -492,6 +498,7 @@ class _ExpressDriverRegistrationWebPortalState
                   items: const [
                     DropdownMenuItem(value: '+56', child: Text('Chile (+56)')),
                     DropdownMenuItem(value: '+591', child: Text('Bolivia (+591)')),
+                    DropdownMenuItem(value: '+507', child: Text('Panamá (+507)')),
                   ],
                   onChanged: _savingPhone
                       ? null

@@ -6,6 +6,7 @@ void main() {
     expect(dialCodeForCountry('BO'), '+591');
     expect(dialCodeForCountry('bo'), '+591');
     expect(dialCodeForCountry(' CL '), '+56');
+    expect(dialCodeForCountry('pa'), '+507');
   });
 
   test('un país sin código soportado no cambia la selección', () {

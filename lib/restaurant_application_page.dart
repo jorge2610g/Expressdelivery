@@ -364,6 +364,7 @@ class _RestaurantApplicationPageState extends State<RestaurantApplicationPage> {
   String _countryName(String code) => switch (code.toUpperCase()) {
     'CL' => 'Chile',
     'BO' => 'Bolivia',
+    'PA' => 'Panamá',
     _ => code.toUpperCase(),
   };
 

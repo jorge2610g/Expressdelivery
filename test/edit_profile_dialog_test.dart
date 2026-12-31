@@ -46,7 +46,7 @@ void main() {
     expect(size.width, greaterThan(360));
   });
 
-  testWidgets('la lista solo tiene Bolivia y Chile y Chile cambia el valor', (
+  testWidgets('la lista tiene Bolivia, Chile y Panamá y Chile cambia el valor', (
     tester,
   ) async {
     ExpressProfileEdit? result;
@@ -75,6 +75,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bolivia'), findsOneWidget);
     expect(find.text('Chile'), findsOneWidget);
+    expect(find.text('Panamá'), findsOneWidget);
     expect(find.textContaining('Perú'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('edit-phone-country-CL')));
     await tester.pumpAndSettle();
@@ -102,6 +103,11 @@ void main() {
         '+591',
       );
       expect(expressResolveProfileDial(savedCountry: 'CL'), '+56');
+      expect(expressResolveProfileDial(locatedCountry: 'PA'), '+507');
+      expect(
+        expressResolveProfileDial(savedPhone: '+50761234567'),
+        '+507',
+      );
       expect(expressResolveProfileDial(), '+591');
       expect(expressResolveProfileDial(locatedCountry: 'PE'), '+591');
     },

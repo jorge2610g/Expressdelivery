@@ -347,6 +347,7 @@ class ExpressMapProvider {
     final countryName = switch (countryCode.toUpperCase()) {
       'CL' => 'Chile',
       'BO' => 'Bolivia',
+      'PA' => 'Panamá',
       _ => countryCode.toUpperCase(),
     };
     // Si el número exacto no existe en el mapa, se busca también la calle sola y se le

@@ -59,6 +59,7 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
   List<Map<String, dynamic>> phoneCountries = const [
     {'country_code': 'CL', 'name': 'Chile', 'calling_code': '+56'},
     {'country_code': 'BO', 'name': 'Bolivia', 'calling_code': '+591'},
+    {'country_code': 'PA', 'name': 'Panamá', 'calling_code': '+507'},
   ];
 
   SupabaseClient get supabase => Supabase.instance.client;
@@ -100,7 +101,7 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
             .toList();
       }
     } catch (_) {
-      // Keep the safe CL/BO fallback already rendered.
+      // Keep the safe CL/BO/PA fallback already rendered.
     }
     final code = await located;
     if (!mounted) return;
@@ -134,9 +135,7 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
     var digits = phone.text.replaceAll(RegExp(r'\D'), '');
     final dial = _phoneDialCode(phoneCountryCode);
     final dialDigits = dial.replaceAll(RegExp(r'\D'), '');
-    if (digits.startsWith(dialDigits)) {
-      digits = digits.substring(dialDigits.length);
-    }
+    digits = expressStripDialDigits(dialDigits, digits);
     while (digits.startsWith('0')) {
       digits = digits.substring(1);
     }

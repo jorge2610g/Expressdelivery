@@ -315,7 +315,8 @@ class _ShippingNewPageState extends State<ShippingNewPage> {
     if (_choice == _other &&
         (_origin.point == null ||
             _originContact.text.trim().isEmpty ||
-            _originPhone.text.replaceAll(RegExp(r'\D'), '').length < 8)) {
+            _originPhone.text.replaceAll(RegExp(r'\D'), '').length <
+                (_c.country == 'pa' ? 7 : 8))) {
       return 'Completa la dirección, el contacto y el teléfono de recogida.';
     }
     if (_dest.point == null) return 'Elige la dirección de entrega.';

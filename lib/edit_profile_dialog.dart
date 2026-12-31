@@ -15,6 +15,7 @@ class ExpressProfileCountry {
 const List<ExpressProfileCountry> expressProfileCountries = [
   ExpressProfileCountry('BO', 'Bolivia', '+591'),
   ExpressProfileCountry('CL', 'Chile', '+56'),
+  ExpressProfileCountry('PA', 'Panamá', '+507'),
 ];
 
 /// Lo que escribió la persona. La validación y el formato del número los hace
@@ -514,6 +515,30 @@ class ExpressCountryFlag extends StatelessWidget {
                 height: height / 2,
                 child: const ColoredBox(color: Color(0xFFD52B1E)),
               ),
+            ],
+          )
+        : code == 'PA'
+        ? Column(
+            children: [
+              for (final row in const [
+                [(0xFFFFFFFF, 0xFF005293), (0xFFD21034, null)],
+                [(0xFF005293, null), (0xFFFFFFFF, 0xFFD21034)],
+              ])
+                Row(
+                  children: [
+                    for (final (field, star) in row)
+                      Container(
+                        width: width / 2,
+                        height: height / 2,
+                        color: Color(field),
+                        alignment: Alignment.center,
+                        child: star == null
+                            ? null
+                            : Icon(Icons.star,
+                                size: height * .42, color: Color(star)),
+                      ),
+                  ],
+                ),
             ],
           )
         : Column(

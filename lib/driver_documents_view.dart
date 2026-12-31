@@ -323,7 +323,7 @@ List<Widget> driverDocumentsContent(
   final country = _s(profile['country_code']).toUpperCase();
   final zone = [
     _s(profile['city']),
-    switch (country) { 'CL' => 'Chile', 'BO' => 'Bolivia', _ => country },
+    switch (country) { 'CL' => 'Chile', 'BO' => 'Bolivia', 'PA' => 'Panamá', _ => country },
   ].where((e) => e.isNotEmpty).join(' · ');
 
   final zoneRequirements = [

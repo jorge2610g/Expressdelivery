@@ -50,9 +50,7 @@ String expressNormalizeWithDial(String dial, String raw) {
   }
   final dialDigits = dial.replaceAll(RegExp(r'[^0-9]'), '');
   var digits = trimmed.replaceAll(RegExp(r'[^0-9]'), '');
-  if (digits.startsWith(dialDigits)) {
-    digits = digits.substring(dialDigits.length);
-  }
+  digits = expressStripDialDigits(dialDigits, digits);
   while (digits.startsWith('0')) {
     digits = digits.substring(1);
   }
