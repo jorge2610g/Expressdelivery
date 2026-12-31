@@ -1,8 +1,8 @@
 {
-  "version": "2.0.13",
-  "codigo": 2013,
-  "ejecucion": 52232702834,
-  "sha256": "22861012e81cbd1f8043346e6f5379b2710d4f1f5a5b30d36166bdb9dd8a727b",
-  "notas": "El estado del pago de cada pedido se lee siempre en español: por aceptar, pagado, reembolsado. Mejoras al cerrar la sesión.",
+  "version": "2.0.14",
+  "codigo": 2014,
+  "ejecucion": 52901930843,
+  "sha256": "122a7ee985ff4ce732935f8cedc72e5897ec4593e3a119c3dfdbdfa721b20dbc",
+  "notas": "Ahora puedes eliminar tu cuenta desde la app: menú, Eliminar mi cuenta. Antes de borrarla te avisa si tienes pedidos, envíos o cobros pendientes.",
   "publicar": true
 }
