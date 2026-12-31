@@ -1,6 +1,6 @@
 # Express para iPhone
 
-Vigente desde el 2026-12-30. Estado: **programado y compilado sin firma en macOS (2026-12-30); todavía no se probó en un iPhone**. Sin cuenta de Apple activa no hay TestFlight ni App Store.
+Vigente desde el 2026-12-30. Estado: **compilado y firmado para App Store en macOS (2026-12-31); todavía no se probó en un iPhone**.
 
 ## Qué hay
 
@@ -18,6 +18,8 @@ Workflow **Build Express iOS** (`.github/workflows/build-ios.yml`, macOS).
 - En un pull request que toque `ios/`, `pubspec.yaml`, `pubspec.lock` o el workflow: compila sin firmar y sin secretos.
 - A mano: compila y, si están los secretos de Apple, firma y deja el IPA como artefacto. Sube a TestFlight solo con `upload_testflight` marcado y por orden del propietario. `build_number` debe ser nuevo en cada subida.
 
+La firma la prepara `tool/ios/preparar_firma.py`: crea en cada build el perfil de App Store «Express CI …» y lo aplica solo al target Runner. No usar firma automática (pide un iPhone registrado) ni forzar `CODE_SIGN_IDENTITY` para todo el proyecto (choca con los paquetes de Swift). El `.p12` debe ir en 3DES/SHA1: macOS no importa el formato que OpenSSL 3 usa por defecto y dice «wrong password».
+
 Los complementos se resuelven con Swift Package Manager y CocoaPods. Tras la primera compilación en macOS conviene guardar en el repositorio los cambios que Flutter haga en `ios/` (`Podfile.lock`, `Package.resolved`).
 
 ## Pasos del propietario
@@ -29,6 +31,7 @@ Los complementos se resuelven con Swift Package Manager y CocoaPods. Tras la pri
    - `APP_STORE_CONNECT_ISSUER_ID`
    - `APP_STORE_CONNECT_PRIVATE_KEY` (contenido completo del `.p8`)
    - `APPLE_TEAM_ID`
+   - `IOS_DISTRIBUTION_CERT_BASE64` y `IOS_DISTRIBUTION_CERT_PASSWORD` (certificado «Apple Distribution» en `.p12`; vence el 2027-12-31)
 4. Firebase: añadir una app iOS con bundle `com.express.usuario1` y subir la clave **APNs** (`.p8`) en Cloud Messaging.
 5. Valores de esa app iOS. En GitHub: `IOS_FIREBASE_API_KEY`, `IOS_FIREBASE_APP_ID`, `IOS_FIREBASE_MESSAGING_SENDER_ID`, `IOS_FIREBASE_PROJECT_ID`, `IOS_FIREBASE_STORAGE_BUCKET`. La función `express-push-dispatch` entrega la configuración a la app: usa los secretos `FIREBASE_IOS_API_KEY` y `FIREBASE_IOS_APP_ID` (con los de Firebase ya existentes) o la busca con la cuenta de servicio. Los cambios de funciones y la migración de avisos para iPhone deben estar publicados.
 6. Supabase: activar el proveedor **Apple** con `com.express.usuario1` como Client ID y comprobar que `com.express.usuario1://login-callback/` está en las URL permitidas.
