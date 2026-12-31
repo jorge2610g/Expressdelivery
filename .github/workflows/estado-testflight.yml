@@ -1,0 +1,21 @@
+name: Estado de TestFlight
+
+# Solo lectura: dice si Apple ya procesó los builds de Express y Express Aliados.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  estado:
+    name: Consultar Apple
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tool/ios/estado_testflight.py
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}

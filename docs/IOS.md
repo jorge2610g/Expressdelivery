@@ -20,6 +20,8 @@ Workflow **Build Express iOS** (`.github/workflows/build-ios.yml`, macOS).
 
 La firma la prepara `tool/ios/preparar_firma.py`: crea en cada build el perfil de App Store «Express CI …» y lo aplica solo al target Runner. No usar firma automática (pide un iPhone registrado) ni forzar `CODE_SIGN_IDENTITY` para todo el proyecto (choca con los paquetes de Swift). El `.p12` debe ir en 3DES/SHA1: macOS no importa el formato que OpenSSL 3 usa por defecto y dice «wrong password».
 
+Sin iPhone: el workflow «Express para el simulador de iPhone» compila la app para el simulador (Mac Intel y Apple), la abre, guarda capturas y deja `Express-simulador.zip` para arrastrarlo al simulador de Xcode. «Estado de TestFlight» dice si Apple ya procesó los builds.
+
 Los complementos se resuelven con Swift Package Manager y CocoaPods. Tras la primera compilación en macOS conviene guardar en el repositorio los cambios que Flutter haga en `ios/` (`Podfile.lock`, `Package.resolved`).
 
 ## Pasos del propietario
