@@ -1,5 +1,5 @@
 {
- "huella": "ec6f7f5af85f9e7da1a88940a7c08444f313d611757106f7852a69db610fd828",
+ "huella": "68afcaf084b2367f137ea20f8b7c74dc50872c157a9b6cf5072e55141a8bb5fd",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -3111,9 +3111,12 @@
   "driver_verified_requirement_overrides_v1": [
    "driver_documents"
   ],
+  "driver_wallet_parts_v1": [
+   "wallet_transactions",
+   "wallet_withdrawal_requests"
+  ],
   "driver_withdrawable_v1": [
    "wallet_country_accounts",
-   "wallet_transactions",
    "wallet_withdrawal_requests"
   ],
   "driver_withdrawal_status_v1": [
