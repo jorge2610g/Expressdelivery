@@ -826,12 +826,13 @@ Future<String> pushPermissionState() async {
         await FirebaseMessaging.instance.getNotificationSettings();
     switch (settings.authorizationStatus) {
       case AuthorizationStatus.authorized:
-      case AuthorizationStatus.provisional:
         return 'granted';
       case AuthorizationStatus.denied:
       case AuthorizationStatus.deniedPermanently:
         return 'denied';
       case AuthorizationStatus.notDetermined:
+      // Provisional = avisos mudos en iPhone: falta pedir el permiso normal.
+      case AuthorizationStatus.provisional:
         return 'default';
     }
   } catch (error, stack) {

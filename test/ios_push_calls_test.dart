@@ -59,6 +59,14 @@ void main() {
     expect(native, contains('if (_isIOS) return false;'));
   });
 
+  test('iPhone: ZEGO no pide el permiso mudo ni se queda con los toques', () {
+    final plugin = read('third_party/zego_uikit_prebuilt_call/ios/Classes/ZegoUIKitCallPlugin.m');
+    expect(plugin, isNot(contains('requestAuthorizationWithOptions')));
+    expect(plugin, isNot(contains('center.delegate')));
+    expect(read('lib/push_notifications_native.dart'),
+        matches(RegExp(r"AuthorizationStatus\.provisional:\s+return 'default'")));
+  });
+
   test('el envío a Android no pasa por el bloque de iPhone', () {
     final fn = read('supabase/functions/express-push-dispatch/index.ts');
     final loop = fn.substring(fn.indexOf('for (const device of nativeTokens)'));

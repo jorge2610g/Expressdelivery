@@ -3,12 +3,6 @@ name: Estado de TestFlight
 # Solo lectura: dice si Apple ya procesó los builds de Express y Express Aliados.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - claude/inspiring-newton-mzraco
-    paths:
-      - tool/ios/estado_testflight.py
-      - .github/workflows/estado-testflight.yml
 
 permissions:
   contents: read

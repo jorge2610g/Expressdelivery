@@ -9,29 +9,9 @@
   instance.channel = channel;
   [registrar addMethodCallDelegate:instance channel:channel];
   
-  // 请求通知权限
-  UNUserNotificationCenter *center = [UNUserNotificationCenter currentNotificationCenter];
-  center.delegate = instance;
-  
-  // 请求所有通知权限
-  UNAuthorizationOptions options = UNAuthorizationOptionAlert |
-                                 UNAuthorizationOptionSound |
-                                 UNAuthorizationOptionBadge |
-                                 UNAuthorizationOptionProvisional;
-  
-  [center requestAuthorizationWithOptions:options
-                        completionHandler:^(BOOL granted, NSError * _Nullable error) {
-    if (granted) {
-      NSLog(@"通知权限获取成功");
-      
-      // 获取当前通知设置
-      [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings * _Nonnull settings) {
-        NSLog(@"通知设置: %@", settings);
-      }];
-    } else {
-      NSLog(@"通知权限获取失败: %@", error);
-    }
-  }];
+  // Express: aquí ZEGO pedía el permiso de avisos «provisional» (sin sonido ni
+  // pantalla bloqueada) y se quedaba con los toques. El permiso lo pide la app
+  // (`push_notifications_native.dart`) y los toques los reparte `AppDelegate`.
 }
 
 - (void)handleMethodCall:(FlutterMethodCall*)call result:(FlutterResult)result {
@@ -80,36 +60,6 @@
             result(@(YES));
         }
     }];
-}
-
-// 处理前台通知
-- (void)userNotificationCenter:(UNUserNotificationCenter *)center
-       willPresentNotification:(UNNotification *)notification
-         withCompletionHandler:(void (^)(UNNotificationPresentationOptions options))completionHandler {
-    // 在前台也显示通知
-    completionHandler(UNNotificationPresentationOptionBanner | 
-                     UNNotificationPresentationOptionSound | 
-                     UNNotificationPresentationOptionBadge |
-                     UNNotificationPresentationOptionList);
-}
-
-// 处理通知点击事件
-- (void)userNotificationCenter:(UNUserNotificationCenter *)center
-didReceiveNotificationResponse:(UNNotificationResponse *)response
-         withCompletionHandler:(void (^)(void))completionHandler {
-    NSDictionary *userInfo = response.notification.request.content.userInfo;
-    NSString *notificationId = userInfo[@"notificationId"];
-    
-    // 通知Flutter层，使用与Android相同的方法名和参数格式
-    NSDictionary *arguments = @{
-        @"notification_id": @([notificationId integerValue])
-    };
-    
-    dispatch_async(dispatch_get_main_queue(), ^{
-        [self.channel invokeMethod:@"onNormalNotificationClicked" arguments:arguments];
-    });
-    
-    completionHandler();
 }
 
 - (void)activeAudioByCallKit {
