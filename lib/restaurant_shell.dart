@@ -287,6 +287,7 @@ class RestaurantPortalShell extends StatelessWidget {
     required this.service,
     required this.access,
     required this.onLogout,
+    this.onAccountDeleted,
     this.debugState,
     this.debugOrders,
     this.debugSection,
@@ -310,6 +311,9 @@ class RestaurantPortalShell extends StatelessWidget {
   final ExpressService service;
   final List<Map<String, dynamic>> access;
   final Future<void> Function() onLogout;
+
+  /// Salida tras eliminar la cuenta; sin ella se usa [onLogout].
+  final Future<void> Function()? onAccountDeleted;
 
   // El tema va aquí para que lo hereden también las ventanas y la app Android,
   // que abre el portal desde su propio `MaterialApp`.
@@ -1433,8 +1437,11 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
                   () => showMerchantPasswordDialog(context)),
               _sideAction(Icons.info_outline, 'Política de privacidad', _navyMuted,
                   () => openMerchantAccountPage(context, kMerchantPrivacyUrl)),
-              _sideAction(Icons.delete_outline_rounded, 'Eliminar mi cuenta', _navyMuted,
-                  () => showMerchantDeleteAccountDialog(context)),
+              // Con el acceso temporal de administrador no se elimina la cuenta de nadie.
+              if (_adminUntil == null)
+                _sideAction(Icons.delete_outline_rounded, 'Eliminar mi cuenta', _navyMuted,
+                    () => showMerchantAccountDeletion(context,
+                        onDeleted: _shell.onAccountDeleted ?? _shell.onLogout)),
               _sideAction(Icons.logout_rounded, 'Cerrar sesión', const Color(0xFFFCA5A5), _shell.onLogout),
             ]),
           ),
