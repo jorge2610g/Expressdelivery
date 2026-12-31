@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'core/session_closed_guard.dart';
 import 'core/supabase_client.dart';
+import 'design/express_skeleton.dart';
 
 /// Páginas de Express Aliados en la web (`web/aliados/`). Son las mismas que declara Google Play.
 final Uri kMerchantPrivacyUrl = Uri.parse(
@@ -311,7 +312,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
     if (_error != null)
       Text(_error!)
     else
-      const Center(child: CircularProgressIndicator()),
+      const ExpressSkeleton.inline(ExpressSkeletonKind.list, count: 2),
   ];
 
   List<Widget> _result(bool blocked) {
