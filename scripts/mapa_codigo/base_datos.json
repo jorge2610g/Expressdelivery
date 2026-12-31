@@ -1,5 +1,5 @@
 {
- "huella": "a1c13877d3faf0cd6abbb17352916fe8f19e75ba30b43972d9418a2f1601667e",
+ "huella": "46fdd23cfc8fe378a901c87b72f420460124da05d03bb4f36cfe9f1faf347a59",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -1236,6 +1236,9 @@
    "partner_organizations",
    "users"
   ],
+  "admin_partner_operator_logo_v1": [
+   "partner_organizations"
+  ],
   "admin_partner_payment_list": [
    "driver_subscription_payments",
    "users"
@@ -1935,6 +1938,21 @@
    "wallet_country_accounts",
    "wallet_topup_requests",
    "wallet_withdrawal_requests"
+  ],
+  "admin_zone_any_v1": [
+   "admin_permission_catalog",
+   "admin_users",
+   "driver_profiles",
+   "driver_zone_extra_demand_events",
+   "driver_zone_extra_places",
+   "fare_rules",
+   "fare_special_zones",
+   "fare_time_rules",
+   "partner_organizations",
+   "partner_settlements",
+   "service_catalog",
+   "service_zones",
+   "zone_service_catalog_base"
   ],
   "admin_zone_cancellation_fee_get": [
    "cancellation_fee_debts",
