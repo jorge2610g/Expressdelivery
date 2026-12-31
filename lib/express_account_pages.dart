@@ -1,3 +1,4 @@
+import 'parcel_wording.dart';
 import 'dart:math' show max, min;
 
 import 'design/express_skeleton.dart';
@@ -614,7 +615,9 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
           if (pickupPoint != null && destinationPoint != null) ...[
             const SizedBox(height: 18),
             Text(
-              isParcel ? 'Mapa del envío' : 'Mapa del viaje',
+              isParcel
+                  ? 'Mapa del ${widget.driver ? 'envío' : parcelNoun(currency: route['currency'])}'
+                  : 'Mapa del viaje',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 10),
@@ -710,14 +713,20 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
             DeliveryPhotoCard.trip(id),
           const SizedBox(height: 22),
           Text(
-            isParcel ? 'Detalles del envío' : 'Detalles del viaje',
+            isParcel
+                ? 'Detalles del ${widget.driver ? 'envío' : parcelNoun(currency: route['currency'])}'
+                : 'Detalles del viaje',
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 10),
           _HubCard(
             child: Column(
               children: [
-                _DetailTableRow(label: isParcel ? 'Código de envío' : 'Código de viaje', value: code),
+                _DetailTableRow(
+                    label: isParcel
+                        ? 'Código de ${widget.driver ? 'envío' : parcelNoun(currency: route['currency'])}'
+                        : 'Código de viaje',
+                    value: code),
                 if (distance != null)
                   _DetailTableRow(
                     label: 'Distancia',
@@ -783,7 +792,9 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
           if (!widget.driver && entry.trip && status == 'completed' &&
               !rideIsAgreed(route)) ...[
             _TripDetailActions(
-              repeatLabel: isParcel ? 'Repetir envío' : 'Repetir viaje',
+              repeatLabel: isParcel
+                  ? 'Repetir ${parcelNoun(currency: route['currency'])}'
+                  : 'Repetir viaje',
               onReceipt: () => _showReceipt(
                 code: code,
                 date: _hubDate(entry.data['completed_at'] ?? entry.data['created_at']),

@@ -1,3 +1,5 @@
+import 'parcel_wording.dart';
+import 'pasted_location.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -346,6 +348,13 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
   // devolvía nada. Si no hay resultados con el número, se busca la calle sola y
   // se le deja el número que escribió el usuario.
   Future<List<_PlaceSuggestion>> _fetchSuggestions(String query) async {
+    // Plus Code, coordenadas o enlace: un solo punto, y si no está en la zona se dice.
+    if (parsePastedLocation(query, reference: selected ?? widget.zoneCenter) !=
+        null) {
+      final found = await _mapboxSuggestions(query);
+      if (found.isEmpty) throw const _PastedOutsideZone();
+      return found;
+    }
     final direct = await _photonSuggestions(query);
     if (direct.isNotEmpty) return direct;
     final match = RegExp(
@@ -536,6 +545,9 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
           : _mapboxSuggestions(query, typedNumber: typedNumber);
 
   String _friendlyLocationError(Object error) {
+    if (error is _PastedOutsideZone) {
+      return 'Ese punto está fuera de la zona de servicio.';
+    }
     final raw = error.toString().replaceFirst('Exception: ', '').trim();
     if (raw.contains('TimeoutException')) {
       return 'La búsqueda de direcciones tardó demasiado. Intenta otra vez.';
@@ -853,7 +865,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                 ? 'Fija el punto de recogida'
                 : 'Fija el punto de encuentro';
     final emptyText = widget.parcel
-        ? '¿A dónde enviamos?'
+        ? parcelWhereTo()
         : destinationMode
             ? '¿A dónde vas?'
             : widget.parcelPickup
@@ -2026,7 +2038,7 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                               ),
                               child: Text(widget.confirmText ??
                                   (parcel
-                                      ? 'Solicitar envío'
+                                      ? 'Solicitar ${parcelNoun()}'
                                       : 'Confirma el inicio de viaje')),
                             ),
                           ),
@@ -2328,7 +2340,7 @@ class _PlanTripSheetState extends State<_PlanTripSheet> {
       decoration: InputDecoration(
         hintText: origin
             ? (widget.parcel ? '¿Dónde retiramos?' : '¿Dónde te recogemos?')
-            : (widget.parcel ? '¿A dónde enviamos?' : '¿A dónde vas?'),
+            : (widget.parcel ? parcelWhereTo() : '¿A dónde vas?'),
         hintStyle: TextStyle(color: PassengerPalette.muted(context)),
         isDense: true,
         filled: true,
@@ -2504,7 +2516,7 @@ class _PlanTripSheetState extends State<_PlanTripSheet> {
                       widget.singleField
                           ? 'Buscar dirección'
                           : widget.parcel
-                              ? 'Planifica tu envío'
+                              ? 'Planifica tu ${parcelNoun()}'
                               : 'Planifica tu viaje',
                       style: TextStyle(
                         fontSize: 19,
@@ -2611,4 +2623,9 @@ class _PlanTripSheetState extends State<_PlanTripSheet> {
       ),
     );
   }
+}
+
+/// Se pegó un punto (código o coordenadas) que cae fuera de la zona.
+class _PastedOutsideZone implements Exception {
+  const _PastedOutsideZone();
 }

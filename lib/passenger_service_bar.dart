@@ -1,3 +1,4 @@
+import 'parcel_wording.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
@@ -18,6 +19,11 @@ const Map<String, String> passengerServiceBarLabels = {
   'delivery': 'Envíos',
   'markets': 'Súper',
 };
+
+/// Nombre de un servicio tal como se muestra: en Panamá «Envíos» es «Mandados».
+String? passengerServiceBarLabel(String? key) => key == 'delivery'
+    ? parcelNounsCap()
+    : passengerServiceBarLabels[key];
 
 /// Resultado puro de «qué servicios están en Muy pronto y cuál es el inicial».
 class PassengerServiceBarState {

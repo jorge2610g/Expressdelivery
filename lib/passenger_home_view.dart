@@ -1,3 +1,4 @@
+import 'parcel_wording.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
@@ -267,7 +268,7 @@ class PassengerHomeView extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        _onlyParcels ? '¿A dónde enviamos?' : '¿A dónde vas?',
+                        _onlyParcels ? parcelWhereTo() : '¿A dónde vas?',
                         maxLines: 1,
                         style: TextStyle(
                           fontSize: 18,
@@ -399,7 +400,7 @@ class PassengerHomeView extends StatelessWidget {
       );
 
   Widget _tile(BuildContext context, String key) {
-    final name = passengerServiceBarLabels[key] ?? key;
+    final name = passengerServiceBarLabel(key) ?? key;
     return Semantics(
       button: true,
       label: name,
@@ -422,7 +423,7 @@ class PassengerHomeView extends StatelessWidget {
   }
 
   Widget _soonTile(BuildContext context, String key) {
-    final name = passengerServiceBarLabels[key] ?? key;
+    final name = passengerServiceBarLabel(key) ?? key;
     return Semantics(
       key: ValueKey('passenger-soon-$key'),
       enabled: false,

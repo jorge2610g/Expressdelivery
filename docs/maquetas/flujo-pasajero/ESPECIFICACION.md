@@ -1141,3 +1141,26 @@ Aprobado por el propietario. Pasos «Lejos 1 a 4» de la maqueta (`generador/lej
 
 La barra inferior sigue visible (desde Perfil se puede pasar a modo conductor) y con un viaje, envío o pedido abierto la pantalla no lo tapa. La regla la decide el servidor: aceptación guardada, viaje asignado o en camino, dentro de los minutos avisados más 3 y conductor avanzando.
 
+## Panamá: mandado (2026-12-31)
+
+En Panamá el pasajero lee «mandado» donde en el resto lee «envío». Manda la moneda del viaje (USD = Panamá; CLP y BOB, no) y, sin viaje, el país de la zona que se está viendo. No cambian las pantallas del conductor ni del comercio, ni el «envío» (costo de reparto) de Restaurante y Súper.
+
+| Resto | Panamá |
+|---|---|
+| Envíos / Envío | Mandados / Mandado |
+| ¿A dónde enviamos? | ¿A dónde lo llevamos? |
+| Antes de enviar tu paquete | Antes de hacer tu mandado |
+| Qué puedes enviar | Qué puedes mandar |
+| Está prohibido enviar | Está prohibido mandar |
+| Solicitar envío / Planifica tu envío / Cancelar envío | Solicitar mandado / Planifica tu mandado / Cancelar mandado |
+| Chat, mapa, detalles, código, total y «Repetir» del envío | lo mismo, «del mandado» / «Repetir mandado» |
+| Gracias por enviar con Express | Gracias por pedir tu mandado en Express |
+
+## Pegar código o coordenadas (2026-12-31)
+
+Los buscadores de dirección reconocen un texto pegado y muestran un único resultado, con la dirección de ese punto o, si no se conoce, el texto pegado. El campo se ve igual.
+
+- Plus Code completo («66WV9HRF+P9») o corto («9HRF+P9 David»), este último completado con el punto que se está viendo.
+- Coordenadas («8.391813, -82.426563»), con al menos 3 decimales.
+- Enlaces largos de Google Maps; los cortos no.
+- En «Planifica tu viaje», si el punto cae fuera de la zona: «Ese punto está fuera de la zona de servicio.».

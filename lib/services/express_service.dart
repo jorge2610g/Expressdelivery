@@ -1,3 +1,4 @@
+import '../parcel_wording.dart';
 import 'dart:async';
 import '../local_store_link.dart';
 import 'dart:typed_data';
@@ -982,6 +983,7 @@ class ExpressService {
 
   /// Descarta el estado precargado en memoria de la cuenta anterior.
   static void forgetPreloadedPassengerState() {
+    ExpressParcelWording.forget();
     focusedRideRequestId = null;
     _preloadedPassengerUserId = null;
     _preloadedPassengerHomeState = null;
@@ -2049,14 +2051,14 @@ class ExpressService {
     }
     if (serviceMode == 'parcel' &&
         !const {'moto','auto','carga'}.contains(parcelKind)) {
-      throw StateError('Selecciona Moto, Auto o Carga para el envío.');
+      throw StateError('Selecciona Moto, Auto o Carga para el ${parcelNoun()}.');
     }
     if (serviceMode == 'parcel' && (
         senderName?.trim().isEmpty != false ||
         senderPhone?.trim().isEmpty != false ||
         recipientName?.trim().isEmpty != false ||
         recipientPhone?.trim().isEmpty != false)) {
-      throw StateError('Completa remitente y destinatario del envío.');
+      throw StateError('Completa remitente y destinatario del ${parcelNoun()}.');
     }
     final settings = await appSettings(forceRefresh: true);
     Map<String, dynamic>? operationalContext;
@@ -3436,7 +3438,14 @@ class ExpressService {
       }());
     }
 
-    if (value is Map) return Map<String, dynamic>.from(value);
+    if (value is Map) {
+      // Con persistencia es la zona en la que el pasajero está pidiendo; las
+      // consultas de paso (otro punto, cambio de país) no cambian los textos.
+      if (persistZone && audience == 'passenger') {
+        ExpressParcelWording.seeZone(value);
+      }
+      return Map<String, dynamic>.from(value);
+    }
     return <String, dynamic>{
       'inside_coverage': false,
       'zone': null,

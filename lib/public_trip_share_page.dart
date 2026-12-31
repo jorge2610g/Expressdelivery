@@ -1,3 +1,4 @@
+import 'parcel_wording.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -472,6 +473,9 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
     final status = data['status']?.toString() ?? '';
     final merchant = data['merchant_name']?.toString().trim() ?? '';
     final recipient = data['recipient_name']?.toString().trim() ?? '';
+    // Página sin sesión: el país lo dice la moneda del envío.
+    final noun = parcelNoun(currency: data['currency']);
+    final nounCap = parcelNounCap(currency: data['currency']);
     final cancelled = status == 'cancelled';
     final delivered = status == 'completed';
     final active = data['active'] == true;
@@ -482,7 +486,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
       _ => 0,
     };
     final title = cancelled
-        ? 'Este envío fue cancelado'
+        ? 'Este $noun fue cancelado'
         : const [
             'El repartidor va a recoger tu paquete',
             'El repartidor está recogiendo tu paquete',
@@ -535,7 +539,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
           const SizedBox(width: 10),
           Flexible(
             child: Text(
-              merchant.isEmpty ? 'Tu envío' : 'Envío de $merchant',
+              merchant.isEmpty ? 'Tu $noun' : '$nounCap de $merchant',
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -637,7 +641,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
               value: destination['address']?.toString() ?? '',
             ),
             const SizedBox(height: 12),
-            _downloadCard('Tus envíos, más rápidos en Express'),
+            _downloadCard('Tus ${noun}s, más rápidos en Express'),
             const SizedBox(height: 18),
             const Text(
               'Este enlace es temporal: deja de mostrar la ubicación cuando el paquete se entrega.',

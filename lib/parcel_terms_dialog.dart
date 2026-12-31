@@ -1,3 +1,4 @@
+import 'parcel_wording.dart';
 import 'package:flutter/material.dart';
 
 import 'design/express_tokens.dart';
@@ -29,6 +30,7 @@ class _ParcelTermsDialogState extends State<ParcelTermsDialog> {
   @override
   Widget build(BuildContext context) {
     final dark = _P.isDark(context);
+    final panama = ExpressParcelWording.isPanama();
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       backgroundColor: _P.surface(context),
@@ -45,7 +47,9 @@ class _ParcelTermsDialogState extends State<ParcelTermsDialog> {
               Semantics(
                 header: true,
                 child: Text(
-                  'Antes de enviar tu paquete',
+                  panama
+                      ? 'Antes de hacer tu mandado'
+                      : 'Antes de enviar tu paquete',
                   style: ExpressType.title.copyWith(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
@@ -60,16 +64,18 @@ class _ParcelTermsDialogState extends State<ParcelTermsDialog> {
                     'fácil de cargar.',
               ),
               Divider(height: 1, color: _P.border(context)),
-              const _Rule(
+              _Rule(
                 icon: Icons.description_outlined,
-                title: 'Qué puedes enviar',
+                title: panama ? 'Qué puedes mandar' : 'Qué puedes enviar',
                 text: 'Documentos, llaves, ropa o una caja pequeña bien '
                     'cerrada.',
               ),
               Divider(height: 1, color: _P.border(context)),
-              const _Rule(
+              _Rule(
                 icon: Icons.block_rounded,
-                title: 'Está prohibido enviar',
+                title: panama
+                    ? 'Está prohibido mandar'
+                    : 'Está prohibido enviar',
                 text: 'Drogas, armas, explosivos, productos inflamables o '
                     'cualquier cosa ilegal.',
                 forbidden: true,

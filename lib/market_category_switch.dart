@@ -67,7 +67,7 @@ class MarketCategorySwitch extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    passengerServiceBarLabels[key] ?? key,
+                    passengerServiceBarLabel(key) ?? key,
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: active ? FontWeight.w800 : FontWeight.w600,

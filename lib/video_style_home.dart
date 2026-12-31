@@ -1,3 +1,4 @@
+import 'parcel_wording.dart';
 import 'zone_services_live.dart';
 import 'far_driver_dialogs.dart';
 import 'coupon_payment_policy.dart';
@@ -2462,7 +2463,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           subtitle = 'El paquete va en camino al destinatario.';
           break;
         case 'emergency':
-          title = 'Alerta en tu envío';
+          title = 'Alerta en tu ${parcelNoun(currency: ExpressParcelWording.currencyOf(trip))}';
           subtitle = 'Se registró una alerta relacionada con el paquete.';
           break;
       }
@@ -6454,8 +6455,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         parcelRecipientName.text.trim().isEmpty ||
         parcelRecipientPhone.text.trim().isEmpty ||
         parcelPhotosUploading)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Completa remitente y destinatario para el envío.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Completa remitente y destinatario para el ${parcelNoun()}.')));
       return;
     }
     final originalPickup = pickup;
@@ -7575,7 +7576,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               builder: (_) => ServiceChatPage(
                 service: data.service,
                 title: _expressIsParcelTrip(trip)
-                    ? 'Chat del envío' : 'Chat del viaje',
+                    ? 'Chat del ${parcelNoun(currency: ExpressParcelWording.currencyOf(trip))}'
+                    : 'Chat del viaje',
                 tripId: activeId!,
               ),
             ),
@@ -9126,7 +9128,8 @@ class _PassengerBottomPanel extends StatelessWidget {
                 builder: (_) => ServiceChatPage(
                   service: data.service,
                   title: _expressIsParcelTrip(data.activeTrip!)
-                       ? 'Chat del envío' : 'Chat del viaje',
+                       ? 'Chat del ${parcelNoun(currency: ExpressParcelWording.currencyOf(data.activeTrip))}'
+                       : 'Chat del viaje',
                   tripId: data.activeTrip!['id'].toString(),
                 ),
               ),
@@ -18826,7 +18829,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
   }
 
   String get selectedLabel => serviceType == 'delivery'
-      ? 'Envíos'
+      ? parcelNounsCap()
       : (selectedService['name']?.toString() ?? 'Express');
 
   bool get selectedAvailable => serviceType == 'delivery'
@@ -19458,7 +19461,7 @@ class _ReservedScheduledRideCard extends StatelessWidget {
             ),
             icon: const Icon(Icons.close_rounded, size: 19),
             label: Text(ride['service_mode'] == 'parcel'
-                ? 'Cancelar envío'
+                ? 'Cancelar ${parcelNoun(currency: ride['currency'])}'
                 : 'Cancelar viaje programado'),
           ),
         ),
@@ -19601,7 +19604,9 @@ class _ScheduledRideCard extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      parcel ? 'Envío programado' : 'Viaje programado',
+                      parcel
+                          ? '${parcelNounCap(currency: ride['currency'])} programado'
+                          : 'Viaje programado',
                       style: const TextStyle(
                         color: PassengerPalette.ink,
                         fontSize: 19,
@@ -19633,7 +19638,7 @@ class _ScheduledRideCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 (parcel
-                        ? 'Los repartidores recibirán tu envío '
+                        ? 'Los repartidores recibirán tu ${parcelNoun(currency: ride['currency'])} '
                         : 'Los conductores recibirán tu viaje ') +
                     expressScheduledPublishLeadMinutes.toString() +
                     ' minutos antes de la hora programada.',
@@ -19660,7 +19665,7 @@ class _ScheduledRideCard extends StatelessWidget {
             ),
             icon: const Icon(Icons.close_rounded, size: 19),
             label: Text(ride['service_mode'] == 'parcel'
-                ? 'Cancelar envío'
+                ? 'Cancelar ${parcelNoun(currency: ride['currency'])}'
                 : 'Cancelar viaje programado'),
           ),
         ),
@@ -19907,7 +19912,7 @@ class _SearchRoundDecisionDialogState
       icon: Icons.radar_rounded,
       title: '¿Seguimos buscando?',
       subtitle: 'Seguimos buscando un conductor para tu '
-          '${widget.isParcel ? 'envío' : 'viaje'}. '
+          '${widget.isParcel ? parcelNoun() : 'viaje'}. '
           'Puedes ampliar la búsqueda por 3 minutos'
           '${widget.currentFare == null ? ' ' : ', mejorar tu oferta '}'
           'o cancelar.',
@@ -22781,7 +22786,8 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
           break;
         case 'in_progress':
           headline = 'Paquete en camino';
-          supporting = 'Tu envío se dirige al destinatario';
+          supporting =
+              'Tu ${parcelNoun(currency: ExpressParcelWording.currencyOf(trip))} se dirige al destinatario';
           break;
         default:
           headline = 'Repartidor asignado';
@@ -23189,7 +23195,9 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                   shape: const StadiumBorder(),
                 ),
                 child: Text(
-                  isParcel ? 'Cancelar envío' : 'Cancelar viaje',
+                  isParcel
+                      ? 'Cancelar ${parcelNoun(currency: ExpressParcelWording.currencyOf(trip))}'
+                      : 'Cancelar viaje',
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),

@@ -27,7 +27,10 @@ void main() {
 
   test('Envíos pregunta a dónde se envía', () {
     final picker = File('lib/location_picker.dart').readAsStringSync();
-    expect(picker, contains("'¿A dónde enviamos?'"));
+    expect(picker, contains('parcelWhereTo()'));
+    // La frase por país está en parcel_wording («¿A dónde lo llevamos?» en Panamá).
+    expect(File('lib/parcel_wording.dart').readAsStringSync(),
+        contains("'¿A dónde enviamos?'"));
     expect(home, contains("title: serviceType == 'delivery'"));
   });
 }
