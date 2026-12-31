@@ -1,5 +1,5 @@
 {
- "huella": "68afcaf084b2367f137ea20f8b7c74dc50872c157a9b6cf5072e55141a8bb5fd",
+ "huella": "4e600d659898e4c5d572c7c90da4f3e6fb2f8d40d5c781a17155eabe3567ec16",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -4924,6 +4924,9 @@
    "trips"
   ],
   "passenger_cancellation_fee_due_v1": [
+   "trips"
+  ],
+  "passenger_cancellation_free_at_v1": [
    "trips"
   ],
   "passenger_extra_trip_status_v1": [
