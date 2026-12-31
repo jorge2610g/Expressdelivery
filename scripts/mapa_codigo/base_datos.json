@@ -1,5 +1,5 @@
 {
- "huella": "46fdd23cfc8fe378a901c87b72f420460124da05d03bb4f36cfe9f1faf347a59",
+ "huella": "ec6f7f5af85f9e7da1a88940a7c08444f313d611757106f7852a69db610fd828",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -1760,6 +1760,12 @@
    "ride_requests",
    "trips",
    "users"
+  ],
+  "admin_tutorial_operator_v1": [
+   "admin_users"
+  ],
+  "admin_tutorial_path_used_v1": [
+   "driver_tutorials"
   ],
   "admin_update_driver_priority_settings": [
    "driver_priority_settings"
