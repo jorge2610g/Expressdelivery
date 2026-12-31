@@ -84,7 +84,7 @@ Pedido por el propietario el 2026-12-26. Este documento es para la sesión que l
 - `settle_driver_benefit_referrals` paga al que refirió un porcentaje de `commission_amount`: hoy es 0 y con esto empezaría a pagar. Se ejecuta con el monto que haya en ese momento; decidirlo y probarlo.
 - El cobro debe ser **único por viaje** (referencia única o índice), aunque el pago se reintente o cambie de estado. Con pago por billetera, mixto, efectivo y QR del conductor.
 - En Producción, cada movimiento lleva también `mirror_legacy_wallet_delta`.
-- Retiros: igual que hoy. Lo que Express pone por el cupón se puede retirar; las recargas y los adicionales, no. `driver_withdrawable_v1` y `driver_zone_extra_unspent_v1`: comprobar que la comisión no vuelva retirable una recarga ni un adicional.
+- Retiros: igual que hoy. Lo que Express pone por el cupón se puede retirar; las recargas y los adicionales, no. `driver_withdrawable_v1` y `driver_wallet_parts_v1`: comprobar que la comisión no vuelva retirable una recarga ni un adicional.
 - Primero se acredita el cupón y el adicional, y después se cobra la comisión.
 
 ## 5. App del conductor (Expressdelivery)
