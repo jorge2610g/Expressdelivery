@@ -1,5 +1,5 @@
 {
- "huella": "e6e11c12cc2dc94535d7217adb32b030a1fdf0dae3d32787e6e13044eb834363",
+ "huella": "a1c13877d3faf0cd6abbb17352916fe8f19e75ba30b43972d9418a2f1601667e",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -148,6 +148,12 @@
    "native_push_tokens",
    "trips",
    "users"
+  ],
+  "admin_banner_money_check_v1": [
+   "passenger_landing_banners"
+  ],
+  "admin_banner_operator_upload_v1": [
+   "admin_users"
   ],
   "admin_benefit_program_list": [
    "benefit_driver_challenge_awards",
