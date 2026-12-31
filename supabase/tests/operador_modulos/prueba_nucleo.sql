@@ -1,0 +1,14 @@
+select t.permisos('marketplace.view');
+select t.como('operador');
+select t.negado($$select public.admin_zone_scope_v1('marketplace.view', null)$$, 'la ayuda no es pública');
+reset role;
+update public.admin_operator_module_capabilities set runtime_ready = true where module_key='marketplace';
+select set_config('request.jwt.claim.sub', t.id('operador')::text, false);
+select t.ok(public.admin_zone_scope_v1('marketplace.view', null) = t.id('david'), 'zona propia');
+select t.negado(format('select public.admin_zone_scope_v1(%L,%L)','marketplace.view', t.id('otra')), 'otra ciudad');
+select t.negado($$select public.admin_zone_scope_v1('marketplace.view', null, 'preview')$$, 'prueba');
+select t.negado($$select public.admin_zone_scope_v1('marketplace.edit', null)$$, 'sin permiso');
+select t.negado($$select public.admin_zone_require_v1('marketplace.view', null)$$, 'registro sin ciudad');
+select set_config('request.jwt.claim.sub', t.id('principal')::text, false);
+select t.ok(public.admin_zone_scope_v1('marketplace.edit', null) is null, 'principal igual');
+select public.admin_zone_require_v1('marketplace.edit', null);

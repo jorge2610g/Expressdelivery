@@ -1,5 +1,5 @@
 {
- "huella": "2b4db28c3579abd2a6d76e1df2b954247c688e4c029ab6ef06d773d23a7f2594",
+ "huella": "ec6f7f5af85f9e7da1a88940a7c08444f313d611757106f7852a69db610fd828",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -148,6 +148,12 @@
    "native_push_tokens",
    "trips",
    "users"
+  ],
+  "admin_banner_money_check_v1": [
+   "passenger_landing_banners"
+  ],
+  "admin_banner_operator_upload_v1": [
+   "admin_users"
   ],
   "admin_benefit_program_list": [
    "benefit_driver_challenge_awards",
@@ -938,10 +944,20 @@
    "marketplace_merchant_users",
    "users"
   ],
+  "admin_marketplace_merchant_zone_v1": [
+   "marketplace_demo_restaurants",
+   "marketplace_merchants"
+  ],
   "admin_marketplace_open_orders_v1": [
    "marketplace_express_payouts",
    "marketplace_merchants",
    "service_zones"
+  ],
+  "admin_marketplace_operator_file_v1": [
+   "marketplace_merchant_applications",
+   "marketplace_merchant_requirement_submissions",
+   "marketplace_orders",
+   "marketplace_weekly_cuts"
   ],
   "admin_marketplace_phase2_state": [
    "marketplace_merchants",
@@ -1219,6 +1235,9 @@
   "admin_partner_member_list": [
    "partner_organizations",
    "users"
+  ],
+  "admin_partner_operator_logo_v1": [
+   "partner_organizations"
   ],
   "admin_partner_payment_list": [
    "driver_subscription_payments",
@@ -1742,6 +1761,12 @@
    "trips",
    "users"
   ],
+  "admin_tutorial_operator_v1": [
+   "admin_users"
+  ],
+  "admin_tutorial_path_used_v1": [
+   "driver_tutorials"
+  ],
   "admin_update_driver_priority_settings": [
    "driver_priority_settings"
   ],
@@ -1920,6 +1945,21 @@
    "wallet_topup_requests",
    "wallet_withdrawal_requests"
   ],
+  "admin_zone_any_v1": [
+   "admin_permission_catalog",
+   "admin_users",
+   "driver_profiles",
+   "driver_zone_extra_demand_events",
+   "driver_zone_extra_places",
+   "fare_rules",
+   "fare_special_zones",
+   "fare_time_rules",
+   "partner_organizations",
+   "partner_settlements",
+   "service_catalog",
+   "service_zones",
+   "zone_service_catalog_base"
+  ],
   "admin_zone_cancellation_fee_get": [
    "cancellation_fee_debts",
    "service_zones",
@@ -2002,6 +2042,10 @@
   "admin_zone_polygon_list": [
    "service_zone_polygons",
    "service_zones"
+  ],
+  "admin_zone_scope_v1": [
+   "admin_users",
+   "users"
   ],
   "admin_zone_service_list": [
    "service_catalog",
