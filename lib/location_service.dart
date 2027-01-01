@@ -283,6 +283,10 @@ class ExpressLocationService {
     return null;
   }
 
+  /// Entró sin dar la ubicación: nada la vuelve a pedir solo. Lo quita
+  /// «Detectar mi ubicación».
+  static bool enteredWithoutLocation = false;
+
   /// Low-cost location for non-tracking flows. A recent local fix wins; only
   /// when it is stale do we ask the OS for one balanced-power position.
   Future<Position?> passivePosition({
@@ -292,6 +296,13 @@ class ExpressLocationService {
     if (cached != null) return cached;
 
     try {
+      if (enteredWithoutLocation) {
+        final permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied ||
+            permission == LocationPermission.deniedForever) {
+          return fallbackPosition();
+        }
+      }
       await _ensureLocationAccess();
       final fresh = await Geolocator.getCurrentPosition(
         locationSettings: _passiveFixSettings(),

@@ -17,7 +17,8 @@ import 'far_driver_dialogs.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart' show Position;
+import 'package:geolocator/geolocator.dart'
+    show Geolocator, LocationPermission, Position;
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -1378,7 +1379,44 @@ class _CustomerShellState extends State<_CustomerShell> {
     };
   }
 
+  /// Botón «Detectar mi ubicación»: con el permiso bloqueado el teléfono ya no
+  /// lo pregunta, así que abre los ajustes.
+  Future<void> _detectPassengerLocation() async {
+    ExpressLocationService.enteredWithoutLocation = false;
+    if (!kIsWeb) {
+      try {
+        if (await Geolocator.checkPermission() ==
+            LocationPermission.deniedForever) {
+          ExpressLocationService.enteredWithoutLocation = true;
+          await Geolocator.openAppSettings();
+          return;
+        }
+        if (!await Geolocator.isLocationServiceEnabled()) {
+          await Geolocator.openLocationSettings();
+          return;
+        }
+      } catch (_) {
+        // Sin respuesta del teléfono se intenta detectar igual.
+      }
+    }
+    if (mounted) _reloadPassengerLanding();
+  }
+
   Future<void> _choosePassengerLocationManually() async {
+    // Sin ubicación, el mapa se abre en la última ciudad de la cuenta.
+    Map<String, dynamic> city = const {};
+    if (passengerLandingLatitude == null) {
+      try {
+        city = await widget.service
+            .currentOperatingContext()
+            .timeout(const Duration(seconds: 4));
+      } catch (_) {
+        // Sin ciudad se abre donde siempre.
+      }
+      if (!mounted) return;
+    }
+    final cityLatitude = double.tryParse('${city['center_latitude']}');
+    final cityLongitude = double.tryParse('${city['center_longitude']}');
     final picked = await Navigator.push<PickedLocation>(
       context,
       MaterialPageRoute(
@@ -1387,6 +1425,10 @@ class _CustomerShellState extends State<_CustomerShell> {
           initialLabel: 'Selecciona dónde te encuentras',
           initialLatitude: passengerLandingLatitude,
           initialLongitude: passengerLandingLongitude,
+          countryCode: city['country_code']?.toString(),
+          zoneCenter: cityLatitude == null || cityLongitude == null
+              ? null
+              : LatLng(cityLatitude, cityLongitude),
         ),
       ),
     );
@@ -1925,7 +1967,7 @@ class _CustomerShellState extends State<_CustomerShell> {
         if (data['location_unavailable'] == true) {
           return _PassengerLocationRequired(
             timedOut: data['location_timeout'] == true,
-            onRetry: _reloadPassengerLanding,
+            onRetry: () => unawaited(_detectPassengerLocation()),
             onChooseManual: _choosePassengerLocationManually,
           );
         }
@@ -2243,7 +2285,7 @@ class _PassengerLocationRequired extends StatelessWidget {
                 Text(
                   timedOut
                       ? 'La ubicación tardó demasiado'
-                      : 'Necesitamos tu ubicación actual',
+                      : '¿Dónde estás?',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 19,
@@ -2254,7 +2296,7 @@ class _PassengerLocationRequired extends StatelessWidget {
                 Text(
                   timedOut
                       ? 'No te dejaremos atrapado en la carga. Vuelve a intentar o selecciona tu ubicación en el mapa.'
-                      : 'Express usa el GPS para mostrar la ciudad correcta, moneda, precios, billetera, métodos de pago y conductores disponibles.',
+                      : 'Elige tu ubicación en el mapa para ver los servicios y precios de tu ciudad. También puedes activar el GPS para detectarla.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: _muted, height: 1.4),
                 ),

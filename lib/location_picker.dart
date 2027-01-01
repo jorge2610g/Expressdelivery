@@ -846,7 +846,10 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
   @override
   Widget build(BuildContext context) {
     final initialCenter =
-        selected ?? centerHint ?? const LatLng(-14.8333, -64.9000);
+        selected ??
+        centerHint ??
+        widget.zoneCenter ??
+        const LatLng(-14.8333, -64.9000);
     final inheritedBrightness = Theme.of(context).brightness;
     final darkMap = inheritedBrightness == Brightness.dark ||
         MediaQuery.platformBrightnessOf(context) == Brightness.dark;

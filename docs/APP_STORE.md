@@ -18,7 +18,7 @@ La clave de la cuenta de prueba se escribe solo en App Store Connect, nunca en e
 
 ## Antes de enviarla
 
-1. **Entrar sin dar la ubicación.** `lib/startup_permission_gate.dart` no deja pasar a quien niega el permiso. Apple suele rechazarlo (guía 5.1.1): tiene que poder entrar y escribir su dirección.
+1. **Entrar sin dar la ubicación:** hecho en el código (2027-01-01); va en el próximo build de iPhone.
 2. **Revisor en Estados Unidos.** Comprobar con una cuenta de Prueba qué se ve con la ubicación fuera de Trinidad e Iquique. Si no puede pedir, Apple no puede revisar.
 3. **Probar la 224 en un iPhone:** título y buscador al cargar el mapa, moto y ruta al mover el mapa, llamada con la app cerrada, y ubicación del conductor al cambiar de app.
 4. **Planes de conductor pagados por QR:** riesgo por la guía 3.1.1 (compras dentro de la app). Se explica en las notas.
