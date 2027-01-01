@@ -41,6 +41,9 @@ jobs:
             --dart-define="EXPRESS_FIREBASE_PACKAGE_NAME=com.express.usuario1" \
             --dart-define="EXPRESS_GOOGLE_AUTH_ENABLED=true" \
             --dart-define="EXPRESS_PREVIEW_MODE=false"
+          # En Mac Intel con tarjeta AMD, la capa propia de Flutter sale en rojo; con la de Apple se ve bien.
+          # Solo en esta app del simulador: la de TestFlight no cambia.
+          plutil -replace FLTUseFlutterMetalLayer -bool NO build/ios/iphonesimulator/Runner.app/Info.plist
       - name: Comprobar que sirve en Intel
         run: |
           APP=build/ios/iphonesimulator/Runner.app
