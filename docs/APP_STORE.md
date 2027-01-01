@@ -4,8 +4,8 @@ Consultado en App Store Connect el 2027-01-01 con el workflow «Estado de TestFl
 
 | Dato | Estado |
 |---|---|
-| Build | 1.6.33 (224) procesado y en prueba interna. Sin elegir en la ficha |
-| Número de la ficha | Dice 1.0; tiene que ser el del build, 1.6.33 |
+| Build | 1.6.34 (225) subido a TestFlight. Sin elegir en la ficha |
+| Número de la ficha | Dice 1.0; tiene que ser el del build, 1.6.34 |
 | Descripción, subtítulo, soporte, privacidad, categoría, precio | Están |
 | Capturas de iPhone | Faltan |
 | Palabras clave, copyright | Faltan |
@@ -18,9 +18,9 @@ La clave de la cuenta de prueba se escribe solo en App Store Connect, nunca en e
 
 ## Antes de enviarla
 
-1. **Entrar sin dar la ubicación:** hecho en el código (2027-01-01); va en el próximo build de iPhone.
+1. **Entrar sin dar la ubicación:** hecho (2027-01-01); va en la 225.
 2. **Revisor en Estados Unidos.** Comprobar con una cuenta de Prueba qué se ve con la ubicación fuera de Trinidad e Iquique. Si no puede pedir, Apple no puede revisar.
-3. **Probar la 224 en un iPhone:** título y buscador al cargar el mapa, moto y ruta al mover el mapa, llamada con la app cerrada, y ubicación del conductor al cambiar de app.
+3. **Probar la 225 en un iPhone:** título y buscador al cargar el mapa, moto y ruta al mover el mapa, llamada con la app cerrada, y ubicación del conductor al cambiar de app.
 4. **Planes de conductor pagados por QR:** riesgo por la guía 3.1.1 (compras dentro de la app). Se explica en las notas.
 
 ## Etiquetas de privacidad
