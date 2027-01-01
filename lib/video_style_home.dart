@@ -10127,8 +10127,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
       ),
       paymentLabel: _paymentLabel,
       categoryLabel: _rideCategoryLabel,
-      noteOf: (row) =>
-          _driverOfferNoteText(row, money: workModes.moneyFor(row)),
+      noteOf: (row) => _driverOfferNoteText(row,
+          money: workModes.moneyFor(row),
+          commission: driverOfferCommissionLine(
+              workModes.data, row, asDouble(row['proposed_fare']))),
     );
     final handoff = _nativeHandoffDeadline;
     if (card != null &&
@@ -13539,7 +13541,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final recharge = await showDriverNotice(
       context,
       icon: Icons.pause_circle_filled_rounded,
-      title: 'Precio fijo en pausa',
+      title: 'Viajes en pausa',
       message: message ??
           'Llegaste al límite de tu deuda. Recarga para recibir viajes',
       primaryLabel: 'Recargar',
@@ -13900,6 +13902,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
         title: 'Enviar oferta',
         fareLabel: 'Tu tarifa',
         askEta: !ownPrice,
+        fareNote: (amount) =>
+            driverOfferCommissionLine(workModes.data, ride, amount),
         initialEta: ownPrice ? '${_driverOfferEta(ride)}' : '5',
         initialFare: ride['proposed_fare']?.toString() ?? '',
         summary: Text(
@@ -16781,6 +16785,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     key: ValueKey('request-${driverPopupRide!['id']}'),
                     zoneExtraNote: zoneExtras.requestNote(driverPopupRide),
                     money: workModes.moneyFor(driverPopupRide),
+                    offerCommission: (amount) => driverOfferCommissionLine(
+                        workModes.data, driverPopupRide!, amount),
                     onHeight: _onRequestCardResized,
                     ride: driverPopupRide,
                     current: current,
@@ -17198,10 +17204,14 @@ class _DriverRequestPopup extends StatelessWidget {
   /// Montos de un viaje de precio fijo; null si no se muestra comisión.
   final DriverRideMoney? money;
 
+  /// Comisión de un ofertado sin plan sobre el monto que se ofrece.
+  final String? Function(num amount)? offerCommission;
+
   const _DriverRequestPopup({
     super.key,
     this.zoneExtraNote,
     this.money,
+    this.offerCommission,
     required this.ride,
     required this.current,
     required this.remainingSeconds,
@@ -17333,7 +17343,8 @@ class _DriverRequestPopup extends StatelessWidget {
       category: parcel || marketplaceOrder ? null : category,
       headline: money?.couponLine(currency),
       tags: [
-        if (money != null) (label: 'Precio fijo', strong: false),
+        if (money != null && ride['pricing_mode'] == 'fixed')
+          (label: 'Precio fijo', strong: false),
         if (money?.extraLabel(currency) case final extra?)
           (label: extra, strong: true),
       ],
@@ -17442,6 +17453,7 @@ class _DriverRequestPopup extends StatelessWidget {
       onClose: onClose,
       onAccept: onAccept,
       onQuickOffer: onQuickOffer,
+      offerNote: offerCommission,
     );
   }
 }
@@ -24705,7 +24717,7 @@ String? _driverCouponNote(Map<String, dynamic> ride) {
 /// Avisos de la oferta en la tarjeta flotante, uno por línea: los mismos que
 /// muestra la oferta dentro de la app.
 String? _driverOfferNoteText(Map<String, dynamic> ride,
-    {DriverRideMoney? money}) {
+    {DriverRideMoney? money, String? commission}) {
   final at = _driverScheduledAt(ride);
   final rain = asDouble(ride['rain_surcharge']) ?? 0;
   final lines = <String>[
@@ -24717,6 +24729,7 @@ String? _driverOfferNoteText(Map<String, dynamic> ride,
         : money.couponLine(ride['currency'])),
     ?money?.extraLabel(ride['currency']),
     ?money?.commissionLine(ride['currency']),
+    ?commission,
     ?merchantCourierOfferText(
         ride, (amount) => _rideMoney(amount, ride['currency'])),
   ];

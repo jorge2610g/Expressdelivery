@@ -23,6 +23,7 @@ class DriverOfferDialog extends StatefulWidget {
     this.initialEta = '5',
     this.confirmLabel = 'Enviar',
     this.askEta = true,
+    this.fareNote,
   });
 
   final String title;
@@ -34,6 +35,9 @@ class DriverOfferDialog extends StatefulWidget {
 
   /// Falso cuando los minutos se calculan solos ([initialEta]).
   final bool askEta;
+
+  /// Línea bajo la tarifa que se recalcula con el monto escrito.
+  final String? Function(num? amount)? fareNote;
 
   @override
   State<DriverOfferDialog> createState() => _DriverOfferDialogState();
@@ -69,6 +73,20 @@ class _DriverOfferDialogState extends State<DriverOfferDialog> {
                 const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(labelText: widget.fareLabel),
           ),
+          if (widget.fareNote case final fareNote?)
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _fare,
+              builder: (context, value, _) {
+                final line = fareNote(
+                    num.tryParse(value.text.trim().replaceAll(',', '.')));
+                return line == null
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(line),
+                      );
+              },
+            ),
           if (widget.askEta) ...[
             const SizedBox(height: 10),
             TextField(

@@ -14,8 +14,10 @@ import 'friendly_app_error.dart';
 import 'services/express_service.dart';
 
 // «Ofertado y precio fijo»: con plan el conductor elige qué viajes recibe, sin
-// comisión; sin plan recibe precio fijo, paga comisión y puede deber hasta un
-// límite (docs/maquetas/flujo-conductor, pantalla 13). Con el interruptor
+// comisión; sin plan recibe todos, paga comisión sobre el precio acordado y
+// puede deber hasta un límite; al llegar se pausan todos. «Pedir sin destino»
+// no tiene precio en la app y no paga. Cupones, retos y adicionales son solo de
+// precio fijo (docs/maquetas/flujo-conductor, pantalla 13). Con el interruptor
 // `driver_work_modes_enabled` apagado nada de esto aparece ni llama al
 // servidor. Los montos los calcula el servidor: la app solo los muestra.
 
@@ -31,7 +33,7 @@ double _number(Object? value) => double.tryParse('$value') ?? 0;
 class DriverWorkModes {
   final bool enabled;
 
-  /// Lo que recibe de verdad: sin plan, solo precio fijo.
+  /// Lo que recibe de verdad: sin plan, todos los viajes.
   final bool offered;
   final bool fixed;
 
@@ -90,24 +92,28 @@ class DriverWorkModes {
     );
   }
 
-  bool get paused => enabled && fixed && fixedState == 'paused';
-  bool get lowBalanceNow => enabled && fixed && fixedState == 'low';
+  /// Sin plan la pausa y el aviso de deuda valen para todos los viajes.
+  bool get paused =>
+      enabled && (fixed || !canChoose) && fixedState == 'paused';
+  bool get lowBalanceNow =>
+      enabled && (fixed || !canChoose) && fixedState == 'low';
 
   /// Retos y adicionales solo valen en precio fijo.
   bool get showsBenefits => !enabled || fixed;
 
   /// En pausa el interruptor de precio fijo sale apagado.
   bool get fixedOn => fixed && !paused;
+  bool get offeredOn => offered && !paused;
 
   /// «Ofertado», «Precio fijo» u «Ofertado y precio fijo», según lo que recibe.
-  String get label => offered && fixedOn
+  String get label => paused
+      ? 'Viajes en pausa'
+      : offeredOn && fixedOn
       ? 'Ofertado y precio fijo'
       : fixedOn
       ? 'Precio fijo'
-      : offered
+      : offeredOn
       ? 'Ofertado'
-      : paused
-      ? 'Precio fijo en pausa'
       : 'Elige qué viajes recibir';
 }
 
@@ -167,6 +173,36 @@ class DriverRideMoney {
     }
     return coupon > 0 || extra > 0 ? left : null;
   }
+}
+
+/// «Comisión Bs X · Te quedan Bs Y» de un viaje ofertado, sobre el monto que
+/// se ofrece. Solo sin plan; precio fijo usa los montos del servidor, y los
+/// envíos, pedidos y «Pedir sin destino» no llevan esta línea.
+String? driverOfferCommissionLine(
+  DriverWorkModes modes,
+  Map<String, dynamic> ride,
+  num? amount,
+) {
+  final mode = ride['pricing_mode']?.toString();
+  if (!modes.enabled ||
+      modes.canChoose ||
+      modes.percent <= 0 ||
+      amount == null ||
+      amount <= 0 ||
+      mode == 'fixed' ||
+      mode == 'agreed' ||
+      ride['service_mode'] == 'parcel' ||
+      ride['_express_delivery'] == true ||
+      ride['marketplace_order_id'] != null) {
+    return null;
+  }
+  final currency = ride['currency'] ?? modes.currency;
+  double rounded(num value) => double.parse(
+    value.toStringAsFixed('$currency'.toUpperCase() == 'CLP' ? 0 : 2),
+  );
+  final commission = rounded(amount * modes.percent / 100);
+  return 'Comisión ${driverMoney(commission, currency)} · '
+      'Te quedan ${driverMoney(rounded(amount - commission), currency)}';
 }
 
 /// null si no se pudo consultar. Con el interruptor apagado no se llama a
@@ -411,7 +447,7 @@ class DriverWorkModesPill extends StatelessWidget {
   }
 }
 
-/// Aviso del inicio: cerca del límite (13d) o precio fijo en pausa (13e).
+/// Aviso del inicio: cerca del límite (13d) o viajes en pausa (13e).
 class DriverWorkModesNotice extends StatelessWidget {
   final DriverWorkModes modes;
   final VoidCallback onRecharge;
@@ -443,7 +479,7 @@ class DriverWorkModesNotice extends StatelessWidget {
       children: [
         Text(
           paused
-              ? 'Precio fijo en pausa'
+              ? 'Viajes en pausa'
               : 'Debes ${driverMoney(-modes.balance, modes.currency)} '
                     'de comisiones',
           style: TextStyle(
@@ -634,11 +670,11 @@ class _DriverWorkModesPageState extends State<DriverWorkModesPage>
   }
 
   /// Con plan: cada interruptor se apaga o enciende; queda al menos uno.
-  /// Sin plan, Ofertado lleva a los planes.
+  /// Sin plan no se elige: se explica.
   Future<void> _toggleOffered() async {
     if (_saving) return;
     final data = _modes.data;
-    if (!data.canChoose) return _plans();
+    if (!data.canChoose) return _withoutPlan();
     if (data.offered && !data.fixed) return _say('Elige al menos uno');
     await _save(!data.offered, data.fixed);
   }
@@ -646,16 +682,18 @@ class _DriverWorkModesPageState extends State<DriverWorkModesPage>
   Future<void> _toggleFixed() async {
     if (_saving) return;
     final data = _modes.data;
-    // Nunca solo un «no puedes»: en pausa abre la recarga; si no, ofrece planes.
-    if (!data.canChoose) {
-      if (data.paused) return _recharge();
-      return _say(
-        'Sin plan recibes solo precio fijo',
-        action: SnackBarAction(label: 'Ver planes', onPressed: _plans),
-      );
-    }
+    if (!data.canChoose) return _withoutPlan();
     if (data.fixed && !data.offered) return _say('Elige al menos uno');
     await _save(data.offered, !data.fixed);
+  }
+
+  /// Nunca solo un «no puedes»: en pausa abre la recarga; si no, ofrece planes.
+  Future<void> _withoutPlan() async {
+    if (_modes.data.paused) return _recharge();
+    _say(
+      'Sin plan recibes todos los viajes. Con un plan eliges y no pagas comisión.',
+      action: SnackBarAction(label: 'Ver planes', onPressed: _plans),
+    );
   }
 
   Future<void> _save(bool offered, bool fixed) async {
@@ -749,8 +787,9 @@ class _DriverWorkModesPageState extends State<DriverWorkModesPage>
           title: 'Ofertado',
           text: data.canChoose
               ? '${hasPlan ? 'Con tu plan' : 'Sin comisión'}. Sin beneficios.'
-              : 'Con un plan recibes también ofertados, sin comisión.',
-          value: data.offered,
+              : 'Pagas ${driverPercent(data.percent)} % por viaje. '
+                    'Sin cupones ni adicionales.',
+          value: data.offeredOn,
           onTap: _saving ? null : () => unawaited(_toggleOffered()),
         ),
         if (!data.canChoose)

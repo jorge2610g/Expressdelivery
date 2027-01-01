@@ -41,7 +41,7 @@ class FakeModes extends ExpressService {
     final paused = !planOk && balance + debtLimit < debtLimit / 10;
     return {
       'enabled': true,
-      'offered': planOk && offered,
+      'offered': !planOk || offered,
       'fixed': !planOk || fixed,
       'can_choose': planOk,
       'percent': 10,
@@ -253,6 +253,90 @@ void main() {
     extras.dispose();
   });
 
+  test('ofertado sin plan: comisión sobre el monto que se ofrece', () {
+    const noPlan = DriverWorkModes(
+      enabled: true,
+      fixed: true,
+      canChoose: false,
+      percent: 10,
+    );
+    Map<String, dynamic> ride(
+      String mode, [
+      Map<String, dynamic> extra = const {},
+    ]) => {'pricing_mode': mode, 'currency': 'BOB', ...extra};
+    String? line(
+      Map<String, dynamic> r,
+      num? amount, [
+      DriverWorkModes modes = noPlan,
+    ]) => driverOfferCommissionLine(modes, r, amount);
+
+    expect(line(ride('offer'), 7), 'Comisión Bs 0.70 · Te quedan Bs 6.30');
+    expect(
+      line(ride('driver_offer'), 12.5),
+      'Comisión Bs 1.25 · Te quedan Bs 11.25',
+    );
+    expect(
+      line(ride('offer', {'currency': 'CLP'}), 2555),
+      'Comisión \$ 256 · Te quedan \$ 2.299',
+    );
+    for (final other in [
+      ride('fixed'),
+      ride('agreed'),
+      ride('offer', {'service_mode': 'parcel'}),
+      ride('offer', {'_express_delivery': true}),
+      ride('offer', {'marketplace_order_id': 'm1'}),
+    ]) {
+      expect(line(other, 7), isNull, reason: '$other');
+    }
+    expect(line(ride('offer'), null), isNull);
+    expect(line(ride('offer'), 0), isNull);
+    expect(line(ride('offer'), 7, DriverWorkModes.off), isNull);
+    expect(
+      line(
+        ride('offer'),
+        7,
+        const DriverWorkModes(enabled: true, percent: 10),
+      ),
+      isNull,
+      reason: 'con plan no paga',
+    );
+  });
+
+  testWidgets('la comisión sigue al monto elegido en la solicitud', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      DriverRequestView(
+        title: 'Solicitud de viaje',
+        ring: const SizedBox(width: 56, height: 56),
+        name: 'Camila R.',
+        subtitle: '',
+        priceLabel: 'Ofrece',
+        price: 'Bs 10',
+        fixed: false,
+        from: 'A',
+        to: 'B',
+        pickupDistance: '350 m',
+        tripDistance: '1,0 km',
+        payment: 'Efectivo',
+        fare: 10,
+        steps: const [1, 2, 3],
+        money: (v) => driverMoney(v, 'BOB'),
+        offerNote: (amount) =>
+            'Comisión sobre ${driverMoney(amount, 'BOB')}',
+        onClose: () {},
+        onAccept: () {},
+        onQuickOffer: (_) {},
+      ),
+      size: const Size(390, 900),
+    );
+    expect(find.text('Comisión sobre Bs 10'), findsOneWidget);
+    await tester.tap(find.text('+ Bs 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('Comisión sobre Bs 12'), findsOneWidget);
+  });
+
   bool isOn(WidgetTester tester, String mode) => tester
       .widget<Switch>(
         find.descendant(
@@ -314,7 +398,7 @@ void main() {
     expect(find.textContaining('Puedes deber'), findsNothing);
   });
 
-  testWidgets('sin plan: solo precio fijo, sin poder apagarlo', (tester) async {
+  testWidgets('sin plan: recibe los dos, sin poder apagarlos', (tester) async {
     final service = FakeModes()
       ..planOk = false
       ..balance = 0;
@@ -324,7 +408,7 @@ void main() {
       'Saldo Bs 0',
       'Puedes deber hasta Bs 10',
       'Recargar',
-      'Con un plan recibes también ofertados, sin comisión.',
+      'Pagas 10 % por viaje. Sin cupones ni adicionales.',
       'Sin plan vigente',
       'Ver planes',
     ]) {
@@ -332,12 +416,26 @@ void main() {
     }
     expect(find.textContaining('En pausa'), findsNothing);
     expect(isOn(tester, 'fixed'), isTrue);
-    expect(isOn(tester, 'offered'), isFalse);
+    expect(isOn(tester, 'offered'), isTrue);
     expect(top(tester, 'fixed'), lessThan(top(tester, 'offered')));
-    await tapMode(tester, 'fixed');
-    expect(find.text('Sin plan recibes solo precio fijo'), findsOneWidget);
-    // El aviso ofrece la salida: hay un «Ver planes» más, dentro de él.
-    expect(find.widgetWithText(SnackBarAction, 'Ver planes'), findsOneWidget);
+    for (final mode in ['fixed', 'offered']) {
+      await tapMode(tester, mode);
+      expect(
+        find.text(
+          'Sin plan recibes todos los viajes. Con un plan eliges y no pagas comisión.',
+        ),
+        findsOneWidget,
+      );
+      // El aviso ofrece la salida: hay un «Ver planes» más, dentro de él.
+      expect(
+        find.widgetWithText(SnackBarAction, 'Ver planes'),
+        findsOneWidget,
+      );
+      ScaffoldMessenger.of(
+        tester.element(find.byKey(ValueKey('work-mode-$mode'))),
+      ).removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+    }
     expect(service.saves, 0);
   });
 
@@ -358,15 +456,19 @@ void main() {
     expect(find.text('Los planes'), findsOneWidget);
   });
 
-  testWidgets('en pausa, tocar Precio fijo abre la recarga', (tester) async {
-    final service = FakeModes()
-      ..planOk = false
-      ..balance = -10;
-    await show(tester, DriverWorkModesPage(service: service));
-    await tapMode(tester, 'fixed');
-    expect(find.text('Continuar al pago'), findsOneWidget);
-    expect(service.saves, 0);
-  });
+  for (final mode in ['fixed', 'offered']) {
+    testWidgets('en pausa, tocar $mode abre la recarga', (tester) async {
+      final service = FakeModes()
+        ..planOk = false
+        ..balance = -10;
+      await show(tester, DriverWorkModesPage(service: service));
+      expect(isOn(tester, 'offered'), isFalse);
+      expect(isOn(tester, 'fixed'), isFalse);
+      await tapMode(tester, mode);
+      expect(find.text('Continuar al pago'), findsOneWidget);
+      expect(service.saves, 0);
+    });
+  }
 
   testWidgets('en Prueba la recarga es simulada y baja la deuda', (
     tester,
@@ -396,31 +498,26 @@ void main() {
     expect(isOn(tester, 'fixed'), isTrue);
   });
 
-  for (final (name, finder) in [
-    ('la fila', find.text('Ver planes')),
-    ('el interruptor', find.byKey(const ValueKey('work-mode-offered'))),
-  ]) {
-    testWidgets('sin plan, $name de Ofertado abre los planes', (tester) async {
-      final service = FakeModes()..planOk = false;
-      await show(
-        tester,
-        DriverWorkModesPage(
-          service: service,
-          plansPage: (_) => const Text('Los planes'),
-        ),
-      );
-      await tester.tap(finder);
-      await tester.pumpAndSettle();
-      expect(find.text('Los planes'), findsOneWidget);
-      // Al volver con el plan pagado se refresca.
-      service.planOk = true;
-      tester.state<NavigatorState>(find.byType(Navigator).last).pop();
-      await tester.pumpAndSettle();
-      expect(isOn(tester, 'offered'), isTrue);
-      expect(find.text('Plan activo'), findsOneWidget);
-      expect(service.saves, 0);
-    });
-  }
+  testWidgets('sin plan, la fila Ver planes abre los planes', (tester) async {
+    final service = FakeModes()..planOk = false;
+    await show(
+      tester,
+      DriverWorkModesPage(
+        service: service,
+        plansPage: (_) => const Text('Los planes'),
+      ),
+    );
+    await tester.tap(find.text('Ver planes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Los planes'), findsOneWidget);
+    // Al volver con el plan pagado se refresca.
+    service.planOk = true;
+    tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+    await tester.pumpAndSettle();
+    expect(isOn(tester, 'offered'), isTrue);
+    expect(find.text('Plan activo'), findsOneWidget);
+    expect(service.saves, 0);
+  });
 
   testWidgets('sin plan obligatorio no se muestra la fila del plan', (
     tester,
@@ -436,10 +533,11 @@ void main() {
       ..planOk = false
       ..balance = -10;
     final modes = DriverWorkModes.parse(await service.myDriverWorkModes());
-    expect(modes.label, 'Precio fijo en pausa');
+    expect(modes.label, 'Viajes en pausa');
+    expect(modes.offeredOn, isFalse);
     service.balance = -7;
     final low = DriverWorkModes.parse(await service.myDriverWorkModes());
-    expect(low.label, 'Precio fijo');
+    expect(low.label, 'Ofertado y precio fijo');
     expect(low.lowBalanceNow, isTrue);
   });
 
@@ -510,7 +608,7 @@ void main() {
         final paused = balance == -1400;
         expect(
           find.text(
-            paused ? 'Precio fijo en pausa' : 'Debes \$ 1.000 de comisiones',
+            paused ? 'Viajes en pausa' : 'Debes \$ 1.000 de comisiones',
           ),
           findsOneWidget,
         );
@@ -597,7 +695,11 @@ void main() {
         'final_fare': 5,
         'promotion_credit_amount': 2,
       },
-      route: {'benefit_original_fare': 7, 'benefit_discount_amount': 2},
+      route: {
+        'pricing_mode': 'fixed',
+        'benefit_original_fare': 7,
+        'benefit_discount_amount': 2,
+      },
       trip: true,
       created: DateTime.now(),
       when: DateTime.now(),
@@ -626,6 +728,34 @@ void main() {
     expect(find.text('Soporte'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  for (final (mode, suffix) in [('offer', ' · Ofertado'), (null, null)]) {
+    testWidgets('viaje terminado con comisión, modo $mode', (tester) async {
+      final service = FakeModes()
+        ..payments = [
+          {'trip_id': 't1', 'commission_amount': 0.7, 'currency': 'BOB'},
+        ];
+      final record = DriverRecord(
+        service: 'ride',
+        data: {'id': 't1', 'status': 'completed', 'final_fare': 7},
+        route: {'pricing_mode': ?mode},
+        trip: true,
+        created: DateTime.now(),
+        when: DateTime.now(),
+        amount: 7,
+        currency: 'BOB',
+      );
+      await show(
+        tester,
+        DriverRecordDetailPage(service: service, record: record),
+      );
+      expect(find.text('Comisión Express'), findsOneWidget);
+      expect(find.textContaining('· Precio fijo'), findsNothing);
+      if (suffix != null) {
+        expect(find.textContaining(suffix), findsOneWidget);
+      }
+    });
+  }
 }
 
 class _ExtrasService extends ExpressService {

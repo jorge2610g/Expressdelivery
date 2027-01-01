@@ -3218,14 +3218,15 @@ class ExpressHelpPage extends StatelessWidget {
           '¿Cómo funciona mi billetera?' => {
               'q': item['q']!,
               'a': 'Los pagos electrónicos se acreditan a tu billetera. Sin '
-                  'plan, de tu saldo sale el $percent % de cada viaje de '
-                  'precio fijo y puedes deber hasta $limit.',
+                  'plan, de tu saldo sale el $percent % de cada viaje y '
+                  'puedes deber hasta $limit.',
             },
           '¿Qué comisión cobra Express?' => {
               'q': item['q']!,
               'a': 'Con un plan vigente no pagas comisión por viaje. Sin plan '
-                  'recibes solo precio fijo y pagas $percent % por viaje. Los '
-                  'cupones y adicionales son de precio fijo.',
+                  'recibes todos los viajes, con comisión por viaje: pagas '
+                  '$percent %, ofertado o de precio fijo. Los cupones y '
+                  'adicionales son de precio fijo.',
             },
           _ => item,
         },

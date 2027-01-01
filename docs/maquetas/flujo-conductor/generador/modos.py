@@ -1,5 +1,5 @@
-"""Pantalla 13 del conductor (2026-12-26): con plan elige «Ofertado» y «Precio fijo» sin comisión; sin plan recibe
-precio fijo, paga comisión y puede deber hasta un límite.
+"""Pantalla 13 del conductor (2026-12-26, cambiada el 2027-01-01): con plan elige «Ofertado» y «Precio fijo» sin
+comisión; sin plan recibe todos los viajes, paga comisión y puede deber hasta un límite.
 
 En la app: lib/driver_work_modes.dart. Reutiliza las piezas de siempre: las filas con interruptor de «Métodos de cobro», la recarga con QR,
 la solicitud, el detalle del historial y la billetera. Aquí van el aviso del Inicio, las páginas y los pasos;
@@ -9,11 +9,11 @@ Estado: md (se está en la pantalla 13), mo/mf (elección guardada), ms (saldo e
 from pedidos import I, IF, BT
 from solicitudes import INK, big
 
-# Aviso del Inicio: cerca del límite (discreto) o precio fijo en pausa. Toca el texto para abrir «Qué viajes recibo».
+# Aviso del Inicio: cerca del límite (discreto) o viajes en pausa. Toca el texto para abrir «Qué viajes recibo».
 HOME = IF('mdAviso', big('<div style="{{mdSt}}">' + BT('mdOpen', f'flex:1;min-width:{{mdMin}};min-height:44px;border:none;background:transparent;padding:0;display:flex;align-items:center;gap:10px;text-align:left;color:{INK}', '<span class="mi" style="font-size:24px;color:{{mdIcC}}">{{mdIc}}</span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;line-height:1.3;font-weight:900">{{mdT}}</span>' + IF('mdS', '<span style="font-size:13px;line-height:1.3">{{mdS}}</span>') + '</span>')
   + BT('mdTop', 'margin-left:auto;min-height:44px;border:none;border-radius:22px;background:#0B57D0;color:#FFFFFF;padding:0 16px;font-size:14px;font-weight:900', 'Recargar') + '</div>'))
 
-STEPS = [('md_a', '13a. Perfil: la fila'), ('md_b', '13b. Con plan'), ('md_c', '13c. Sin plan'), ('md_d', '13d. Cerca del límite'), ('md_e', '13e. En pausa: Inicio'), ('md_e2', '13e. En pausa: mi pantalla'), ('md_f', '13f. Solicitud sin plan'), ('md_g', '13g. Precio fijo con plan'), ('md_h', '13h. Solicitud ofertada'), ('md_i', '13i. Viaje terminado'), ('md_j', '13j. Billetera con deuda')]
+STEPS = [('md_a', '13a. Perfil: la fila'), ('md_b', '13b. Con plan'), ('md_c', '13c. Sin plan'), ('md_d', '13d. Cerca del límite'), ('md_e', '13e. En pausa: Inicio'), ('md_e2', '13e. En pausa: mi pantalla'), ('md_f', '13f. Solicitud sin plan'), ('md_g', '13g. Precio fijo con plan'), ('md_h', '13h. Ofertada sin plan'), ('md_i', '13i. Viaje terminado'), ('md_j', '13j. Billetera con deuda')]
 
 # Va dentro de paginas.py, donde viven list, note, kv, btn, seg, inp, page y say2
 PAGES = r"""
@@ -21,11 +21,11 @@ PAGES = r"""
     const BsN = (n) => 'Bs ' + (Number.isInteger(n) ? n : n.toFixed(2).replace('.', ',')), LIM = 5, COMMIN = .5, mPausa = !st.mp && st.ms + LIM < COMMIN;
     const mTop = () => set({ sh: 'mtop', amt: '20' });
     PG.modos = () => {
-      // efectivo: sin plan solo precio fijo, encendido solo; en pausa sale apagado
-      const on = { mo: !!st.mp && !!st.mo, mf: st.mp ? !!st.mf : !mPausa }, toPlans = page('sub', { ws: 'nosub' });
-      const flip = (k) => () => { if (!st.mp) return k === 'mo' ? toPlans() : mPausa ? mTop() : set({ sh: null, toast: ['Sin plan recibes solo precio fijo', '', 'Ver planes', toPlans] }); const o = k === 'mo' ? 'mf' : 'mo'; if (on[k] && !on[o]) return say2('Elige al menos uno'); set({ [k]: !on[k], toast: null }); };
+      // efectivo: sin plan los dos, encendidos solos; en pausa salen apagados
+      const on = { mo: st.mp ? !!st.mo : !mPausa, mf: st.mp ? !!st.mf : !mPausa }, toPlans = page('sub', { ws: 'nosub' });
+      const flip = (k) => () => { if (!st.mp) return mPausa ? mTop() : set({ sh: null, toast: ['Sin plan recibes todos los viajes. Con un plan eliges y no pagas comisión.', '', 'Ver planes', toPlans] }); const o = k === 'mo' ? 'mf' : 'mo'; if (on[k] && !on[o]) return say2('Elige al menos uno'); set({ [k]: !on[k], toast: null }); };
       const saldo = { ic: mPausa ? 'pause_circle' : 'account_balance_wallet', tone: mPausa ? 'wait' : undefined, t: st.ms < 0 ? 'Debes ' + BsN(-st.ms) : 'Saldo ' + BsN(st.ms), s: st.mp ? '' : mPausa ? 'En pausa hasta que recargues' : 'Puedes deber hasta ' + BsN(LIM), chip: 'Recargar', cs: 'blue', noch: true, go: mTop };
-      const ofertado = { rows: list([{ t: 'Ofertado', s: st.mp ? 'Con tu plan. Sin beneficios.' : 'Con un plan recibes también ofertados, sin comisión.', sw: 1, on: on.mo, go: flip('mo') },
+      const ofertado = { rows: list([{ t: 'Ofertado', s: st.mp ? 'Con tu plan. Sin beneficios.' : 'Pagas 10 % por viaje. Sin cupones ni adicionales.', sw: 1, on: on.mo, go: flip('mo') },
         st.mp ? { ic: 'workspace_premium', tone: 'ok', t: 'Plan activo', s: 'Hasta el 28/12', go: page('sub', { ws: null }) } : { ic: 'workspace_premium', tone: 'wait', t: 'Sin plan vigente', chip: 'Ver planes', cs: 'blue', noch: true, go: toPlans }]) };
       const fijo = { rows: list([{ t: 'Precio fijo', s: st.mp ? 'Sin comisión con tu plan. Con cupones y adicionales.' : 'Pagas 10 % por viaje. Con cupones y adicionales.', sw: 1, on: on.mf, go: flip('mf') }, ...(!st.mp || st.ms < 0 ? [saldo] : [])]) };
       return { t: 'Qué viajes recibo', back: 'prof', b: st.mp ? [ofertado, fijo] : [fijo, ofertado] };
@@ -45,15 +45,15 @@ PAGES = r"""
 
 JS = r"""
     // ---- Ofertado y precio fijo ----
-    const M0 = { md: true, on: true }, MJ = { md_a: { pg: 'prof', dw: 'md' }, md_b: { pg: 'modos' }, md_c: { pg: 'modos', mp: false, ms: 0 }, md_d: { mp: false, ms: -4 }, md_e: { mp: false, ms: -5 }, md_e2: { pg: 'modos', mp: false, ms: -5 }, md_f: { job: 'mdfix', mp: false }, md_g: { job: 'mdfixp' }, md_h: { job: 'mdof' }, md_i: { pg: 'det', mp: false }, md_j: { pg: 'wal', mp: false, ms: -4 } };
+    const M0 = { md: true, on: true }, MJ = { md_a: { pg: 'prof', dw: 'md' }, md_b: { pg: 'modos' }, md_c: { pg: 'modos', mp: false, ms: 0 }, md_d: { mp: false, ms: -4 }, md_e: { mp: false, ms: -5 }, md_e2: { pg: 'modos', mp: false, ms: -5 }, md_f: { job: 'mdfix', mp: false }, md_g: { job: 'mdfixp' }, md_h: { job: 'mdof', mp: false }, md_i: { pg: 'det', mp: false }, md_j: { pg: 'wal', mp: false, ms: -4 } };
     for (const k of Object.keys(MJ)) jumps[k] = { ...M0, ...MJ[k] };
-    const mStop = !st.mp && st.ms + 5 < .5, mLow = !st.mp && !mStop && st.ms <= -3.5, mOff = !!st.mp && !!st.mo, mFix = st.mp ? !!st.mf : !mStop;
+    const mStop = !st.mp && st.ms + 5 < .5, mLow = !st.mp && !mStop && st.ms <= -3.5, mOff = st.mp ? !!st.mo : !mStop, mFix = st.mp ? !!st.mf : !mStop;
     const mdCur = !st.md ? null : st.job ? ({ mdfix: 'md_f', mdfixp: 'md_g' }[st.job] || 'md_h') : st.pg === 'prof' ? 'md_a' : st.pg === 'modos' ? (mStop ? 'md_e2' : st.mp ? 'md_b' : 'md_c') : st.pg === 'det' ? 'md_i' : st.pg === 'wal' ? 'md_j' : !st.pg && mStop ? 'md_e' : !st.pg && mLow ? 'md_d' : null;
     if (st.md) Object.assign(v, { amount: st.hid ? '••••' : 'Bs 46', mdAviso: (mStop || mLow) && !st.pend && !st.job,
-      mdT: mStop ? 'Precio fijo en pausa' : 'Debes Bs ' + String(-st.ms).replace('.', ',') + ' de comisiones', mdS: mStop ? 'Recarga o compra un plan' : 'Al llegar a Bs 5 se pausa', mdIc: mStop ? 'pause_circle' : 'account_balance_wallet', mdIcC: mStop ? '#92400E' : '#0B57D0',
+      mdT: mStop ? 'Viajes en pausa' : 'Debes Bs ' + String(-st.ms).replace('.', ',') + ' de comisiones', mdS: mStop ? 'Recarga o compra un plan' : 'Al llegar a Bs 5 se pausa', mdIc: mStop ? 'pause_circle' : 'account_balance_wallet', mdIcC: mStop ? '#92400E' : '#0B57D0',
       mdMin: st.big ? '230px' : '150px', mdSt: '--f:' + (st.big ? 1.45 : 1) + ';border-radius:24px;padding:8px 8px 8px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;box-shadow:0 3px 12px rgba(17,24,39,.18);background:' + (mStop ? '#FEF3C7' : '#FFFFFF'),
       mdOpen: () => set({ pg: 'modos' }), mdTop: () => set({ sh: 'mtop', amt: '20' }) });
     else v.mdAviso = false;
     // Etiqueta del Inicio: qué viajes recibe; abre la pantalla
-    Object.assign(v, { mdPill: !!st.md && !st.pend && !st.job, mdPillTx: mOff && mFix ? 'Ofertado y precio fijo' : mFix ? 'Precio fijo' : mOff ? 'Ofertado' : 'Precio fijo en pausa', mdPillSt: pill('#FFFFFF', '#111827') });
+    Object.assign(v, { mdPill: !!st.md && !st.pend && !st.job, mdPillTx: mOff && mFix ? 'Ofertado y precio fijo' : mFix ? 'Precio fijo' : mOff ? 'Ofertado' : 'Viajes en pausa', mdPillSt: pill('#FFFFFF', '#111827') });
 """

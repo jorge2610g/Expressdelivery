@@ -298,6 +298,9 @@ class DriverRequestView extends StatefulWidget {
   final VoidCallback onAccept;
   final ValueChanged<num> onQuickOffer;
 
+  /// Aviso que depende del monto elegido (comisión de un ofertado sin plan).
+  final String? Function(num amount)? offerNote;
+
   /// Solicitud sin precio: no hay nada que aceptar, el conductor pone el suyo.
   final VoidCallback? onOwnPrice;
 
@@ -335,6 +338,7 @@ class DriverRequestView extends StatefulWidget {
     required this.onClose,
     required this.onAccept,
     required this.onQuickOffer,
+    this.offerNote,
     this.onOwnPrice,
     this.agreed = false,
     this.wrapCard,
@@ -587,6 +591,17 @@ class _DriverRequestViewState extends State<DriverRequestView> {
           const SizedBox(height: 12),
         ],
         for (final note in w.notes) ...[note, const SizedBox(height: 12)],
+        if (w.offerNote?.call(
+              w.fixed || _step == null ? w.fare : w.fare + w.steps[_step!],
+            )
+            case final line?) ...[
+          DriverRequestNote(
+            key: const ValueKey('driver-commission-offer-line'),
+            icon: Icons.percent_rounded,
+            text: line,
+          ),
+          const SizedBox(height: 12),
+        ],
         DriverRouteBlock(
           fromLabel: w.fromLabel,
           from: w.from,

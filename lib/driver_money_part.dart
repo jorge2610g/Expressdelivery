@@ -684,7 +684,7 @@ class _DriverFilterFormState extends State<_DriverFilterForm> {
       );
 }
 
-/// Al terminar un viaje de precio fijo con comisión muestra el desglose (13i).
+/// Al terminar un viaje con comisión muestra el desglose (13i).
 /// false si no corresponde: todo sigue como antes.
 Future<bool> openDriverTripSummary(
     BuildContext context, ExpressService service, String tripId) async {
@@ -737,7 +737,7 @@ class _DriverRecordDetailPageState extends State<DriverRecordDetailPage> {
   List<LatLng> road = const [];
   ZoneExtraTrip? extra;
 
-  /// Viaje de precio fijo que pagó comisión.
+  /// Viaje que pagó comisión.
   bool get _charged =>
       r.trip &&
       !r.cancelled &&
@@ -797,6 +797,13 @@ class _DriverRecordDetailPageState extends State<DriverRecordDetailPage> {
       // Sin el adicional se muestra el resto del desglose.
     }
   }
+
+  /// « · Precio fijo» u « · Ofertado», solo si el viaje lo dice.
+  String get _modeSuffix => switch (r.route['pricing_mode']) {
+        'fixed' => ' · Precio fijo',
+        'offer' || 'driver_offer' => ' · Ofertado',
+        _ => '',
+      };
 
   /// Los montos salen del pago y del viaje: aquí solo se ordenan.
   List<(String, String, DriverValue)> _chargedRows() {
@@ -913,7 +920,7 @@ class _DriverRecordDetailPageState extends State<DriverRecordDetailPage> {
               r.cancelled ? Icons.cancel_rounded : Icons.check_circle_rounded,
           title: r.cancelled ? 'Cancelado' : 'Completado',
           text: '${driverHistoryWhen(r.when, DateTime.now())}'
-              '${_charged ? ' · Precio fijo' : ''}',
+              '${_charged ? _modeSuffix : ''}',
         ),
         if (a != null && b != null) _DriverRecordMap(a: a, b: b, road: road),
         DriverSheetCard(children: [

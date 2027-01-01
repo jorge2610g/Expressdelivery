@@ -86,7 +86,9 @@ JS = logos.JS + r"""
     J.mdfix = { ...F, fare: 7, priceL: 'Viaje', under: 'El pasajero te paga Bs\u00a05\u00a0· Express te pone Bs\u00a02', pill: '+ Bs 1 adicional Centro', note: ['percent', 'Comisión Bs 0,70 · Te quedan Bs 7,30', 0] };
     // con plan no hay comisión: con cupón o adicional solo se dice cuánto queda
     J.mdfixp = { ...J.mdfix, note: ['account_balance_wallet', 'Te quedan Bs 8', 0] };
-    J.mdof = { ...P, fare: 7 };
+    // ofertado sin plan: la comisión sigue al monto que se ofrece
+    const mdAsk = 7 + (st.ask == null ? 0 : [1, 2, 3][st.ask]), mdBs = (n) => 'Bs ' + n.toFixed(2).replace('.', ',');
+    J.mdof = { ...P, fare: 7, note: st.mp ? null : ['percent', 'Comisión ' + mdBs(mdAsk * .1) + ' · Te quedan ' + mdBs(mdAsk * .9), 0] };
     const job = J[st.job], r = job && R[job.r], tot = job ? job.fare + (job.extra || 0) : 0, up = st.bs || st.md ? [1, 2, 3] : [250, 500, 750], ask = st.ask == null ? tot : tot + up[st.ask];
     const mine = Number(st.qp) || 0, quote = !!job && !!job.quote;
     Object.assign(v, { isOffer: quote && !!st.od, qp: st.qp || '', qType: (e) => set({ qp: e.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 6) }), offerNo: () => set({ od: null, qp: '' }), offerSend: () => { if (mine) set({ od: null, wait: true, sec: 30, on: true }); } });
