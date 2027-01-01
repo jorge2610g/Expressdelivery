@@ -1,5 +1,5 @@
 {
-  "version_name": "1.6.33",
-  "build_number": 222,
-  "changelog": "Express 1.6.33 build 222 para Prueba interna. Aviso cuando el conductor o el pasajero está lejos (3 km o más), encendido solo en las cuentas de Prueba. En Envíos, las condiciones salen al entrar, el remitente ya viene escrito y se puede repetir un envío desde el Historial. Incluye todo lo de la 221. QA manual en Android pendiente."
+  "version_name": "1.6.34",
+  "build_number": 223,
+  "changelog": "Express 1.6.34 build 223 para Prueba interna. El conductor sin plan ve la comisión antes de ofertar y los textos de plan o comisión; se puede entrar sin dar la ubicación y elegir el punto en el mapa; el aviso de cancelar dice cuándo es gratis; en Panamá, mandados y teléfonos; pegar coordenadas o Plus Codes en los buscadores. Incluye todo lo de la 222. QA manual en Android pendiente."
 }

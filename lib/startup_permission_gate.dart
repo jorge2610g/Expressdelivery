@@ -8,21 +8,16 @@ import 'express_splash.dart';
 import 'location_service.dart';
 
 const _startupPlatformTimeout = Duration(seconds: 8);
-const _startupPermissionPromptTimeout = Duration(seconds: 30);
 
-Future<T> _startupWait<T>(
-  Future<T> operation,
-  String message, {
-  Duration timeout = _startupPlatformTimeout,
-}) {
+Future<T> _startupWait<T>(Future<T> operation, String message) {
   return operation.timeout(
-    timeout,
-    onTimeout: () => throw TimeoutException(message, timeout),
+    _startupPlatformTimeout,
+    onTimeout: () => throw TimeoutException(message, _startupPlatformTimeout),
   );
 }
 
-/// Blocks entry into the authenticated Express experience until the critical
-/// startup permissions have been requested.
+/// Asks for location once before entering Express. Whoever says no, or has the
+/// GPS off, enters anyway and picks the spot on the map (App Store 5.1.1).
 ///
 /// Foreground location is resolved before entering the transport experience so
 /// Express can load the correct zone, currency, fares and pickup location.
@@ -52,10 +47,7 @@ class _ExpressStartupPermissionGateState
   bool _running = false;
   bool _ready = false;
   bool _introShown = false;
-  bool _locationServiceDisabled = false;
-  bool _locationPermissionBlocked = false;
   bool _readyCallbackSent = false;
-  String? _message;
 
   void _notifyReady() {
     if (_readyCallbackSent) return;
@@ -102,7 +94,7 @@ class _ExpressStartupPermissionGateState
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
         icon: const Icon(Icons.verified_user_outlined),
-        title: const Text('Permisos esenciales para Express'),
+        title: const Text('Permisos de Express'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -130,11 +122,8 @@ class _ExpressStartupPermissionGateState
             ),
           ],
         ),
+        // Sin «Ahora no»: se rechaza en el aviso del teléfono y se entra igual.
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Ahora no'),
-          ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Continuar'),
@@ -157,7 +146,6 @@ class _ExpressStartupPermissionGateState
       setState(() {
         _ready = true;
         _running = false;
-        _message = null;
       });
       _notifyReady();
       return;
@@ -165,9 +153,6 @@ class _ExpressStartupPermissionGateState
 
     setState(() {
       _running = true;
-      _message = null;
-      _locationServiceDisabled = false;
-      _locationPermissionBlocked = false;
     });
 
     try {
@@ -186,15 +171,7 @@ class _ExpressStartupPermissionGateState
           locationMissing: locationMissing,
           notificationsMissing: false,
         );
-        if (!accepted) {
-          if (!mounted) return;
-          setState(() {
-            _message =
-                'Express necesita solicitar los permisos esenciales antes de entrar.';
-            _running = false;
-          });
-          return;
-        }
+        if (!accepted) return _enterWithoutLocation();
       }
 
       locationPermission = await _startupWait(
@@ -202,32 +179,13 @@ class _ExpressStartupPermissionGateState
         'No se pudo revisar el permiso de ubicación. Vuelve a intentarlo.',
       );
       if (locationPermission == LocationPermission.denied) {
-        locationPermission = await _startupWait(
-          Geolocator.requestPermission(),
-          'La solicitud de ubicación no respondió. Vuelve a Express e inténtalo otra vez.',
-          timeout: _startupPermissionPromptTimeout,
-        );
+        // Sin límite de tiempo: la persona puede estar leyendo el aviso.
+        locationPermission = await Geolocator.requestPermission();
       }
 
-      if (locationPermission == LocationPermission.deniedForever) {
-        if (!mounted) return;
-        setState(() {
-          _locationPermissionBlocked = true;
-          _message =
-              'El permiso de ubicación está bloqueado. Habilítalo en la configuración de Express para continuar.';
-          _running = false;
-        });
-        return;
-      }
-
-      if (locationPermission == LocationPermission.denied) {
-        if (!mounted) return;
-        setState(() {
-          _message =
-              'Necesitamos permiso de ubicación para preparar Express antes de entrar.';
-          _running = false;
-        });
-        return;
+      if (locationPermission == LocationPermission.denied ||
+          locationPermission == LocationPermission.deniedForever) {
+        return _enterWithoutLocation();
       }
 
       const locationService = ExpressLocationService();
@@ -257,16 +215,7 @@ class _ExpressStartupPermissionGateState
         } on TimeoutException {
           position = null;
         }
-        if (position == null) {
-          if (!mounted) return;
-          setState(() {
-            _locationServiceDisabled = true;
-            _message =
-                'Activa la ubicación del dispositivo una vez para que Express pueda detectar tu ciudad. Después podremos usar tu última ubicación como respaldo.';
-            _running = false;
-          });
-          return;
-        }
+        if (position == null) return _enterWithoutLocation();
       } else {
         // A valid permission + enabled location service is enough to enter.
         // Reuse a local fix immediately and refine GPS in the background so a
@@ -301,121 +250,29 @@ class _ExpressStartupPermissionGateState
       setState(() {
         _ready = true;
         _running = false;
-        _message = null;
       });
       _notifyReady();
-    } catch (error) {
-      if (!mounted) return;
-      final value = error.toString();
-      setState(() {
-        _message = value
-            .replaceFirst('Bad state: ', '')
-            .replaceFirst('StateError: ', '')
-            .trim();
-        _running = false;
-      });
+    } catch (_) {
+      // Un fallo del teléfono al revisar permisos nunca deja a nadie afuera.
+      _enterWithoutLocation();
     }
   }
 
-  Future<void> _openSettings() async {
-    if (_locationServiceDisabled) {
-      await Geolocator.openLocationSettings();
-      return;
-    }
-    await Geolocator.openAppSettings();
+  void _enterWithoutLocation() {
+    ExpressLocationService.enteredWithoutLocation = true;
+    if (!mounted) return;
+    setState(() {
+      _ready = true;
+      _running = false;
+    });
+    _notifyReady();
   }
 
   @override
   Widget build(BuildContext context) {
     if (_ready) return widget.child;
 
-    if (_message == null) {
-      return const ExpressSplashPage();
-    }
-
-    return Scaffold(
-      body: Stack(
-        children: [
-          const Positioned.fill(child: ExpressSplashPage(waiting: false)),
-          Positioned.fill(
-            child: ColoredBox(
-              color: Theme.of(
-                context,
-              ).colorScheme.surface.withValues(alpha: .94),
-              child: SafeArea(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 440),
-                    child: Card(
-                      margin: const EdgeInsets.all(24),
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              _locationServiceDisabled ||
-                                      _locationPermissionBlocked
-                                  ? Icons.location_off_rounded
-                                  : Icons.location_searching_rounded,
-                              size: 50,
-                              color: const Color(0xFF0B57D0),
-                            ),
-                            const SizedBox(height: 14),
-                            const Text(
-                              'Completa los permisos de Express',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 21,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              _message!,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(height: 1.4),
-                            ),
-                            const SizedBox(height: 18),
-                            if (_locationServiceDisabled ||
-                                _locationPermissionBlocked)
-                              SizedBox(
-                                width: double.infinity,
-                                child: FilledButton.icon(
-                                  onPressed: _openSettings,
-                                  icon: const Icon(Icons.settings_rounded),
-                                  label: Text(
-                                    _locationServiceDisabled
-                                        ? 'Activar ubicación'
-                                        : 'Abrir configuración',
-                                  ),
-                                ),
-                              )
-                            else
-                              SizedBox(
-                                width: double.infinity,
-                                child: FilledButton.icon(
-                                  onPressed: _running
-                                      ? null
-                                      : () => unawaited(
-                                          _prepare(showIntro: false),
-                                        ),
-                                  icon: const Icon(Icons.refresh_rounded),
-                                  label: const Text('Volver a intentar'),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    return const ExpressSplashPage();
   }
 }
 
