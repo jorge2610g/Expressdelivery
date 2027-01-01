@@ -2730,7 +2730,7 @@ class _PassengerPrivacyPageState extends State<PassengerPrivacyPage> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Consultas de privacidad: soporte@expressdelivery.pro',
+                    'Consultas de privacidad: soporte@expressviajes.online',
                     style: body.copyWith(fontSize: 13.5),
                   ),
                 ),
