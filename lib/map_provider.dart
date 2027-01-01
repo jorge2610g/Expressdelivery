@@ -1656,7 +1656,7 @@ class ExpressBaseTileLayer extends StatelessWidget {
           final raster = _RasterTileLayer(tileBuilder: tileBuilder);
           // Sin vectorial: teselas de siempre (que caen a OpenStreetMap).
           if (!ExpressMapProvider.androidVectorActive) return raster;
-          // Android: SDK oficial de Mapbox, igual que la web. Otros destinos
+          // Android y iPhone: SDK oficial de Mapbox, igual que la web. Otros destinos
           // nativos siguen con el paquete de teselas vectoriales.
           if (expressMapboxNativeSupported) {
             // Fondo del estilo mientras Mapbox carga: sin cuadrícula.

@@ -8,7 +8,7 @@ Vigente desde el 2026-12-30. Estado: **compilado y firmado para App Store en mac
 - Pasajero y conductor, con las mismas pantallas que Android. Pagos por QR y Mercado Pago iguales (decisión del propietario).
 - Inicio con Apple y con Google (vuelve por `com.express.usuario1://login-callback`). Borrar la cuenta desde la app.
 - Conductor en línea o en viaje: la ubicación sigue al cambiar de app, con el indicador de iPhone y permiso «mientras se usa». Al pasar a Fuera de línea se detiene.
-- Mapa: teselas de siempre, o las vectoriales si están encendidas para la cuenta. El SDK nativo de Mapbox sigue siendo solo de Android (no probado en iPhone).
+- Mapa: el SDK nativo de Mapbox, igual que Android (propietario, 2026-12-31). Falta la prueba en un iPhone.
 - Impresora de boletas de un local: solo de red (Wi-Fi o cable).
 
 ## Cómo se compila
