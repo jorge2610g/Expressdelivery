@@ -28,7 +28,7 @@ La clave de la cuenta de prueba se escribe solo en App Store Connect, nunca en e
 - **Palabras clave (máximo 100):** `viajes,mototaxi,taxi,moto,envíos,delivery,restaurante,pedidos,conductor,Trinidad,Bolivia`
 - **Notas para la revisión:**
 
-> Express conecta pasajeros con conductores de moto y auto, y permite pedir envíos. Opera en ciudades concretas de Bolivia, Chile y Panamá. Las cuentas de prueba usan datos de prueba, sin cobros reales.
+> Express conecta pasajeros con conductores de moto y auto, y permite pedir envíos. Opera en ciudades concretas de Bolivia, Chile y Panamá. La cuenta de prueba trabaja con datos de prueba, separados de los clientes; pagar en efectivo.
 >
 > Background location: a driver shares location only while online or during a trip, so the passenger can see the driver arriving. iOS shows its location indicator. It stops when the driver goes offline.
 >
