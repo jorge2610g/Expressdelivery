@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:expressdelivery/location_service.dart';
@@ -7,6 +9,7 @@ Position _position({
   double latitude = -33.4489,
   double longitude = -70.6693,
   double accuracy = 25,
+  bool isMocked = false,
 }) {
   return Position(
     longitude: longitude,
@@ -19,7 +22,7 @@ Position _position({
     headingAccuracy: 0,
     speed: 0,
     speedAccuracy: 0,
-    isMocked: false,
+    isMocked: isMocked,
   );
 }
 
@@ -121,5 +124,26 @@ void main() {
       ),
       isFalse,
     );
+  });
+
+  test('GPS simulado: solo se acepta cuando se permite', () {
+    final mocked = _position(
+      timestamp: DateTime.utc(2026, 12, 31),
+      isMocked: true,
+    );
+    expect(service.isUsablePosition(mocked, allowMocked: true), isTrue);
+    expect(service.isUsablePosition(mocked, allowMocked: false), isFalse);
+  });
+
+  test('el permiso de GPS simulado sale de la cuenta, no del build', () {
+    for (final path in [
+      'lib/video_style_home.dart',
+      'lib/connected_experience.dart',
+    ]) {
+      final source = File(path).readAsStringSync();
+      expect(source, contains('ExpressRuntimeChannel.previewMode'));
+      expect(source, isNot(contains('allowMocked: expressPreviewDemandMode')));
+      expect(source, isNot(contains('allowMocked: true')));
+    }
   });
 }

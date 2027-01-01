@@ -13716,7 +13716,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
         if (!locationService.isUsablePosition(
           position,
           maxAccuracyMeters: 180,
-          allowMocked: expressPreviewDemandMode,
+          // GPS simulado: solo cuentas de Prueba (simulador de iPhone).
+          allowMocked: ExpressRuntimeChannel.previewMode,
         )) {
           throw StateError(
             'No se pudo validar un GPS reciente y preciso. '
