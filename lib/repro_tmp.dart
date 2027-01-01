@@ -19,7 +19,7 @@ class _Repro extends StatelessWidget {
             const Positioned.fill(
                 child: ExpressMapboxNativeBasemap(
                     token: _token, dark: false, latitude: -20.2133, longitude: -70.1524, zoom: 14.4)),
-            Positioned(right: 10, top: 10, child: _pill('En vivo')),
+            Positioned(right: 10, top: 10, child: _Blink(child: _pill('En vivo'))),
             Positioned(left: 10, bottom: 10, child: _pill('10 motos cerca')),
           ]),
         ),
@@ -67,4 +67,24 @@ class _Repro extends StatelessWidget {
       _bar,
     ]));
   }
+}
+
+class _Blink extends StatefulWidget {
+  const _Blink({required this.child});
+  final Widget child;
+  @override
+  State<_Blink> createState() => _BlinkState();
+}
+
+class _BlinkState extends State<_Blink> with SingleTickerProviderStateMixin {
+  late final c = AnimationController(vsync: this, duration: const Duration(milliseconds: 800), lowerBound: .25)
+    ..repeat(reverse: true);
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(opacity: c, child: widget.child);
 }

@@ -15,6 +15,10 @@ jobs:
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with: {flutter-version: '3.47.5', channel: stable, cache: true, pub-cache: true}
+      - run: |
+          ls -d /Applications/Xcode_26*
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version
       - run: flutter pub get
       - run: bash tool/ios/preparar_zego.sh
       - env:
@@ -30,8 +34,10 @@ jobs:
             xcrun simctl install "$ID" $APP
             for v in a b c d e; do
               SIMCTL_CHILD_REPRO=$v xcrun simctl launch --terminate-running-process "$ID" com.express.usuario1
-              sleep 40
-              xcrun simctl io "$ID" screenshot "salida/$capa-$v.png"
+              sleep 6
+              xcrun simctl io "$ID" screenshot "salida/$capa-$v-0.png"
+              sleep 34
+              xcrun simctl io "$ID" screenshot "salida/$capa-$v-1.png"
             done
           done
       - uses: actions/upload-artifact@v4
