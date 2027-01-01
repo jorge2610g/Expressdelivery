@@ -1,6 +1,6 @@
 # Express para iPhone
 
-Vigente desde el 2026-12-30. Estado: **1.6.33 (224) en TestFlight, prueba interna (2027-01-01); todavía no se probó en un iPhone**.
+Vigente desde el 2026-12-30. Estado: **1.6.34 (225) en TestFlight, prueba interna (2027-01-01); todavía no se probó en un iPhone**.
 
 ## Qué hay
 

@@ -11,7 +11,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 | Web de pasajeros y conductores `https://expressviajes.online/` | 1.6.34+223, con todo lo de `main` | Sola, al unir en `main` |
 | Portal de comercios `https://expressviajes.online/restaurantes/` y menú propio `/local/<nombre>` | El mismo despliegue de la web | Sola, al unir en `main` |
 | Panel `https://admin.expressviajes.online/` | 1.1.22+70 | Al unir en Adminexpress con `[deploy-admin-central]` |
-| Android Express `com.express.usuario1` | 1.6.33 (222) en Google Play Producción al 100 %, comprobado el 2026-12-30. En prueba interna: 1.6.34 (223), solicitada el 2027-01-01 | Solo si el propietario escribe «genera APK» |
+| Android Express `com.express.usuario1` | 1.6.33 (222) en Google Play Producción al 100 %, comprobado el 2026-12-30. En prueba interna: 1.6.34 (223), subida el 2027-01-01 | Solo si el propietario escribe «genera APK» |
 | Android del panel `com.expressdelivery.admin` | 1.1.21 (69), solicitada el 2026-12-30 | Se ofrece dentro de la app. No está en Google Play |
 | Android de comercios «Express Aliados» (antes Express Restaurante) `com.expressdelivery.restaurante` | 2.0.14 (2014), solicitada para prueba interna el 2026-12-31 | 2.0.12 (2012) en Producción de Google Play |
 
@@ -54,11 +54,11 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## Express para iPhone: en TestFlight, sin probar en un iPhone
 
-Desde el 2026-12-30 el proyecto `ios/` está en el repositorio y el código de la app está adaptado a iPhone (detalle, pasos del propietario y límites en `docs/IOS.md`). La 1.6.33 (224) está en TestFlight, prueba interna, desde el 2027-01-01. Falta la prueba en un iPhone y completar la ficha (`docs/APP_STORE.md`); no está en la App Store.
+Desde el 2026-12-30 el proyecto `ios/` está en el repositorio y el código de la app está adaptado a iPhone (detalle, pasos del propietario y límites en `docs/IOS.md`). La 1.6.34 (225) está subida a TestFlight, prueba interna, desde el 2027-01-01. Falta la prueba en un iPhone y completar la ficha (`docs/APP_STORE.md`); no está en la App Store.
 
 ## En espera del próximo APK
 
-- **Express 1.6.34 (223), pedida el 2027-01-01, a Prueba interna.** Lleva la comisión visible antes de ofertar y los textos de plan o comisión, entrar sin dar la ubicación, el aviso corregido de cancelar, lo de Panamá (#1354) y pegar coordenadas. Falta la prueba en teléfono; en Producción sigue la 222.
+- **Express 1.6.34 (223), en Prueba interna de Google Play desde el 2027-01-01.** Lleva la comisión visible antes de ofertar y los textos de plan o comisión, entrar sin dar la ubicación, el aviso corregido de cancelar, lo de Panamá (#1354) y pegar coordenadas. Falta la prueba en teléfono; en Producción sigue la 222.
 - **Express Aliados 2.0.14 (2014), pedida el 2026-12-31 («genera la APK de Aliados»), en prueba interna; reemplaza a la 2.0.13.** Lleva «Eliminar mi cuenta» dentro de la app (#1352). Falta la prueba en teléfono.
 - **Versión pedida el 2026-12-31 («genera la APK de administrador»):** Express Admin 1.1.22 (70), dentro de la app, con los operadores por ciudad. Express y Express Aliados no cambiaron.
 - **Dos versiones pedidas el 2026-12-30 («genera la APK»):** Express 1.6.33 (222), solicitada para Prueba interna, y Express Admin 1.1.21 (69), dentro de la app. Van en la 222 el aviso de conductor o pasajero lejos con su inactividad por cancelar (#1344, #1345 y #1346, solo en Prueba), también en la tarjeta flotante, y los cambios de Envíos (#1339 a #1342). Va en la 69 «Suspendidos por cancelar» en Clientes y Conductores. Express Aliados no cambió. Falta la prueba en teléfono; Producción sigue en la 218.
