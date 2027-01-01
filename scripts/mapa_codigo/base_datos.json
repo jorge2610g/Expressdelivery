@@ -1,5 +1,5 @@
 {
- "huella": "f6e476508a0c2891b68930898acd7cf6171f30e66ed31603b00f55c31f42898a",
+ "huella": "8adbaa5fe65d92e9d48bddfc6fac757b5394f745d291fbc5d826189186825997",
  "funciones_sql": {
   "accept_delivery_driver_offer": [
    "delivery_driver_offers",
@@ -2436,6 +2436,11 @@
    "trips",
    "users",
    "wallet_topup_requests"
+  ],
+  "deleted_account_files_tick_v1": [
+   "deleted_account_files_queue",
+   "push_server_config",
+   "users"
   ],
   "delivery_arrival_guard_v1": [
    "marketplace_orders"
@@ -5206,6 +5211,9 @@
    "build_jobs",
    "users"
   ],
+  "queue_deleted_account_files_v1": [
+   "deleted_account_files_queue"
+  ],
   "queued_dispatch_candidates_v1": [
    "app_settings",
    "driver_profiles",
@@ -5521,6 +5529,14 @@
    "driver_subscription_payments",
    "driver_subscription_plans",
    "service_zones"
+  ],
+  "service_deleted_account_files_done_v1": [
+   "deleted_account_files_queue",
+   "users"
+  ],
+  "service_deleted_account_files_v1": [
+   "deleted_account_files_queue",
+   "users"
   ],
   "service_driver_exclusion_guard_v1": [
    "service_driver_exclusions"
