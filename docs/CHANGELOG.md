@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- **El título y el buscador del inicio se pintan antes que el mapa (2027-01-01).** Con el SDK de Mapbox, en el simulador del Mac del propietario (Intel con AMD) desaparecían al cargar «Cerca de ti»; no se reprodujo en otros simuladores. Con el buscador fijo (portada de Restaurante o Súper) el orden no cambia. Falta la confirmación del propietario.
 - **Un conductor de Prueba puede ponerse en línea con GPS simulado (2026-12-31).** La pantalla del conductor lo rechazaba siempre («No fue posible validar tu GPS»), porque miraba una opción de compilación y no la cuenta; así no se podía probar en el simulador de iPhone. Producción sigue rechazándolo.
 - **El iPhone usa el SDK de Mapbox, igual que Android (2026-12-31).** Antes lo dibujaba el paquete de teselas vectoriales y se veía distinto. Mismo interruptor (`driver_vector_map_test_enabled`) y mismo respaldo si falla. Android no cambia. Falta la prueba en un iPhone; llega a TestFlight con el próximo build.
 - **Express en el simulador de iPhone ya no sale en rojo en Mac Intel con tarjeta AMD (2026-12-31).** La app del simulador usa la capa de dibujo de Apple (`FLTUseFlutterMetalLayer` en NO, solo en `simulador-ios.yml`). Comprobado por el propietario en un MacBook Pro 2016 con iOS 18.6. TestFlight no cambia.
