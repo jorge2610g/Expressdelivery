@@ -4,9 +4,17 @@ import 'mapbox_native_basemap_native.dart';
 import 'passenger_home_view.dart';
 
 const _token = String.fromEnvironment('MAPBOX_PUBLIC_TOKEN');
+String _variant() {
+  final f = File('${Directory.systemTemp.path}/repro.txt');
+  return f.existsSync() ? f.readAsStringSync().trim() : 'a';
+}
+
+/// Como la app: la portada llega después y el buscador queda fijo.
+final _shown = ValueNotifier<bool>(false);
+
 void main() => runApp(MaterialApp(
     debugShowCheckedModeBanner: false,
-    home: _Repro(Platform.environment['REPRO'] ?? 'a')));
+    home: _Repro(_variant())));
 
 class _Repro extends StatelessWidget {
   const _Repro(this.v);
@@ -35,7 +43,8 @@ class _Repro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (v == 'a' || v == 'b') {
+    if (v == 'a' || v == 'p' || v == 'h') {
+      if (v != 'a') Future<void>.delayed(const Duration(seconds: 15), () => _shown.value = true);
       return Scaffold(
           body: Stack(children: [
         Positioned.fill(
@@ -46,12 +55,15 @@ class _Repro extends StatelessWidget {
             for (var i = 0; i < 3; i++)
               PassengerHomePlace(icon: Icons.home, name: 'Lugar $i', address: 'Direccion', onTap: () {}),
           ],
-          services: const ['ride', 'parcel'],
+          services: v == 'a' ? const ['ride', 'parcel'] : const ['ride', 'parcel', 'restaurants'],
+          sectionsShown: _shown,
+          sections: v == 'a' ? null : Container(height: 900, color: Colors.green.shade100, child: const Text('PORTADA')),
           onService: (_) {},
           artBuilder: (_) => Container(height: 90, color: Colors.blue),
           coverage: _map,
         )),
-        if (v == 'a') _bar,
+        if (v == 'h') const Positioned.fill(child: Offstage(child: ExpressMapboxNativeBasemap(token: _token, dark: false, latitude: -20.2133, longitude: -70.1524, zoom: 14.4))),
+        _bar,
       ]));
     }
     final head = Container(height: 120, color: Colors.amber, child: const Center(child: Text('CABECERA')));
