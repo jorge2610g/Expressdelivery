@@ -12,7 +12,7 @@ SALIDA="$HOME/Desktop/Capturas-Express"; mkdir -p "$SALIDA"
 NOMBRE="Express Capturas"
 ID=$(xcrun simctl list devices available | grep "$NOMBRE (" | head -1 | grep -oE '[0-9A-F-]{36}' || true)
 if [ -z "$ID" ]; then
-  TIPO=$(xcrun simctl list devicetypes | grep -E "iPhone 1[67] Pro Max" | tail -1 | grep -oE 'com\.apple[^)]*')
+  TIPO=$(xcrun simctl list devicetypes | grep "iPhone 16 Pro Max" | tail -1 | grep -oE 'com\.apple[^)]*')
   [ -n "$TIPO" ] || { echo "Falta un iPhone Pro Max en Xcode"; exit 1; }
   ID=$(xcrun simctl create "$NOMBRE" "$TIPO")
 fi
