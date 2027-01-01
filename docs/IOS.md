@@ -1,6 +1,6 @@
 # Express para iPhone
 
-Vigente desde el 2026-12-30. Estado: **compilado y firmado para App Store en macOS (2026-12-31); todavía no se probó en un iPhone**.
+Vigente desde el 2026-12-30. Estado: **1.6.33 (224) en TestFlight, prueba interna (2027-01-01); todavía no se probó en un iPhone**.
 
 ## Qué hay
 
@@ -58,4 +58,4 @@ Después de `flutter pub get`, ejecutar `bash tool/ios/preparar_zego.sh`: sin es
 - Planes de conductor por QR frente a la guía 3.1.1 (compras dentro de la app).
 - La app pide la ubicación para entrar; Apple puede exigir que se pueda usar sin ella.
 - Hay que justificar la ubicación en segundo plano (notas de revisión y video) y dar una cuenta de prueba de conductor.
-- Falta: capturas, descripción, URL de privacidad y soporte, clasificación y etiquetas de privacidad.
+- Lo que falta en la ficha y antes de enviarla está en `docs/APP_STORE.md`.

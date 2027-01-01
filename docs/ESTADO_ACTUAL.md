@@ -52,9 +52,9 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 - No encender en Producción hasta que los conductores tengan la app nueva: en una anterior la solicitud sale con monto 0 y «Aceptar» falla.
 - Panel: publicado el 2026-12-27 (Adminexpress #425) con el interruptor «Más formas de pedir un viaje» y los viajes sin precio ni destino. Migración `20270106000000_panel_formas_de_pedir` aplicada (en la base, `20261227073906`). Falta probarlo con una sesión real; Express Admin en Android lo recibe con el próximo APK.
 
-## Express para iPhone: programada, sin compilar
+## Express para iPhone: en TestFlight, sin probar en un iPhone
 
-Desde el 2026-12-30 el proyecto `ios/` está en el repositorio y el código de la app está adaptado a iPhone (detalle, pasos del propietario y límites en `docs/IOS.md`). Comprobado solo con `flutter analyze` y `flutter test` en Linux: **falta la primera compilación en macOS, la prueba en iPhone y la cuenta de Apple**. No hay nada en TestFlight ni en la App Store.
+Desde el 2026-12-30 el proyecto `ios/` está en el repositorio y el código de la app está adaptado a iPhone (detalle, pasos del propietario y límites en `docs/IOS.md`). La 1.6.33 (224) está en TestFlight, prueba interna, desde el 2027-01-01. Falta la prueba en un iPhone y completar la ficha (`docs/APP_STORE.md`); no está en la App Store.
 
 ## En espera del próximo APK
 
