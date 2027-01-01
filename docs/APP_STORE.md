@@ -22,6 +22,16 @@ La clave de la cuenta de prueba se escribe solo en App Store Connect, nunca en e
 2. **Revisor en Estados Unidos.** Comprobar con una cuenta de Prueba qué se ve con la ubicación fuera de Trinidad e Iquique. Si no puede pedir, Apple no puede revisar.
 3. **Probar la 224 en un iPhone:** título y buscador al cargar el mapa, moto y ruta al mover el mapa, llamada con la app cerrada, y ubicación del conductor al cambiar de app.
 4. **Planes de conductor pagados por QR:** riesgo por la guía 3.1.1 (compras dentro de la app). Se explica en las notas.
+5. **Borrar también las fotos al eliminar la cuenta.** `delete_my_account` borra los datos, pero no los archivos de `passenger-verification`, `driver-onboarding`, `passenger-profile`, `driver-payment-qr` y `withdrawal-qr`.
+
+## Etiquetas de privacidad
+
+Todas para «Funcionalidad de la app», vinculadas al usuario y sin rastreo.
+
+- **Express:** nombre, correo, teléfono, dirección física, contactos (SOS), ubicación precisa y aproximada, fotos, mensajes y soporte, información de pago (QR del conductor), otra información financiera (billetera), historial de compras, información confidencial (rostro), ID de usuario, ID del dispositivo, datos de fallos, otros tipos de datos (carnet).
+- **Express Aliados:** nombre, correo, teléfono, dirección física, ubicación precisa, fotos, mensajes y soporte, información de pago (cuentas y QR), otra información financiera (cobros), historial de compras (pedidos), ID de usuario, ID del dispositivo, otros tipos de datos (documento del titular).
+
+Con la próxima versión de iPhone, poner lo mismo en `PrivacyInfo.xcprivacy` de las dos apps.
 
 ## Textos propuestos
 

@@ -402,7 +402,7 @@ class _DriverPrivacyView extends StatelessWidget {
             onPressed: deleting ? null : onDelete,
           ),
           const DriverText(
-              'Consultas de privacidad: soporte@expressdelivery.pro'),
+              'Consultas de privacidad: soporte@expressviajes.online'),
         ],
       );
 }

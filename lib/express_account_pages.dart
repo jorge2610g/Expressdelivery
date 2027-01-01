@@ -3092,7 +3092,7 @@ class _ExpressPrivacyDataPageState extends State<ExpressPrivacyDataPage> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Consultas de privacidad: soporte@expressdelivery.pro',
+                    'Consultas de privacidad: soporte@expressviajes.online',
                     style: TextStyle(
                       color: _hubMutedText(context),
                       height: 1.45,
