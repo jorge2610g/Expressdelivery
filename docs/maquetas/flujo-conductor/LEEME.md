@@ -202,19 +202,19 @@ En la app (`lib/driver_work_modes.dart`): encendido en Prueba y apagado en Produ
 **Reglas del propietario (cambio del 2026-12-26: plan sin comisión o precio fijo con deuda; reemplaza al prepago):**
 
 - **Con plan vigente:** elige con dos interruptores Ofertado, Precio fijo o los dos (sin haber elegido: los dos; al menos uno, «Elige al menos uno»). **No paga comisión**, tampoco en precio fijo, y no necesita saldo.
-- **Sin plan:** recibe solo precio fijo, encendido solo y sin poder apagarlo (al tocarlo: «Sin plan recibes solo precio fijo», con «Ver planes»; en pausa, abre la recarga). Paga el 10 % por viaje y **puede deber hasta Bs 5** (CLP 1.400). «Ofertado» sale apagado; tocarlo abre los planes.
-- **En pausa** (sin plan, cuando ya no alcanza ni la comisión más chica de la ciudad): el interruptor sale apagado y la fila de la deuda pasa a amarillo con «En pausa hasta que recargues» (una sola fila, sin otro aviso). Hay que recargar o comprar un plan. Desde Bs 3,50 de deuda, aviso en el Inicio. Un viaje en curso nunca se corta.
+- **Sin plan (cambio del 2027-01-01):** recibe todos los viajes, con Ofertado y Precio fijo encendidos solos y sin poder apagarlos (al tocar cualquiera: «Sin plan recibes todos los viajes. Con un plan eliges y no pagas comisión.», con «Ver planes»; en pausa, abre la recarga). Paga el 10 % por viaje, en precio fijo y en ofertados (sobre el precio acordado), y **puede deber hasta Bs 5** (CLP 1.400). «Pedir sin destino» no tiene precio en la app y no paga. En la solicitud ofertada ve «Comisión Bs X · Te quedan Bs Y», que sigue al monto que ofrece.
+- **En pausa** (sin plan, cuando ya no alcanza ni la comisión más chica de la ciudad): se pausan todos los viajes, los dos interruptores salen apagados y la fila de la deuda pasa a amarillo con «En pausa hasta que recargues» (una sola fila, sin otro aviso). Hay que recargar o comprar un plan. Desde Bs 3,50 de deuda, aviso en el Inicio. Un viaje en curso nunca se corta.
 - Comprar un plan no borra la deuda: con plan y deuda se trabaja igual y queda la fila para recargar.
-- La comisión se acuerda al aceptar. Cupones, adicionales y retos: sí, solo en viajes de precio fijo. Envíos y pedidos de restaurante: como hoy.
+- La comisión se acuerda al aceptar. Cupones, adicionales y retos: solo en viajes de precio fijo. Envíos (siguen necesitando plan) y pedidos de restaurante: como hoy.
 - El cupón es parte del precio (no se llama «adicional»); el adicional por barrio va en su propia línea. Ejemplo sin plan: viaje Bs 7 · el pasajero paga Bs 5 · Express pone Bs 2 · Adicional Centro + Bs 1 · Comisión − Bs 0,70 · te queda Bs 7,30. Con plan no hay comisión: solo «Te quedan Bs 8».
 
 **Adicionales (pantalla 12):** con esta función encendida cuentan solo en precio fijo; apagada, en precio fijo y ofertados.
 
 **La app se diferencia en:** los decimales van con punto (Bs 0.70), como en toda la app; la billetera (13j) conserva sus totales y su fila del plan; la tarjeta flotante de Android muestra cupón, adicional y comisión como líneas de texto; «Viaje terminado» (13i) sale después de calificar y solo si hubo comisión; en Prueba la recarga es simulada y sin cobro (no hay QR).
 
-**En el Inicio:** debajo de «Modo Express / Plus», una etiqueta blanca con lo que recibe («Ofertado», «Precio fijo», «Ofertado y precio fijo» o «Precio fijo en pausa»). Se ve en línea y fuera de línea, no durante un servicio, y abre la pantalla.
+**En el Inicio:** debajo de «Modo Express / Plus», una etiqueta blanca con lo que recibe («Ofertado», «Precio fijo», «Ofertado y precio fijo» o «Viajes en pausa»). Se ve en línea y fuera de línea, no durante un servicio, y abre la pantalla.
 
-Pasos: 13a fila en Perfil, 13b con plan, 13c sin plan («Ver planes» → elegir → queda con plan), 13d cerca del límite, 13e en pausa (Inicio y pantalla), 13f solicitud sin plan (con comisión), 13g precio fijo con plan (sin comisión), 13h solicitud ofertada, 13i viaje terminado, 13j billetera con deuda. Solo en claro. Importes, planes y saldos son de ejemplo. Generador: `generador/modos.py`. Capturas `13*.png`.
+Pasos: 13a fila en Perfil, 13b con plan, 13c sin plan («Ver planes» → elegir → queda con plan), 13d cerca del límite, 13e en pausa (Inicio y pantalla), 13f solicitud sin plan (con comisión), 13g precio fijo con plan (sin comisión), 13h solicitud ofertada sin plan, 13i viaje terminado, 13j billetera con deuda. Solo en claro. Importes, planes y saldos son de ejemplo. Generador: `generador/modos.py`. Capturas `13*.png`.
 
 ## Formas de pedir nuevas (Propuesta, sin aprobar, 2026-12-27)
 

@@ -78,4 +78,26 @@ void main() {
     expect(find.text('Enviar oferta'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('la línea bajo la tarifa sigue al monto escrito', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DriverOfferDialog(
+            title: 'Enviar oferta',
+            fareLabel: 'Tu tarifa',
+            initialFare: '10',
+            fareNote: (amount) => amount == null ? null : 'Nota $amount',
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Nota 10'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, '12,5');
+    await tester.pump();
+    expect(find.text('Nota 12.5'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, '');
+    await tester.pump();
+    expect(find.textContaining('Nota'), findsNothing);
+  });
 }
