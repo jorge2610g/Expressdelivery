@@ -1,0 +1,70 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'mapbox_native_basemap_native.dart';
+import 'passenger_home_view.dart';
+
+const _token = String.fromEnvironment('MAPBOX_PUBLIC_TOKEN');
+void main() => runApp(MaterialApp(
+    debugShowCheckedModeBanner: false,
+    home: _Repro(Platform.environment['REPRO'] ?? 'a')));
+
+class _Repro extends StatelessWidget {
+  const _Repro(this.v);
+  final String v;
+  Widget get _map => ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: SizedBox(
+          height: 178,
+          child: Stack(children: [
+            const Positioned.fill(
+                child: ExpressMapboxNativeBasemap(
+                    token: _token, dark: false, latitude: -20.2133, longitude: -70.1524, zoom: 14.4)),
+            Positioned(right: 10, top: 10, child: _pill('En vivo')),
+            Positioned(left: 10, bottom: 10, child: _pill('10 motos cerca')),
+          ]),
+        ),
+      );
+  Widget _pill(String t) => Material(
+      color: Colors.white, elevation: 3, borderRadius: BorderRadius.circular(20),
+      child: Padding(padding: const EdgeInsets.all(8), child: Text(t)));
+  Widget get _bar => Positioned(
+      left: 18, right: 18, bottom: 24,
+      child: Material(
+          elevation: 8, color: Colors.white, borderRadius: BorderRadius.circular(32),
+          child: const SizedBox(height: 64, child: Center(child: Text('BARRA')))));
+
+  @override
+  Widget build(BuildContext context) {
+    if (v == 'a' || v == 'b') {
+      return Scaffold(
+          body: Stack(children: [
+        Positioned.fill(
+            child: PassengerHomeView(
+          onSearch: () {}, onWhen: () {}, onNoDestination: () {},
+          bell: const Icon(Icons.notifications),
+          places: [
+            for (var i = 0; i < 3; i++)
+              PassengerHomePlace(icon: Icons.home, name: 'Lugar $i', address: 'Direccion', onTap: () {}),
+          ],
+          services: const ['ride', 'parcel'],
+          onService: (_) {},
+          artBuilder: (_) => Container(height: 90, color: Colors.blue),
+          coverage: _map,
+        )),
+        if (v == 'a') _bar,
+      ]));
+    }
+    final head = Container(height: 120, color: Colors.amber, child: const Center(child: Text('CABECERA')));
+    return Scaffold(
+        body: Stack(children: [
+      CustomScrollView(
+        paintOrder: v == 'd' ? SliverPaintOrder.lastIsTop : SliverPaintOrder.firstIsTop,
+        slivers: [
+          SliverToBoxAdapter(child: v == 'e' ? RepaintBoundary(child: head) : head),
+          SliverToBoxAdapter(child: Column(children: [const SizedBox(height: 450, child: Center(child: Text('CONTENIDO'))), _map, const SizedBox(height: 300)])),
+        ],
+      ),
+      _bar,
+    ]));
+  }
+}

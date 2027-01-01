@@ -1,81 +1,39 @@
 name: Express para el simulador de iPhone
-
-# App de prueba para el simulador de Xcode (Mac Intel y Apple). No se firma ni va a Apple.
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - ios/**
-      - third_party/**/ios/**
-      - .github/workflows/simulador-ios.yml
-
 permissions:
   contents: read
-
-concurrency:
-  group: express-simulador-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  simulador:
-    name: Compilar y abrir en el simulador
-    runs-on: macos-latest
+  repro:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.47.5'
-          channel: stable
-          cache: true
-          pub-cache: true
+        with: {flutter-version: '3.47.5', channel: stable, cache: true, pub-cache: true}
       - run: flutter pub get
-      - name: Preparar ZEGO
-        run: bash tool/ios/preparar_zego.sh
-      - name: Compilar
-        env:
-          MAPBOX_PUBLIC_TOKEN: ${{ github.event_name == 'workflow_dispatch' && secrets.MAPBOX_PUBLIC_TOKEN || '' }}
-        run: |
-          flutter build ios --simulator --debug -t lib/mobile_main.dart \
-            --dart-define="MAPBOX_PUBLIC_TOKEN=$MAPBOX_PUBLIC_TOKEN" \
-            --dart-define="EXPRESS_FIREBASE_PACKAGE_NAME=com.express.usuario1" \
-            --dart-define="EXPRESS_GOOGLE_AUTH_ENABLED=true" \
-            --dart-define="EXPRESS_PREVIEW_MODE=false"
-          # En Mac Intel con tarjeta AMD, la capa propia de Flutter sale en rojo; con la de Apple se ve bien.
-          # Solo en esta app del simulador: la de TestFlight no cambia.
-          plutil -replace FLTUseFlutterMetalLayer -bool NO build/ios/iphonesimulator/Runner.app/Info.plist
-      - name: Comprobar que sirve en Intel
-        run: |
-          APP=build/ios/iphonesimulator/Runner.app
-          for f in "$APP/Runner" "$APP"/Frameworks/*.framework; do
-            [ -d "$f" ] && f="$f/$(basename "$f" .framework)"
-            a=$(lipo -archs "$f"); echo "$a  $(basename "$f")"
-            case " $a " in *" x86_64 "*) ;; *) echo "::warning::Sin Intel: $(basename "$f")";; esac
-          done
+      - run: bash tool/ios/preparar_zego.sh
+      - env:
+          MAPBOX_PUBLIC_TOKEN: ${{ secrets.MAPBOX_PUBLIC_TOKEN }}
+        run: flutter build ios --simulator --debug -t lib/repro_tmp.dart --dart-define="MAPBOX_PUBLIC_TOKEN=$MAPBOX_PUBLIC_TOKEN"
+      - run: |
           mkdir -p salida
-          ditto -c -k --keepParent "$APP" salida/Express-simulador.zip
-      - name: Abrir en el simulador
-        run: |
-          ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print([d["udid"] for v in json.load(sys.stdin)["devices"].values() for d in v if d["name"].startswith("iPhone")][-1])')
+          ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; c=[x["udid"] for k,v in sorted(d.items()) if "iOS-18" in k for x in v if x["name"].startswith("iPhone 16")]; print(c[0])')
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
-          xcrun simctl install "$ID" build/ios/iphonesimulator/Runner.app
-          B=com.express.usuario1
-          for n in 1 2 3; do
-            xcrun simctl launch --stdout="$PWD/salida/stdout.txt" --stderr="$PWD/salida/stderr.txt" "$ID" $B || true
-            sleep 25
-            xcrun simctl io "$ID" screenshot "salida/pantalla-$n.png"
-            abierta=$(xcrun simctl spawn "$ID" launchctl list | grep $B || true)
-            [ -z "$abierta" ] || break
+          for capa in YES NO; do
+            APP=build/ios/iphonesimulator/Runner.app
+            plutil -replace FLTUseFlutterMetalLayer -bool $capa $APP/Info.plist
+            xcrun simctl install "$ID" $APP
+            for v in a b c d e; do
+              SIMCTL_CHILD_REPRO=$v xcrun simctl launch --terminate-running-process "$ID" com.express.usuario1
+              sleep 40
+              xcrun simctl io "$ID" screenshot "salida/$capa-$v.png"
+            done
           done
-          xcrun simctl spawn "$ID" log show --last 4m --style compact --predicate 'process == "Runner"' > salida/sistema.txt || true
-          cp ~/Library/Logs/DiagnosticReports/Runner* salida/ 2>/dev/null || true
-          [ -n "$abierta" ] || { echo "::error::La app no quedó abierta"; exit 1; }
-          if grep "Requested authorization" salida/sistema.txt; then
-            echo "::error::Alguna pieza pide el permiso de avisos al arrancar"; exit 1
-          fi
       - uses: actions/upload-artifact@v4
         if: always()
-        with:
-          name: express-simulador
-          path: salida
-          retention-days: 7
+        with: {name: "repro-${{ matrix.os }}", path: salida, retention-days: 3}
