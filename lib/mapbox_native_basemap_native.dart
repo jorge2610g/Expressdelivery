@@ -10,10 +10,11 @@ import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' hide Size;
 import 'map_camera_lag.dart';
 import 'map_shown_again.dart';
 
-/// Android usa el SDK oficial de Mapbox (el mismo motor y los mismos estilos
-/// que la web). iOS no está en este alcance y sigue con las teselas de siempre.
-final bool expressMapboxNativeSupported =
-    !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+/// Android y iPhone usan el SDK oficial de Mapbox (el mismo motor y los mismos
+/// estilos que la web).
+final bool expressMapboxNativeSupported = !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS);
 
 const String _darkStyle = 'mapbox://styles/mapbox/dark-v11';
 const String _lightStyle = 'mapbox://styles/mapbox/streets-v12';

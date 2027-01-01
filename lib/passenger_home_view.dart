@@ -518,6 +518,13 @@ class PassengerHomeView extends StatelessWidget {
       child: SafeArea(
         bottom: false,
         child: CustomScrollView(
+          // El título y el buscador se pintan antes que el mapa nativo de
+          // «Cerca de ti»: en el simulador de un Mac con AMD, lo que se pinta
+          // después y queda fuera del mapa no sale. Fijo arriba, el buscador
+          // tiene que ir encima del contenido.
+          paintOrder: pinned
+              ? SliverPaintOrder.firstIsTop
+              : SliverPaintOrder.lastIsTop,
           slivers: [
             SliverToBoxAdapter(
               child: Column(
